@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { knownHours } from '../../hooks/useHours'
 import type { Planner } from '../../hooks/usePlanner'
 import { addDays, daysBetween, formatDay } from '../../lib/dates'
 import { blankItem } from '../../lib/draft'
 import { changeEndTime } from '../../lib/items'
 import { nearestTimes, openNights, suggestSlots } from '../../lib/slots'
-import { formatTime } from '../../lib/times'
+import { formatTime, toMinutes } from '../../lib/times'
 import type { ItemFields, Place } from '../../lib/types'
 import { Icon } from '../Icons'
 import { DayChips } from './DayChips'
@@ -24,6 +24,9 @@ interface Props {
   /** Other details to keep, such as a confirmation number. */
   more?: Partial<ItemFields>
 }
+
+/** Suggestions this close to the time already chosen are no real choice. */
+const APART = 90
 
 export const whenText = (date: string, time = '') => (time ? `${formatDay(date)}, ${formatTime(time)}` : formatDay(date))
 export const nightsText = (nights: number) => (nights === 1 ? '1 night' : `${nights} nights`)
@@ -57,7 +60,7 @@ export function SlotPicker(props: Props) {
 function Times({ plan, place, date, time, endTime, more, onDone }: Props) {
   const context = { ...plan.slotContext, hours: knownHours(place.id) }
   const preset = date && time ? { date, time } : undefined
-  const slots = suggestSlots(place, { ...context, date, time: date ? undefined : time }).filter((s) => s.time !== preset?.time)
+  const slots = suggestSlots(place, { ...context, date, time: date ? undefined : time }).filter((s) => !preset || Math.abs(toMinutes(s.time) - toMinutes(preset.time)) >= APART)
   const [other, setOther] = useState(false)
   const add = (day: string, at: string) => {
     const fields = blankItem({ date: day, time: at, place }, plan.allItems)
@@ -101,9 +104,11 @@ function Times({ plan, place, date, time, endTime, more, onDone }: Props) {
 function OtherTime({ plan, place, date, time = '', onAdd }: { plan: Planner; place: Place; date?: string; time?: string; onAdd: (date: string, time: string) => void }) {
   const [day, setDay] = useState(date ?? plan.focusDay)
   const [at, setAt] = useState(time)
+  const box = useRef<HTMLElement>(null)
+  useEffect(() => box.current?.scrollIntoView({ block: 'nearest' }), [])
   const times = nearestTimes(place, day, { ...plan.slotContext, hours: knownHours(place.id) })
   return (
-    <section aria-label="Another time" className="mt-3">
+    <section ref={box} aria-label="Another time" className="mt-3 scroll-mb-4">
       <DayChips label="Day" days={plan.days} value={day} onChange={setDay} />
       <div role="group" aria-label="Time" className="mt-2 flex flex-wrap gap-1.5">
         {['', ...times].map((t) => (
@@ -124,8 +129,7 @@ function Nights({ plan, place, date, endDate, more, onDone }: Props) {
   const until = addDays(from, nights)
   const step = (by: number) => setChosen({ date: from, nights: Math.max(1, nights + by) })
   const add = () => {
-    const { end } = blankItem({ date: from, place }, plan.allItems)
-    plan.schedulePlace(place, from, '', { ...more, end: { ...end, date: until } })
+    plan.scheduleStay(place, from, nights, more)
     onDone()
   }
   return (

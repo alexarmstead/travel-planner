@@ -476,7 +476,7 @@
   }
 }
 
-/* Adding a place: suggested times, days and hours to pick, and a place's kind as a small tile. */
+/* Adding a place: suggested times and days and hours to pick. */
 .slot {
   display: flex;
   min-height: 3.5rem;
@@ -490,16 +490,6 @@
 }
 .slot:disabled {
   opacity: 0.45;
-}
-.kind {
-  display: grid;
-  width: 2.25rem;
-  height: 2.25rem;
-  flex-shrink: 0;
-  place-items: center;
-  border-radius: 0.5rem;
-  background: var(--cat);
-  color: var(--on-cat);
 }
 .day-chip,
 .time-chip {
@@ -531,5 +521,31 @@
 @media not (min-width: 40rem) {
   .add-sheet {
     min-height: calc(92dvh - 7rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+}
+/* What was just shared, at the top of the plan. */
+.arrival {
+  flex-shrink: 0;
+  margin: 0.25rem 1rem 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--cat) 70%, var(--line));
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--cat) 18%, var(--surface));
+  padding: 0.375rem 0 0.75rem 0.75rem;
+}
+.arrival-slot {
+  display: flex;
+  min-height: 3rem;
+  min-width: 0;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  background: var(--surface);
+  line-height: 1.25;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .arrival {
+    animation: sheet-in 0.3s ease-out;
   }
 }

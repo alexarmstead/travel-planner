@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
 import { assistant as assistantStore, items as itemStore, places as placeStore, removeItem, updateOrder } from '../data/records'
 import type { Trip } from '../data/trips'
-import { formatDay, todayIso } from '../lib/dates'
+import { addDays, formatDay, todayIso } from '../lib/dates'
 import type { View } from '../lib/grid'
 import { blankItem } from '../lib/draft'
 import type { AssistantMemory } from '../lib/memory'
 import { busyOnDay } from '../lib/gcal'
-import { deviceZone } from '../lib/zones'
+import { deviceZone, zoneAt } from '../lib/zones'
 import { zoneOnDay } from '../lib/items'
 import { hasTwoPlaces, itemDays, itemsOnDay, itemTitle, matchesStatus, planDays, reorder } from '../lib/items'
 import { centerOf } from '../lib/near'
@@ -160,11 +160,11 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove,
     const saved = withId(place)
     return addPlans([{ name: saved.name, fields: { ...blankItem({ date, time, place: saved }, records.items), ...more } }])[0]
   }
+  /** Books nights at a hotel, from a check-in day on. */
+  const scheduleStay = (place: Place, date: string, nights: number, more: Partial<ItemFields> = {}) =>
+    schedulePlace(place, date, '', { ...more, end: { date: addDays(date, nights), time: '', tz: zoneAt(place) } })
   /** What there is to know when looking for a good time. */
   const slotContext: SlotContext = { items: records.items, days, placeMap, today, now: clockNow(new Date()), busyOn }
-  /** A plan known by name only. `onAdd` runs once it is really added. */
-  const newItemFrom = (text: Pick<ItemFields, 'title' | 'notes'>, onAdd: () => void) =>
-    setSheet({ kind: 'newItem', draft: { ...blankItem({ date: focusDay }, records.items), ...text }, onAdd })
 
   return {
     ...records, travel, pricing, google, busyOn, trip, offline, days, day, focusDay, today, items, allItems: records.items, pins, area, near,
@@ -182,6 +182,7 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove,
     /** Puts a place on a day at once, as dropping it there does. */
     dropPlace: (place: Place, date: string, time = '') => schedulePlace(place, date, time),
     schedulePlace,
+    scheduleStay,
     addPlans,
     withId,
     slotContext,
@@ -190,7 +191,6 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove,
       place.id && place.category === 'transport' ? newItem({ place, ...at }) : setSheet({ kind: 'schedule', place, ...at }),
     /** Opens the box that takes a link, a confirmation or a few words. */
     openAdd: (at: { date?: string; time?: string; text?: string; onAdd?: () => void } = {}) => setSheet({ kind: 'add', ...at }),
-    newItemFrom,
     /** What the header's "new" button makes: a cost beside the costs, otherwise a plan. */
     addNew: tab === 'costs' ? { label: 'New cost', open: () => setSheet({ kind: 'newCost' }) } : { label: 'Add to the plan', open: () => setSheet({ kind: 'add', date: day || undefined }) },
     openTravel: ({ item, from, to }: Leg) => setSheet({ kind: 'travel', itemId: item.id, fromId: from.id, toId: to.id }),

@@ -22,9 +22,10 @@ export function SearchResults({ plan, finder }: { plan: Planner; finder: PlaceFi
     plan.selectPlace(idOf(result), 'list')
     done()
   }
-  const addToDay = (result: Result) => {
-    plan.newItem({ place: { ...result.place, id: idOf(result) } })
-    done()
+  // Nothing is saved, and the results stay, until a day is chosen.
+  const addToDay = ({ place, savedId = '' }: Result) => {
+    finishTyping()
+    plan.schedule({ ...place, id: savedId }, { ...finder.when, onAdd: finder.close })
   }
 
   return (

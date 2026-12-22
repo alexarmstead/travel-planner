@@ -122,7 +122,8 @@ export function AddSheet({ plan, date: startDate = '', time: startTime = '', tex
           <textarea
             ref={input}
             rows={long ? 4 : 1}
-            className="block min-h-12 min-w-0 flex-1 resize-none bg-transparent px-3 py-3 text-base leading-6 outline-none"
+            wrap={long ? 'soft' : 'off'}
+            className="block min-h-12 min-w-0 flex-1 resize-none overflow-x-hidden bg-transparent px-3 py-3 text-base leading-6 outline-none"
             placeholder="Link, booking or a few words"
             aria-label="Link, booking or a few words"
             autoComplete="off"
@@ -151,9 +152,9 @@ export function AddSheet({ plan, date: startDate = '', time: startTime = '', tex
           ) : (
             // Some browsers have no clipboard to read.
             typeof navigator.clipboard?.readText === 'function' && (
-              <button type="button" className="btn btn-quiet min-h-12 shrink-0 gap-1.5 px-3" onClick={() => void paste()}>
+              <button type="button" className="btn btn-quiet min-h-12 shrink-0 gap-1.5 px-3" aria-label="Paste" onClick={() => void paste()}>
                 <Icon name="paste" className="size-5" />
-                Paste
+                <span className="min-[40rem]:max-[56rem]:hidden">Paste</span>
               </button>
             )
           )}
@@ -258,9 +259,9 @@ function Blank({ plan, date, time, onPick }: { plan: Planner; date: string; time
           ))}
         </ul>
       )}
-      <div role="group" aria-label="Fill in a form" className="-mx-3 mt-1 flex flex-wrap pt-1">
+      <div role="group" aria-label="Fill in a form" className="-mx-2 mt-1 flex flex-wrap pt-1">
         {forms.map((type) => (
-          <button key={type} className="btn btn-quiet px-3" onClick={() => plan.newItem({ type, ...(date && { date }), time })}>
+          <button key={type} className="btn btn-quiet px-2" onClick={() => plan.newItem({ type, ...(date && { date }), time })}>
             {type === 'activity' ? 'Other' : typeNames[type]}
           </button>
         ))}

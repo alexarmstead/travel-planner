@@ -2,6 +2,7 @@ import type { Assistant } from '../../hooks/useAssistant'
 import type { PlaceFinder } from '../../hooks/usePlaceFinder'
 import type { Planner } from '../../hooks/usePlanner'
 import type { Shared } from '../../hooks/useShared'
+import { ArrivalCard } from './ArrivalCard'
 import { AssistantPane } from './AssistantPane'
 import { Agenda } from './Agenda'
 import { CostsPane } from './CostsPane'
@@ -15,5 +16,10 @@ export function PlanPane({ plan, finder, shared, assistant }: { plan: Planner; f
   if (plan.tab === 'costs') return <CostsPane plan={plan} />
   if (plan.tab === 'assistant') return <AssistantPane plan={plan} assistant={assistant} />
   if (plan.tab === 'overview') return <Overview plan={plan} />
-  return plan.view === 'agenda' ? <Agenda plan={plan} /> : <TimeGrid plan={plan} />
+  return (
+    <>
+      <ArrivalCard plan={plan} shared={shared} />
+      {plan.view === 'agenda' ? <Agenda plan={plan} /> : <TimeGrid plan={plan} />}
+    </>
+  )
 }

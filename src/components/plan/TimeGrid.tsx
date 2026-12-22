@@ -29,7 +29,7 @@ export function TimeGrid({ plan }: { plan: Planner }) {
   const addAt = (e: MouseEvent<HTMLElement>, date: string) => {
     if (e.target !== e.currentTarget || plan.offline || ignoreClick()) return
     const minutes = ((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR_PX) * 60
-    plan.newItem({ date, time: toTime(Math.min(1410, Math.floor(minutes / 30) * 30)) })
+    plan.openAdd({ date, time: toTime(Math.min(1410, Math.floor(minutes / 30) * 30)) })
   }
   const props = { plan, onDrag: start, ignoreClick }
 
@@ -62,7 +62,7 @@ export function TimeGrid({ plan }: { plan: Planner }) {
             className="min-h-8 min-w-0 space-y-0.5 border-l border-line px-px pb-1"
             data-drop-day={day}
             style={{ gridColumn: i + 2, gridRow: anyRow }}
-            onClick={(e) => e.target === e.currentTarget && !plan.offline && !ignoreClick() && plan.newItem({ date: day })}
+            onClick={(e) => e.target === e.currentTarget && !plan.offline && !ignoreClick() && plan.openAdd({ date: day })}
           >
             {plan.busyOn(day).filter((b) => !b.time).map((b) => <div key={b.key} className="busy truncate rounded px-1 text-xs" title={busyText(b)}>{busyText(b)}</div>)}
             {anyTime[i].map((item) => (

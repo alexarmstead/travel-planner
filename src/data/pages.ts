@@ -1,6 +1,6 @@
 import type { PageFacts, ReadPlan } from '../lib/about'
 import { guessKind, kindFromSchema } from '../lib/guessKind'
-import { itemCategory } from '../lib/items'
+import { itemCategory, typeForCategory } from '../lib/items'
 import type { Near } from '../lib/near'
 import { nameFromUrl, pageTitle } from '../lib/pageName'
 import { toReadPlan, typeOf, wholePlan, type FoundPlan } from '../lib/foundPlans'
@@ -61,7 +61,12 @@ async function withPlaces(plan: ReadPlan, saved: Place[], near: Near | undefined
     // The text knows the name and the address better than the open map does.
     return { ...found[0], id: '', name: type === 'flight' ? found[0].name : name, address: address || found[0].address, category: category === 'activity' && found[0].category !== 'other' ? found[0].category : category }
   }
-  if (type !== 'flight' && type !== 'transfer') return { ...plan, type, atPlace: await look(plan.place, plan.address, near) }
+  if (type !== 'flight' && type !== 'transfer') {
+    const atPlace = await look(plan.place, plan.address, near)
+    // When neither the text nor the name says what it is, the place found does.
+    const sure = type !== 'activity' || plan.type === 'activity' || !atPlace || ['other', 'transport'].includes(atPlace.category)
+    return { ...plan, type: sure ? type : typeForCategory(atPlace.category), atPlace }
+  }
   // An airport is known by three letters, and is anywhere in the world.
   const stop = (text: string) => look(type === 'flight' && text && !/airport/i.test(text) ? `${text} airport` : text, '', type === 'flight' ? undefined : near)
   return { ...plan, type, atPlace: await stop(plan.from || plan.place), toPlace: await stop(plan.to) }
