@@ -36,7 +36,7 @@ export function EditItem({ plan, item, onClose }: { plan: Planner; item: Item; o
   )
 }
 
-export function NewItem({ plan, start, onClose }: { plan: Planner; start: ItemFields; onClose: () => void }) {
+export function NewItem({ plan, start, onAdd, onClose }: { plan: Planner; start: ItemFields; onAdd?: () => void; onClose: () => void }) {
   const [draft, setDraft] = useState(start)
   const latest = useRef(draft)
   const price = useDraftCost(plan.pricing.blank())
@@ -57,6 +57,7 @@ export function NewItem({ plan, start, onClose }: { plan: Planner; start: ItemFi
           const cost = price.latest()
           const priced = cost.amount !== null || Object.keys(cost.payments).length > 0
           plan.addItem(latest.current, priced ? cost : undefined)
+          onAdd?.()
           onClose()
         }}
       >

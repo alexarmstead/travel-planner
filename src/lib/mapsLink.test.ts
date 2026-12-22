@@ -43,6 +43,13 @@ describe('splitting the text of a business link', () => {
       addressSearches: ['5 Test St, Springfield, IL 62701', '5 Test St, Springfield'],
       nameSearches: ['Some Cafe, 5 Test St, Springfield, IL 62701', 'Some Cafe, Springfield', 'Some Cafe'],
     }))
+  it.each(['5 Test St Ste 10, Springfield', '5 Test St # 10, Springfield', '5 Test St, Unit B, Springfield'])('looks past the suite in %s', (address) =>
+    expect(splitLinkText(`Some Cafe, ${address}, IL 62701`)).toMatchObject({
+      address: `${address}, IL 62701`,
+      addressSearches: ['5 Test St, Springfield, IL 62701', '5 Test St, Springfield'],
+    }))
+  it('leaves street names that only look like a suite alone', () =>
+    expect(splitLinkText('Some Cafe, 12 Flower Rd, Unity, OR 97884').addressSearches[0]).toBe('12 Flower Rd, Unity, OR 97884'))
   it('copes with a name alone, or a name and a city', () => {
     expect(splitLinkText('Some Cafe')).toMatchObject({ addressSearches: [], nameSearches: ['Some Cafe'] })
     expect(splitLinkText('Some Park, Paris, France')).toMatchObject({ address: '', nameSearches: ['Some Park, Paris, France', 'Some Park, Paris', 'Some Park'] })

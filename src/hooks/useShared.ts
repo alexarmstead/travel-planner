@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { placesFromLink, type LinkPlaces } from '../data/links'
 import { collectShared, resolveLink, type SharedLink } from '../data/worker'
-import { isShortLink, readMapsLink } from '../lib/mapsLink'
+import { isShortLink, readMapsLink, splitLinkText } from '../lib/mapsLink'
 import { isNear } from '../lib/near'
 import type { PlaceFields } from '../lib/types'
 import type { Planner } from './usePlanner'
@@ -55,17 +55,29 @@ export function useShared(plan: Planner, onlyTrip: boolean, idle: boolean) {
     },
     [collect],
   )
-  const save = async (shared: SharedLink, place: PlaceFields): Promise<boolean> => {
+  const save = async (shared: SharedLink, place: PlaceFields): Promise<string | undefined> => {
     handled.current.add(shared.id)
     try {
       const id = await latest.current.plan.addShared(shared.id, place)
       settle(shared.id)
       if (latest.current.idle) latest.current.plan.selectPlace(id, 'list')
-      return true
+      return id
     } catch {
       handled.current.delete(shared.id)
-      return false
+      return undefined
     }
+  }
+
+  /** Starts a plan. A place that was found is saved first; otherwise the plan has the shared name and link. */
+  const addToDay = async (item: Waiting) => {
+    const { place, text, link } = item
+    if (place) {
+      const id = await save(item, place)
+      if (id) latest.current.plan.newItem({ place: { ...place, id } })
+      return
+    }
+    const { name, address } = splitLinkText(text === link ? '' : text)
+    plan.newItemFrom({ title: name, notes: [address, link].filter(Boolean).join('\n') }, () => settle(item.id))
   }
 
   const { near, loaded } = plan
@@ -77,8 +89,8 @@ export function useShared(plan: Planner, onlyTrip: boolean, idle: boolean) {
     let timer = 0
     const understand = async (shared: SharedLink) => {
       // Google did not always answer the Worker when the place was shared, so ask once more.
-      const url = isShortLink(shared.url) ? await resolveLink(shared.url, abort.signal) : shared.url
-      const result = await placesFromLink(url, shared.link, near, abort.signal)
+      if (isShortLink(shared.url)) shared.url = await resolveLink(shared.url, abort.signal)
+      const result = await placesFromLink(shared.url, shared.link, near, abort.signal)
       if (result.exact) known.current.set(shared.id, result)
       return result
     }
@@ -107,7 +119,7 @@ export function useShared(plan: Planner, onlyTrip: boolean, idle: boolean) {
     }
   }, [loaded, linkKey, nearKey, onlyTrip])
 
-  return { waiting, save, remove: settle }
+  return { waiting, save, addToDay, remove: settle }
 }
 
 export type Shared = ReturnType<typeof useShared>

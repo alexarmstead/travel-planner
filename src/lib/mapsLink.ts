@@ -60,16 +60,20 @@ export interface LinkText {
   nameSearches: string[]
 }
 
+/** "Suite 4" or "# 4", which the open map does not know. */
+const UNIT = /\s*(?:#|\b(?:suite|ste|unit|apt|floor|fl|room|rm|bldg)\b\.?)\s*#?\s*[\w-]*$/i
+
 /** Splits the "Name, 5 Street, City, State 12345, Country" text that business links carry. */
 export function splitLinkText(text: string): LinkText {
   const [name = '', ...rest] = text.split(',').map((p) => p.trim()).filter(Boolean)
   const hasStreet = rest.length > 1 && /\d/.test(rest[0])
-  const city = hasStreet ? rest[1] : rest[0]
+  const plain = rest.map((p, i) => (i < 2 ? p.replace(UNIT, '') : p)).filter(Boolean)
+  const city = hasStreet ? plain[1] : rest[0]
   const unique = (list: string[]) => [...new Set(list.filter(Boolean))]
   return {
     name,
     address: hasStreet ? rest.join(', ') : '',
-    addressSearches: hasStreet ? unique([rest.join(', '), rest.slice(0, 2).join(', ')]) : [],
+    addressSearches: hasStreet ? unique([plain.join(', '), plain.slice(0, 2).join(', ')]) : [],
     nameSearches: unique([[name, ...rest].join(', '), city ? `${name}, ${city}` : '', name]),
   }
 }

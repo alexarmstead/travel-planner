@@ -137,9 +137,17 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   await row(computer, 'River Walk').waitFor()
   await iphone.getByText('Nowhere Known').waitFor()
   assert.deepEqual(inboxes.get(iphone.context()).map((i) => i.id), ['shared2'])
-  await iphone.getByRole('button', { name: 'Remove' }).click()
-  await iphone.getByText('Nowhere Known').waitFor({ state: 'detached' })
-  step('a place shared from Google Maps saves itself, and an unclear one waits')
+  const waiting = iphone.getByRole('listitem').filter({ hasText: 'Nowhere Known' })
+  await waiting.getByRole('button', { name: 'Add to day' }).click()
+  assert.equal(await sheet(iphone).getByLabel('Title').inputValue(), 'Nowhere Known')
+  await sheet(iphone).getByRole('button', { name: 'Cancel' }).click()
+  await waiting.getByRole('button', { name: 'Add to day' }).click()
+  await sheet(iphone).getByLabel('Start', { exact: true }).fill('2030-04-10')
+  await sheet(iphone).getByRole('button', { name: 'Add', exact: true }).click()
+  await onDay(iphone, '2030-04-10', 'Nowhere Known').waitFor()
+  await tab(iphone, 'Places')
+  await waiting.waitFor({ state: 'detached' })
+  step('a place shared from Google Maps saves itself, and an unclear one waits until it is added to a day')
 
   inboxes.set(iphone.context(), [
     { id: 'shared3', link: 'https://maps.app.goo.gl/s3', url: 'https://maps.google.com/?q=Busy+Diner,+9+Busy+Test+St,+Testville' },

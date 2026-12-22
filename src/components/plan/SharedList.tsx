@@ -13,6 +13,7 @@ export function SharedList({ shared, finder, offline }: { shared: Shared; finder
             <span className="block break-words">{item.place?.name ?? item.text}</span>
             {item.place?.address && <span className="block text-sm break-words text-muted">{item.place.address}</span>}
             <div className="-mx-3 flex flex-wrap">
+              <button className="btn btn-quiet px-3" disabled={offline} onClick={() => void shared.addToDay(item)}>Add to day</button>
               {item.place && <button className="btn btn-quiet px-3" disabled={offline} onClick={() => shared.save(item, item.place!)}>Save here</button>}
               <button className="btn btn-quiet px-3" disabled={offline} onClick={() => finder.change(item.link)}>Look up</button>
               <button className="btn btn-quiet px-3" disabled={offline} onClick={() => shared.remove(item.id)}>Remove</button>

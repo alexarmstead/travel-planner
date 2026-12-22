@@ -22,7 +22,7 @@ export type OpenSheet =
   | { kind: 'item' | 'place' | 'cost'; id: string }
   | { kind: 'newCost' }
   | { kind: 'travel'; itemId: string; fromId: string; toId: string }
-  | { kind: 'newItem'; draft: ItemFields }
+  | { kind: 'newItem'; draft: ItemFields; onAdd?: () => void }
   | { kind: 'newPlace'; draft: PlaceFields }
 
 export type Tab = 'plan' | 'places' | 'costs'
@@ -112,6 +112,9 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove 
 
   const newItem = (at: { date?: string; time?: string; place?: Place | (PlaceFields & { id: string }) } = {}) =>
     setSheet({ kind: 'newItem', draft: blankItem({ date: focusDay, ...at }, records.items) })
+  /** A plan known by name only. `onAdd` runs once it is really added. */
+  const newItemFrom = (text: Pick<ItemFields, 'title' | 'notes'>, onAdd: () => void) =>
+    setSheet({ kind: 'newItem', draft: { ...blankItem({ date: focusDay }, records.items), ...text }, onAdd })
 
   return {
     ...records, travel, pricing, trip, offline, days, day, focusDay, today, items, allItems: records.items, pins, area, near,
@@ -134,6 +137,7 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove 
       setSheet({ kind: 'item', id: item.id })
     },
     newItem,
+    newItemFrom,
     /** What the header's "new" button makes: a cost beside the costs, otherwise a plan. */
     addNew: tab === 'costs' ? { label: 'New cost', open: () => setSheet({ kind: 'newCost' }) } : { label: 'New plan', open: () => newItem() },
     openTravel: ({ item, from, to }: Leg) => setSheet({ kind: 'travel', itemId: item.id, fromId: from.id, toId: to.id }),
