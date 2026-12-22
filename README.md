@@ -9,9 +9,3 @@ A shared trip planner. React, Firestore, GitHub Pages.
 
 This repo is public. Never commit trip data, email addresses, confirmation numbers or keys.
 
-## Setup
-
-1. Put the Firebase web config in `src/firebaseConfig.ts`.
-2. Publish `firestore.rules` in Firebase console > Firestore > Rules.
-3. Create the document `config/access` with an array field `emails` (lowercase).
-4. In GitHub, set Settings > Pages > Source to GitHub Actions.
