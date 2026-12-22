@@ -2,8 +2,10 @@
 import assert from 'node:assert/strict'
 import { chromium, devices } from 'playwright'
 import { build, preview } from 'vite'
+import { checkPlanning, stubServices, WORKER_URL } from './planning.mjs'
 
 process.env.VITE_EMULATOR = '1'
+process.env.VITE_WORKER_URL = WORKER_URL
 const outDir = 'dist-e2e'
 await build({ build: { outDir }, logLevel: 'error' })
 const server = await preview({ build: { outDir }, preview: { port: 4199, strictPort: true, host: '127.0.0.1' } })
@@ -19,11 +21,12 @@ await fetch('http://127.0.0.1:8080/v1/projects/demo-trips/databases/(default)/do
   }),
 }).then((r) => assert.ok(r.ok, 'seed access list'))
 
-const browser = await chromium.launch()
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const phone = { ...devices['iPhone SE (3rd gen)'], viewport: { width: 375, height: 667 }, defaultBrowserType: undefined }
 
 async function open(email, options = {}) {
   const context = await browser.newContext(options)
+  await stubServices(context)
   const page = await context.newPage()
   page.setDefaultTimeout(15_000)
   await page.goto(url)
@@ -34,6 +37,12 @@ async function open(email, options = {}) {
 const noSidewaysScroll = async (page) =>
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll')
 const heading = (page, name) => page.getByRole('heading', { level: 1, name, exact: true })
+const hasValue = async (page, label, value) => {
+  for (const end = Date.now() + 15_000; Date.now() < end; await page.waitForTimeout(20)) {
+    if ((await page.getByLabel(label).inputValue()) === value) return
+  }
+  assert.fail(`${label} never became ${value}`)
+}
 const step = (text) => console.log(`✓ ${text}`)
 
 let failed = false
@@ -67,7 +76,7 @@ try {
   await computer.getByRole('button', { name: 'Details' }).click()
   await computer.getByLabel('Notes').fill('From the computer')
   started = Date.now()
-  await iphone.locator('main p', { hasText: 'From the computer' }).waitFor({ state: 'attached' })
+  await hasValue(iphone, 'Notes', 'From the computer')
   const toPhone = Date.now() - started
   assert.ok(toComputer < 2000 && toPhone < 2000, `sync took ${toComputer} and ${toPhone} ms`)
   step(`edits cross in ${toComputer} ms and ${toPhone} ms`)
@@ -78,7 +87,7 @@ try {
   ])
   for (const page of [iphone, computer]) {
     await page.locator('h1', { hasText: 'Both kept' }).waitFor({ state: 'attached' })
-    await page.locator('main p', { hasText: 'Ada, Grace' }).waitFor({ state: 'attached' })
+    await hasValue(page, 'Travelers', 'Ada, Grace')
   }
   step('simultaneous edits to different fields are both kept')
 
@@ -100,7 +109,9 @@ try {
   await outsider.getByText('not allowed to create trips').waitFor()
   step('an account not on the list sees nothing and creates nothing')
 
-  await iphone.getByRole('button', { name: 'Done' }).click()
+  for (const page of [iphone, computer]) await page.getByRole('button', { name: 'Done' }).click()
+  await checkPlanning({ iphone, computer, step, noSidewaysScroll })
+
   await iphone.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
   await iphone.context().setOffline(true)
   await iphone.goto('about:blank')
@@ -108,10 +119,12 @@ try {
   await heading(iphone, 'Both kept').waitFor()
   assert.equal(await iphone.locator('[data-day]').count(), 18)
   await iphone.getByText('Offline', { exact: true }).waitFor()
+  await iphone.locator('[data-day="2030-03-30"]').getByText('City Museum').waitFor()
+  assert.ok(await iphone.getByLabel('Locked in, City Museum').isDisabled())
   await iphone.getByRole('button', { name: 'Details' }).click()
   assert.ok(await iphone.getByLabel('Name').isDisabled())
   await iphone.getByRole('button', { name: 'Done' }).click()
-  step('offline, the app opens from scratch, shows every day, and locks editing')
+  step('offline, the app opens from scratch, shows every day and plan, and locks editing')
 
   await iphone.context().setOffline(false)
   await iphone.getByText('Offline', { exact: true }).waitFor({ state: 'detached', timeout: 60_000 })

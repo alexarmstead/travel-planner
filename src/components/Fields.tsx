@@ -50,3 +50,31 @@ export function DateField({ label, value, disabled, onSave, min }: Props & { min
     </Labeled>
   )
 }
+
+export function TimeField({ label, value, disabled, onSave }: Props) {
+  const { onChange, ...input } = useAutosave(value, onSave)
+  return (
+    <Labeled label={label}>
+      <input type="time" className="field" disabled={disabled} {...input} onChange={(e) => onChange(e.target.value)} />
+    </Labeled>
+  )
+}
+
+export function SelectField<T extends string>({ label, value, options, disabled, onSave }: {
+  label: string
+  value: T
+  options: readonly (readonly [T, string])[]
+  disabled: boolean
+  onSave: (value: T) => void
+}) {
+  return (
+    <Labeled label={label}>
+      <select className="field select" value={value} disabled={disabled} onChange={(e) => onSave(e.target.value as T)}>
+        {options.map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+      </select>
+    </Labeled>
+  )
+}
+
+/** Saves the field still being typed in. Tapping a button on an iPhone does not take focus from it. */
+export const finishTyping = () => (document.activeElement as HTMLElement | null)?.blur()

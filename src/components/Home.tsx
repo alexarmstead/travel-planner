@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { deleteTrip } from '../data/trips'
 import { useDelayedDelete } from '../hooks/useDelayedDelete'
 import { useOffline } from '../hooks/useOffline'
 import { tripHref, useRoute } from '../hooks/useRoute'
@@ -35,16 +36,28 @@ export function Home({ email }: { email: string }) {
     const trip = trips.find((t) => t.id === route.id)
     if (!trip) return <Message>This trip is not available.</Message>
     const onDelete = () => {
-      remove(trip)
+      remove({ id: trip.id, label: trip.name || 'trip', commit: () => deleteTrip(trip.id) })
       location.hash = '#/trips'
     }
-    return <TripPage key={trip.id} trip={trip} email={email} offline={offline} onDelete={onDelete} onError={onError} />
+    return (
+      <TripPage
+        key={trip.id}
+        trip={trip}
+        email={email}
+        offline={offline}
+        hiddenId={pending?.id}
+        onDelete={onDelete}
+        onRemove={remove}
+        onError={onError}
+      />
+    )
   }
 
+  const planning = !error && loaded && route.page === 'trip' && trips.some((t) => t.id === route.id)
   return (
-    <>
+    <div className={`${planning ? 'planning' : ''} ${offline ? 'is-offline' : ''}`}>
       {offline && (
-        <div role="status" className="bg-line pt-[env(safe-area-inset-top)] text-center text-sm font-medium">
+        <div role="status" className="shrink-0 bg-line pt-[env(safe-area-inset-top)] text-center text-sm font-medium">
           <span className="block py-1">Offline</span>
         </div>
       )}
@@ -52,9 +65,9 @@ export function Home({ email }: { email: string }) {
       <NoticeStack>
         <UpdateNotice />
         {failure && <Notice action="OK" onAction={() => setFailure('')}>{failure}</Notice>}
-        {pending && <Notice action="Undo" onAction={undo}>Deleted {pending.name || 'trip'}</Notice>}
+        {pending && <Notice action="Undo" onAction={undo}>Deleted {pending.label}</Notice>}
       </NoticeStack>
-    </>
+    </div>
   )
 }
 

@@ -13,6 +13,8 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'prompt',
+      // The map library ships its worker as .mjs.
+      workbox: { globPatterns: ['**/*.{js,mjs,css,html}'] },
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Trips',

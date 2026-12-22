@@ -37,11 +37,12 @@ const format = (options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...options })
 
 const range = format({ month: 'short', day: 'numeric', year: 'numeric' })
-const weekday = format({ weekday: 'long' })
-const month = format({ month: 'long', year: 'numeric' })
+const shortWeekday = format({ weekday: 'short' })
+const day = format({ weekday: 'short', month: 'short', day: 'numeric' })
 
 export const formatRange = (start: string, end: string) =>
   range.formatRange(toMs(start), toMs(end)).replace(/\u2009/g, ' ')
-export const formatWeekday = (iso: string) => weekday.format(toMs(iso))
-export const formatMonth = (iso: string) => month.format(toMs(iso))
+export const formatShortWeekday = (iso: string) => shortWeekday.format(toMs(iso))
+/** Mon, Mar 29 */
+export const formatDay = (iso: string) => day.format(toMs(iso))
 export const dayNumber = (iso: string) => Number(iso.slice(8))

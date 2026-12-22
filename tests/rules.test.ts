@@ -17,6 +17,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore'
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
@@ -130,6 +131,17 @@ describe('records under a trip', () => {
 })
 
 describe('deleting a trip', () => {
+  const withRecords = (email: string) => {
+    const db = as(email)
+    const batch = writeBatch(db)
+    batch.delete(doc(db, 'trips/t1/items/i1'))
+    batch.delete(doc(db, 'trips/t1'))
+    return batch.commit()
+  }
+  it('takes its records along, for the owner only', async () => {
+    await assertFails(withRecords(PARTNER))
+    await assertSucceeds(withRecords(OWNER))
+  })
   it('is for the owner only', async () => {
     await assertFails(deleteDoc(doc(as(PARTNER), 'trips/t1')))
     await assertFails(deleteDoc(doc(as(OUTSIDER), 'trips/t1')))

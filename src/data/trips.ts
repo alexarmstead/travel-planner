@@ -2,16 +2,17 @@ import {
   arrayRemove,
   arrayUnion,
   collection,
-  deleteDoc,
   doc,
+  getDocs,
   onSnapshot,
   query,
-  serverTimestamp,
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore'
-import { auth, db } from '../firebase'
+import { db } from '../firebase'
+import { myEmail, stamp } from './stamp'
 
 export interface TripFields {
   name: string
@@ -28,8 +29,6 @@ export interface Trip extends TripFields {
 }
 
 const trips = collection(db, 'trips')
-const myEmail = () => auth.currentUser?.email ?? ''
-const stamp = () => ({ updatedAt: serverTimestamp(), updatedBy: myEmail() })
 
 export interface TripsSnapshot {
   trips: Trip[]
@@ -78,4 +77,16 @@ export const addMember = (id: string, email: string) =>
 export const removeMember = (id: string, email: string) =>
   updateDoc(doc(trips, id), { memberEmails: arrayRemove(email), ...stamp() })
 
-export const deleteTrip = (id: string) => deleteDoc(doc(trips, id))
+const BATCH_LIMIT = 500
+
+/** Takes the trip's records with it. The trip itself goes last, because the rules read it for each record. */
+export async function deleteTrip(id: string) {
+  const trip = doc(trips, id)
+  const kinds = await Promise.all(['places', 'items'].map((kind) => getDocs(collection(trip, kind))))
+  const refs = [...kinds.flatMap((s) => s.docs.map((d) => d.ref)), trip]
+  for (let i = 0; i < refs.length; i += BATCH_LIMIT) {
+    const batch = writeBatch(db)
+    for (const ref of refs.slice(i, i + BATCH_LIMIT)) batch.delete(ref)
+    await batch.commit()
+  }
+}

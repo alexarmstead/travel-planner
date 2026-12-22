@@ -1,0 +1,77 @@
+import { useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { formatRange } from '../../lib/dates'
+import { Icon } from '../Icons'
+import { DayStrip } from './DayStrip'
+import type { LayoutProps } from './layout'
+import { PlanPane } from './PlanPane'
+import { SearchBox } from './SearchBox'
+import { Tabs } from './Toolbar'
+
+const SAVED = 'divider'
+const clamp = (share: number) => Math.min(0.75, Math.max(0.3, share))
+
+function savedShare() {
+  try {
+    return clamp(Number(localStorage.getItem(SAVED)) || 0.5)
+  } catch {
+    return 0.5
+  }
+}
+
+/** Plan on the left, map on the right. The divider starts in the middle, on the fold of an open iPhone Duo. */
+export function WideLayout({ plan, map, near, searchInput }: LayoutProps) {
+  const [share, setShare] = useState(savedShare)
+  const move = (next: number) => {
+    setShare(clamp(next))
+    try {
+      localStorage.setItem(SAVED, String(clamp(next)))
+    } catch {
+      // Remembering the divider is only a convenience.
+    }
+  }
+  const onPointerMove = (e: PointerEvent) => {
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) move(e.clientX / innerWidth)
+  }
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'ArrowLeft') move(share - 0.05)
+    if (e.key === 'ArrowRight') move(share + 0.05)
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <header className="z-20 flex shrink-0 items-center gap-2 border-b border-line bg-ground pt-[calc(var(--safe-top)+0.375rem)] pr-[calc(env(safe-area-inset-right)+0.5rem)] pb-1.5 pl-[calc(env(safe-area-inset-left)+0.25rem)]">
+        <a href="#/trips" aria-label="All trips" className="btn btn-quiet w-11 px-0"><Icon name="back" /></a>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate font-serif text-xl leading-tight">{plan.trip.name || 'Untitled trip'}</h1>
+          <p className="truncate text-sm text-muted">{formatRange(plan.trip.startDate, plan.trip.endDate)}</p>
+        </div>
+        <div className="flex w-1/2 max-w-xl"><SearchBox plan={plan} near={near} input={searchInput} /></div>
+        <button className="btn btn-quiet px-3" onClick={() => plan.setSheet({ kind: 'trip' })}>Details</button>
+      </header>
+      <div className="relative flex min-h-0 flex-1">
+        <section className="flex min-w-0 flex-col pr-2 pl-[env(safe-area-inset-left)]" style={{ width: `${share * 100}%` }}>
+          <Tabs plan={plan} className="flex shrink-0 items-center px-4">
+            <button className="btn btn-quiet ml-auto px-3" disabled={plan.offline} onClick={() => plan.newItem()}>New plan</button>
+          </Tabs>
+          <DayStrip plan={plan} />
+          <PlanPane plan={plan} />
+        </section>
+        <div
+          role="separator"
+          aria-label="Resize the map"
+          aria-orientation="vertical"
+          aria-valuenow={Math.round(share * 100)}
+          tabIndex={0}
+          className="absolute inset-y-0 z-10 grid w-4 -translate-x-1/2 cursor-col-resize touch-none place-items-center bg-ground"
+          style={{ left: `${share * 100}%` }}
+          onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+          onPointerMove={onPointerMove}
+          onKeyDown={onKeyDown}
+        >
+          <span className="h-10 w-1 rounded-full bg-muted/50" />
+        </div>
+        <section aria-label="Map" className="relative min-w-0 flex-1">{map({ top: 0, bottom: 0 })}</section>
+      </div>
+    </div>
+  )
+}

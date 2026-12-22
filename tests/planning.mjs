@@ -1,0 +1,148 @@
+// Places, plans, calendar and map, on a phone and a computer that share one trip.
+import assert from 'node:assert/strict'
+
+export const WORKER_URL = 'https://worker.test'
+
+const feature = (name, lat, lng, osm_key, osm_value) => ({
+  geometry: { coordinates: [lng, lat] },
+  properties: { name, city: 'Testville', osm_key, osm_value },
+})
+const results = {
+  'city museum': [feature('City Museum', 48.86, 2.34, 'tourism', 'museum')],
+  'los angeles': [feature('Los Angeles Airport', 33.94, -118.41, 'aeroway', 'aerodrome')],
+  'new york': [feature('New York Airport', 40.64, -73.78, 'aeroway', 'aerodrome')],
+}
+const links = { 'https://maps.app.goo.gl/pinned': 'https://www.google.com/maps/place/Hill+Cafe/@1,1,9z/data=!8m2!3d48.89!4d2.36' }
+
+/** Stands in for the map tiles, place search and the Worker, so tests never depend on them. */
+export async function stubServices(context) {
+  const style = { version: 8, sources: {}, layers: [{ id: 'land', type: 'background', paint: { 'background-color': '#dde6e8' } }] }
+  await context.route('https://tiles.openfreemap.org/**', (route) => route.fulfill({ json: style }))
+  await context.route('https://photon.komoot.io/**', (route) => {
+    const query = new URL(route.request().url()).searchParams.get('q').toLowerCase()
+    return route.fulfill({ json: { features: results[query] ?? [] } })
+  })
+  await context.route(`${WORKER_URL}/**`, (route) => {
+    const url = links[route.request().postDataJSON()?.url]
+    return route.fulfill(url ? { json: { url } } : { status: 400, json: {} })
+  })
+}
+
+export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }) {
+  const search = async (page, text) => page.getByLabel('Search places').fill(text)
+  const onDay = (page, day, text) => page.locator(`[data-day="${day}"]`).getByText(text)
+  const sheet = (page) => page.getByRole('dialog')
+  const row = (page, name) => page.getByRole('listitem').getByRole('button', { name })
+  const tab = (page, name) => page.getByRole('button', { name, exact: true }).click()
+
+  await search(iphone, 'City Museum')
+  await iphone.getByRole('button', { name: 'Add to day' }).click()
+  await sheet(iphone).getByLabel('Start', { exact: true }).fill('2030-03-30')
+  await noSidewaysScroll(iphone)
+  await sheet(iphone).getByRole('button', { name: 'Add', exact: true }).click()
+  await onDay(iphone, '2030-03-30', 'City Museum').waitFor()
+  await computer.getByRole('button', { name: 'City Museum', exact: true }).waitFor()
+  for (const page of [iphone, computer]) await page.getByRole('button', { name: '1. City Museum' }).waitFor()
+  step('a searched place added to a day shows in both calendars and on both maps')
+
+  await iphone.getByLabel('Locked in, City Museum').click()
+  await computer.locator('.plan[data-status=locked]', { hasText: 'City Museum' }).waitFor()
+  await computer.getByLabel('Show').selectOption('tentative')
+  await computer.getByRole('button', { name: '1. City Museum' }).waitFor({ state: 'detached' })
+  assert.equal(await computer.locator('.plan').count(), 0)
+  await computer.getByLabel('Show').selectOption('all')
+  step('one tap locks a plan in, and the filter covers calendar and map')
+
+  await search(iphone, 'https://maps.app.goo.gl/pinned')
+  await iphone.getByRole('button', { name: 'Save', exact: true }).click()
+  await row(iphone, 'Hill Cafe').waitFor()
+  await tab(computer, 'Places')
+  await row(computer, 'Hill Cafe').click()
+  await sheet(computer).getByRole('button', { name: 'Done' }).click()
+  step('a short Google Maps link becomes a saved place')
+
+  await search(computer, 'https://maps.app.goo.gl/unknown')
+  await computer.getByRole('button', { name: 'Place a pin on the map' }).click()
+  await computer.getByTestId('map').click({ position: { x: 90, y: 300 } })
+  await sheet(computer).getByLabel('Name').fill('Quiet cove')
+  await sheet(computer).getByRole('button', { name: 'Save' }).click()
+  await computer.getByTestId('map').click({ position: { x: 140, y: 420 }, button: 'right' })
+  await sheet(computer).getByRole('button', { name: 'Cancel' }).click()
+  await tab(iphone, 'Places')
+  await row(iphone, 'Quiet cove').waitFor()
+  step('an unreadable link falls back to a hand-placed pin; a right-click offers one too')
+
+  await tab(iphone, 'Plan')
+  await tab(computer, 'Plan')
+  const block = computer.getByRole('button', { name: 'City Museum', exact: true })
+  const [from, slots] = [await block.boundingBox(), await computer.locator('[data-slots="2030-03-31"]').boundingBox()]
+  await computer.mouse.move(from.x + 10, from.y + 10)
+  await computer.mouse.down()
+  await computer.mouse.move(from.x + 30, from.y + 60, { steps: 4 })
+  await computer.mouse.move(slots.x + 10, computer.viewportSize().height - 100, { steps: 4 })
+  await computer.mouse.up()
+  await onDay(iphone, '2030-03-31', 'City Museum').waitFor()
+  await iphone.locator('[data-day="2030-03-31"]').getByText(/^\d+:\d\d [AP]M$/).waitFor()
+  assert.equal(await sheet(computer).count(), 0)
+  step('dragging a plan on the computer changes its day and time on the phone')
+
+  await onDay(iphone, '2030-03-31', 'City Museum').click()
+  await computer.getByRole('button', { name: 'City Museum', exact: true }).click()
+  await Promise.all([
+    sheet(iphone).getByLabel('Company').fill('Phone edit'),
+    sheet(computer).getByLabel('Confirmation').fill('Computer edit'),
+  ])
+  for (const page of [iphone, computer]) {
+    await page.waitForFunction(() => {
+      const values = [...document.querySelectorAll('dialog input')].map((i) => i.value)
+      return values.includes('Phone edit') && values.includes('Computer edit')
+    })
+  }
+  await sheet(iphone).getByLabel('Start', { exact: true }).fill('2030-03-30')
+  await sheet(iphone).getByRole('button', { name: 'Done' }).click()
+  await sheet(computer).getByRole('button', { name: 'Done' }).click()
+  await onDay(iphone, '2030-03-30', 'City Museum').waitFor()
+  step('simultaneous edits to different fields of one plan are both kept')
+
+  await iphone.getByRole('button', { name: 'Add to Fri, Mar 29' }).click()
+  await sheet(iphone).getByLabel('Type').selectOption('flight')
+  await sheet(iphone).getByLabel('Flight number').fill('XX 1')
+  for (const [label, text] of [['From', 'Los Angeles'], ['To', 'New York']]) {
+    await sheet(iphone).getByLabel(label, { exact: true }).fill(text)
+    await sheet(iphone).getByRole('list', { name: `${label} results` }).getByRole('button').first().click()
+  }
+  await sheet(iphone).getByLabel('Departure time', { exact: true }).fill('09:00')
+  await sheet(iphone).getByLabel('Arrival time', { exact: true }).fill('17:15')
+  await sheet(iphone).getByText('5h 15m').waitFor()
+  await sheet(iphone).getByRole('button', { name: 'Add', exact: true }).click()
+  await onDay(iphone, '2030-03-29', /9:00 AM – 5:15 PM · 5h 15m/).waitFor()
+  await computer.getByRole('button', { name: '1. Los Angeles Airport' }).waitFor()
+  step('flight length comes from the time zones of both airports')
+
+  await computer.getByRole('group', { name: 'Days' }).getByRole('button', { name: 'Sat, Mar 30' }).click()
+  await computer.getByRole('button', { name: '1. City Museum' }).click()
+  await computer.locator('.plan[data-selected]', { hasText: 'City Museum' }).waitFor()
+  assert.equal(await computer.getByRole('button', { name: /Los Angeles Airport/ }).count(), 0)
+  await computer.keyboard.press('ArrowLeft')
+  await computer.getByRole('button', { name: '2. New York Airport' }).waitFor()
+  await computer.keyboard.press('n')
+  await sheet(computer).getByRole('button', { name: 'Cancel' }).click()
+  step('a picked day filters the map, a pin highlights its plan, and keys work')
+
+  for (const [width, height] of [[382, 580], [594, 368], [669, 867], [951, 585], [385, 571], [1280, 720]]) {
+    await computer.setViewportSize({ width, height })
+    await noSidewaysScroll(computer)
+    for (const view of ['day', '3day', 'week', 'agenda']) {
+      await computer.getByLabel('View').selectOption(view)
+      await computer.locator('.plan', { hasText: 'XX 1' }).first().waitFor()
+      await noSidewaysScroll(computer)
+    }
+  }
+  step('every calendar view fits every iPhone Duo size')
+
+  await computer.locator('.plan', { hasText: 'XX 1' }).getByRole('button').first().click()
+  await sheet(computer).getByRole('button', { name: 'Delete' }).click()
+  await computer.getByRole('button', { name: 'Undo' }).click()
+  await computer.locator('.plan', { hasText: 'XX 1' }).waitFor()
+  step('a deleted plan can be brought back')
+}

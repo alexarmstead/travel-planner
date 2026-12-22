@@ -9,6 +9,11 @@ trip data, email addresses, confirmation numbers or keys (the Firebase web confi
 Phase 1 (foundation) is deployed: Google sign-in, security rules, trips, live sync,
 offline reading, Undo on delete, update notice, iPhone Duo layout.
 
+Phase 2 (planning) is built: places, search, pasted links, plans, calendar views, map,
+status toggle. Short `maps.app.goo.gl` links need the Worker: the owner pastes
+`worker/index.js` into Cloudflare, then its address goes in `src/workerConfig.ts`. Until
+then those links offer a hand-placed pin. Phase 3 adds `/route` to the same Worker.
+
 ## Working here
 
 - `npm test` runs unit tests. `npm run test:emulator` runs the rules tests and the
@@ -18,6 +23,8 @@ offline reading, Undo on delete, update notice, iPhone Duo layout.
 - `firestore.rules` is published by hand: when it changes, the owner must paste it into
   Firebase console > Firestore > Rules. Records under a trip (`places`, `items`, `costs`,
   `legs`) are already covered, so most work needs no rules change.
+- `tests/planning.mjs` stubs map tiles, place search and the Worker. Test data is invented:
+  nothing from the owner's real trip, including flight times, belongs in this repo.
 - `VITE_EMULATOR=1` builds add `window.testSignIn(email)`; the deployed build has none.
 
 ## Conventions
@@ -25,8 +32,13 @@ offline reading, Undo on delete, update notice, iPhone Duo layout.
 - Small files, few dependencies. Calculations live in `src/lib` with unit tests.
 - All Firestore access goes through `src/data`. Write only changed fields, and stamp
   `updatedAt` and `updatedBy` on every write (the rules require it).
-- Text fields use `useAutosave`; there is no Save button. Editing is disabled offline.
+- `usePlanner` holds everything the calendar, map and sheets share for one trip.
+- Text fields use `useAutosave`; there is no Save button, but new records are drafts until
+  Add or Save. Editing is disabled offline.
 - Dates are `YYYY-MM-DD` strings handled in UTC (`src/lib/dates.ts`).
+- Plan times are local wall-clock time plus a zone; real lengths come from `src/lib/zones.ts`.
+- `SIDE_BY_SIDE` in `useMedia.ts` picks calendar-beside-map or the phone's map and sheet;
+  `index.css` repeats the same query.
 - Details open in `Sheet`: a bottom sheet under 640 px, a side panel above.
 - Colors are the tokens in `src/index.css`, light and dark. Targets are 44 px or more,
   inputs 16 px, and safe-area insets are respected everywhere.

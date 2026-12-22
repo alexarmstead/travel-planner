@@ -1,0 +1,38 @@
+import type { Category, LatLng, Place, PlaceFields } from './types'
+
+export interface PhotonFeature {
+  geometry: { coordinates: [number, number] }
+  properties: Partial<
+    Record<
+      'name' | 'housenumber' | 'street' | 'district' | 'city' | 'state' | 'country' | 'osm_key' | 'osm_value',
+      string
+    >
+  >
+}
+
+const stays = /^(hotel|guest_house|hostel|motel|apartment|chalet|camp_site|caravan_site|resort|alpine_hut|wilderness_hut)$/
+const foods = /^(restaurant|cafe|bar|pub|fast_food|food_court|ice_cream|biergarten|winery|bakery)$/
+const transit = /^(ferry_terminal|bus_station|taxi|car_rental|parking|fuel)$/
+
+export function categoryOf(key = '', value = ''): Category {
+  if (stays.test(value)) return 'stay'
+  if (foods.test(value) || key === 'craft') return 'food'
+  if (/^(aeroway|railway|public_transport|aerialway)$/.test(key) || transit.test(value)) return 'transport'
+  if (/^(tourism|historic|natural|boundary)$/.test(key) || /^(park|nature_reserve|garden)$/.test(value)) return 'sight'
+  if (/^(leisure|sport)$/.test(key) || /^(theatre|cinema|arts_centre|marketplace|spa)$/.test(value)) return 'activity'
+  return 'other'
+}
+
+export function toPlace({ geometry, properties: p }: PhotonFeature): PlaceFields {
+  const street = [p.housenumber, p.street].filter(Boolean).join(' ')
+  const name = p.name || street || p.city || p.country || ''
+  const address = [...new Set([street, p.district, p.city, p.state, p.country])].filter((part) => part && part !== name)
+  const [lng, lat] = geometry.coordinates
+  return { name, lat, lng, address: address.join(', '), category: categoryOf(p.osm_key, p.osm_value), url: '', notes: '' }
+}
+
+const near = (a: LatLng, b: LatLng) => Math.abs(a.lat - b.lat) < 0.001 && Math.abs(a.lng - b.lng) < 0.001
+
+/** A saved place that is the same spot under the same name, so nothing is saved twice. */
+export const findSaved = (places: Place[], found: PlaceFields) =>
+  places.find((p) => near(p, found) && p.name.toLowerCase() === found.name.toLowerCase())

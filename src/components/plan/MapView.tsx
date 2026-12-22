@@ -1,0 +1,117 @@
+import { useEffect, useRef, useState } from 'react'
+import type { Map as MapLibreMap } from 'maplibre-gl'
+import type { Planner } from '../../hooks/usePlanner'
+import { useMedia } from '../../hooks/useMedia'
+import { flightLines, unscheduled } from '../../lib/pins'
+import type { LatLng } from '../../lib/types'
+import { createMap, drawPins, setLines, styleFor } from './mapSetup'
+
+interface Props {
+  plan: Planner
+  /** Pixels of the map covered by the search bar and the phone's sheet. */
+  padding: { top: number; bottom: number }
+  onReady: (center: () => LatLng) => void
+}
+
+const EDGE_PX = 48
+const LONG_PRESS_MS = 500
+
+export default function MapView({ plan, padding, onReady }: Props) {
+  const box = useRef<HTMLDivElement>(null)
+  const [map, setMap] = useState<MapLibreMap>()
+  const [failed, setFailed] = useState(false)
+  const dark = useMedia('(prefers-color-scheme: dark)')
+  const latest = useRef(plan)
+  latest.current = plan
+  const pad = { top: padding.top + EDGE_PX, bottom: padding.bottom + EDGE_PX, left: EDGE_PX, right: EDGE_PX }
+
+  useEffect(() => {
+    let created: MapLibreMap
+    try {
+      created = createMap(box.current!, matchMedia('(prefers-color-scheme: dark)').matches)
+    } catch {
+      return setFailed(true)
+    }
+    const offer = ({ lng, lat }: LatLng, name = '') => {
+      const now = latest.current
+      if (now.offline) return
+      now.setPlacing(undefined)
+      const at = { lat: Number(lat.toFixed(6)), lng: Number((((((lng + 180) % 360) + 360) % 360) - 180).toFixed(6)) }
+      now.setSheet({ kind: 'newPlace', draft: { name, ...at, address: '', category: 'other', url: '', notes: '' } })
+    }
+    created.on('contextmenu', (e) => offer(e.lngLat))
+    created.on('click', (e) => {
+      if (latest.current.placing !== undefined) offer(e.lngLat, latest.current.placing)
+    })
+    // iPhones send no contextmenu event, so a still finger is timed here.
+    let press = 0
+    let pressed = false
+    const cancel = () => clearTimeout(press)
+    created.on('touchstart', (e) => {
+      cancel()
+      pressed = false
+      if (e.points.length !== 1 || e.originalEvent.target !== created.getCanvas()) return
+      press = window.setTimeout(() => {
+        pressed = true
+        offer(e.lngLat)
+      }, LONG_PRESS_MS)
+    })
+    // Lifting that finger must not count as a tap outside the sheet that just opened.
+    const onLift = (e: TouchEvent) => pressed && e.cancelable && e.preventDefault()
+    created.getCanvas().addEventListener('touchend', onLift, { passive: false })
+    for (const event of ['touchmove', 'touchend', 'touchcancel', 'movestart'] as const) created.on(event, cancel)
+    onReady(() => created.getCenter())
+    setMap(created)
+    return () => {
+      cancel()
+      created.remove()
+    }
+  }, [onReady])
+
+  const firstStyle = useRef(true)
+  useEffect(() => {
+    if (!map) return
+    if (firstStyle.current) firstStyle.current = false
+    else map.setStyle(styleFor(dark), { diff: false })
+  }, [map, dark])
+
+  const { pins, places, allItems, items, placeMap, status, selection, day } = plan
+  const lines = flightLines(day ? items.filter((i) => i.start.date === day) : items, placeMap)
+  const lineKey = JSON.stringify(lines.map((l) => [l[0], l.at(-1)]))
+  useEffect(() => (map ? setLines(map, lines, dark) : undefined), [map, lineKey, dark])
+
+  const hollow = status === 'all' ? unscheduled(places, allItems) : []
+  const pinKey = JSON.stringify([pins, hollow, selection?.placeIds])
+  useEffect(() => {
+    if (map) return drawPins(map, pins, hollow, selection?.placeIds ?? [], (id) => latest.current.selectPlace(id, 'map'))
+  }, [map, pinKey])
+
+  // The map frames the day when the day or filter changes, not on every edit.
+  const shown = pins.length ? pins.map((p) => p.place) : day ? [] : hollow
+  const fitKey = `${day} ${status} ${shown.length > 0}`
+  useEffect(() => {
+    if (!map || !shown.length) return
+    const [lngs, lats] = [shown.map((p) => p.lng), shown.map((p) => p.lat)]
+    map.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: pad, maxZoom: 13, duration: 600 })
+  }, [map, fitKey])
+
+  useEffect(() => {
+    const targets = selection?.placeIds.flatMap((id) => placeMap.get(id) ?? []) ?? []
+    if (!map || selection?.from !== 'list' || !targets.length) return
+    const [lngs, lats] = [targets.map((p) => p.lng), targets.map((p) => p.lat)]
+    map.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: pad, maxZoom: Math.max(map.getZoom(), 11), duration: 600 })
+  }, [map, selection, selection?.placeIds.every((id) => placeMap.has(id))])
+
+  return (
+    <div className="absolute inset-0" style={{ '--map-bottom': `${padding.bottom}px` } as React.CSSProperties}>
+      <div ref={box} className="size-full" data-testid="map" />
+      {failed && <p className="absolute inset-0 grid place-items-center text-muted">The map cannot be shown on this device.</p>}
+      {plan.placing !== undefined && (
+        <div className="absolute inset-x-4 z-10 mx-auto flex max-w-sm items-center justify-between rounded-xl bg-ink pl-4 text-ground" style={{ top: padding.top + 12 }}>
+          <span>Tap the map to place the pin</span>
+          <button className="btn" onClick={() => plan.setPlacing(undefined)}>Cancel</button>
+        </div>
+      )}
+    </div>
+  )
+}

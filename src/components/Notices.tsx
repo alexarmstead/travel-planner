@@ -12,7 +12,7 @@ export function Notice({ children, action, onAction }: { children: ReactNode; ac
 
 export function NoticeStack({ children }: { children: ReactNode }) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md space-y-2 px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+    <div className="notices pointer-events-none fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md space-y-2 px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
       {children}
     </div>
   )

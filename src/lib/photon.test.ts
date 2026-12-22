@@ -1,0 +1,24 @@
+import { expect, it } from 'vitest'
+import { categoryOf, findSaved, toPlace } from './photon'
+
+it('turns a search result into a place', () => {
+  const place = toPlace({
+    geometry: { coordinates: [2.35, 48.86] },
+    properties: { name: 'Some Hotel', housenumber: '5', street: 'Rue Test', city: 'Paris', country: 'France', osm_key: 'tourism', osm_value: 'hotel' },
+  })
+  expect(place).toMatchObject({ name: 'Some Hotel', lat: 48.86, lng: 2.35, address: '5 Rue Test, Paris, France', category: 'stay' })
+  expect(findSaved([{ ...place, id: 'a' }], { ...place, lat: 48.8601 })?.id).toBe('a')
+  expect(findSaved([{ ...place, id: 'a' }], { ...place, name: 'Other' })).toBeUndefined()
+})
+
+it('names an address by its street', () =>
+  expect(toPlace({ geometry: { coordinates: [0, 0] }, properties: { housenumber: '5', street: 'Rue Test', city: 'Paris' } }))
+    .toMatchObject({ name: '5 Rue Test', address: 'Paris' }))
+
+it('sorts results into categories', () => {
+  expect(categoryOf('aeroway', 'aerodrome')).toBe('transport')
+  expect(categoryOf('amenity', 'restaurant')).toBe('food')
+  expect(categoryOf('natural', 'peak')).toBe('sight')
+  expect(categoryOf('leisure', 'golf_course')).toBe('activity')
+  expect(categoryOf('place', 'city')).toBe('other')
+})

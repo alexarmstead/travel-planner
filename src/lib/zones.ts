@@ -1,0 +1,46 @@
+import tzLookup from '@photostructure/tz-lookup'
+import type { LatLng, When } from './types'
+
+const formats = new Map<string, Intl.DateTimeFormat>()
+
+function zoneFormat(tz: string) {
+  let format = formats.get(tz)
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+    })
+    formats.set(tz, format)
+  }
+  return format
+}
+
+function offsetMs(utcMs: number, tz: string) {
+  const part = Object.fromEntries(zoneFormat(tz).formatToParts(utcMs).map((p) => [p.type, Number(p.value)]))
+  return Date.UTC(part.year, part.month - 1, part.day, part.hour, part.minute) - utcMs
+}
+
+/** The instant of a wall-clock time. The second pass settles times near a clock change. */
+export function instant({ date, time, tz }: When): number {
+  const wall = Date.parse(`${date}T${time}:00Z`)
+  return wall - offsetMs(wall - offsetMs(wall, tz), tz)
+}
+
+/** Real elapsed minutes, or null unless both times are known. */
+export const lengthMinutes = (start: When, end: When) =>
+  start.time && end.time ? Math.round((instant(end) - instant(start)) / 60_000) : null
+
+export function formatLength(minutes: number): string {
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  return [h && `${h}h`, m && `${m}m`].filter(Boolean).join(' ') || '0m'
+}
+
+export const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
+
+export const zoneAt = ({ lat, lng }: LatLng) => tzLookup(lat, lng)

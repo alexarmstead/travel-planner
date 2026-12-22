@@ -1,0 +1,66 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Icon } from '../Icons'
+import { DayStrip } from './DayStrip'
+import type { LayoutProps } from './layout'
+import { PhoneSheet, type Snap } from './PhoneSheet'
+import { PlanPane } from './PlanPane'
+import { SearchBox } from './SearchBox'
+import { Tabs } from './Toolbar'
+
+const PEEK_PX = 124
+const HALF_MIN_PX = 320
+
+export function PhoneLayout({ plan, map, near, searchInput }: LayoutProps) {
+  const area = useRef<HTMLDivElement>(null)
+  const top = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState({ area: 600, top: 60 })
+  const [snap, setSnap] = useState<Snap>(1)
+
+  useLayoutEffect(() => {
+    const measure = () => setSize({ area: area.current!.offsetHeight, top: top.current!.offsetHeight })
+    measure()
+    const watcher = new ResizeObserver(measure)
+    watcher.observe(area.current!)
+    watcher.observe(top.current!)
+    return () => watcher.disconnect()
+  }, [])
+
+  const full = Math.max(PEEK_PX, size.area - size.top)
+  const heights: [number, number, number] = [PEEK_PX, Math.min(full, Math.max(PEEK_PX, Math.round(size.area * 0.52), HALF_MIN_PX)), full]
+
+  // Picking something shows both the map and its row; placing a pin needs the map.
+  useEffect(() => {
+    if (plan.selection) setSnap(1)
+  }, [plan.selection])
+  useEffect(() => {
+    if (plan.placing !== undefined) setSnap(0)
+  }, [plan.placing])
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div ref={area} className="relative min-h-0 flex-1 overflow-hidden">
+        {map({ top: size.top, bottom: heights[Math.min(snap, 1)] })}
+        <div ref={top} className="absolute inset-x-0 top-0 z-20 flex gap-2 px-3 pt-[calc(var(--safe-top)+0.5rem)] pb-2" style={{ '--results-max': `${size.area - size.top}px` } as React.CSSProperties}>
+          <a href="#/trips" aria-label="All trips" className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface"><Icon name="back" /></a>
+          <SearchBox plan={plan} near={near} input={searchInput} />
+        </div>
+        <PhoneSheet
+          heights={heights}
+          snap={snap}
+          onSnap={setSnap}
+          header={
+            <div className="flex items-center gap-1 pl-4">
+              <h1 className="min-w-0 flex-1 truncate font-serif text-xl">{plan.trip.name || 'Untitled trip'}</h1>
+              <button className="btn btn-quiet px-3" onClick={() => plan.setSheet({ kind: 'trip' })}>Details</button>
+              <button className="btn btn-quiet mr-1.5 w-11 px-0" aria-label="New plan" disabled={plan.offline} onClick={() => plan.newItem()}><Icon name="plus" /></button>
+            </div>
+          }
+        >
+          <DayStrip plan={plan} />
+          <PlanPane plan={plan} />
+        </PhoneSheet>
+      </div>
+      <Tabs plan={plan} className="z-10 flex shrink-0 border-t border-line bg-surface pb-[max(0px,calc(env(safe-area-inset-bottom)-0.75rem))]" />
+    </div>
+  )
+}
