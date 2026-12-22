@@ -143,6 +143,9 @@ try {
   await iphone.getByRole('link', { name: /Both kept/ }).click()
   await remove()
   await computer.getByText('This trip is not available.').waitFor({ timeout: 12_000 })
+  await computer.getByRole('link', { name: 'All trips' }).click()
+  await computer.getByText('No trips yet.').waitFor()
+  assert.equal(await computer.getByText('not saved').count(), 0)
   step('delete can be undone, then reaches the other device')
 } catch (error) {
   failed = true

@@ -30,12 +30,13 @@ interface Options {
   offline: boolean
   hiddenId?: string
   onError: (error: unknown) => void
+  onLost: () => void
   onRemove: (deletion: Deletion) => void
 }
 
 /** Everything the calendar, the map and the sheets share for one trip. */
-export function usePlanner({ trip, offline, hiddenId, onError, onRemove }: Options) {
-  const records = useRecords(trip.id, hiddenId, onError)
+export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove }: Options) {
+  const records = useRecords(trip.id, hiddenId, onLost)
   const { placeMap } = records
   const days = useMemo(() => planDays(trip.startDate, trip.endDate, records.items), [trip, records.items])
   const today = todayIso()

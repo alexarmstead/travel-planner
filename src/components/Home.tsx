@@ -10,11 +10,21 @@ import { TripPage } from './TripPage'
 
 export function Home({ email }: { email: string }) {
   const route = useRoute()
-  const { snapshot, error } = useTrips(email)
+  const [attempt, setAttempt] = useState(0)
+  const { snapshot, error } = useTrips(email, attempt)
   const offline = useOffline(snapshot?.fromCache ?? true)
   const [failure, setFailure] = useState('')
   const onError = useCallback(() => setFailure('That change was not saved.'), [])
   const { pending, remove, undo } = useDelayedDelete(onError)
+
+  // Losing a trip's records can come before the trip list hears of it, so ask for the list again.
+  const [lost, setLost] = useState(false)
+  const onLost = useCallback(() => {
+    setLost(true)
+    setAttempt((n) => n + 1)
+  }, [])
+  const openId = route.page === 'trip' ? route.id : ''
+  useEffect(() => setLost(false), [openId])
 
   // An empty cache says nothing about the server, so keep waiting for its answer.
   const loaded = snapshot && (snapshot.trips.length > 0 || !snapshot.fromCache)
@@ -33,8 +43,8 @@ export function Home({ email }: { email: string }) {
     if (!loaded) return <Message>{offline ? 'Connect to the internet to load your trips.' : ''}</Message>
     if (only) return null
     if (route.page !== 'trip') return <TripList trips={trips} email={email} offline={offline} />
-    const trip = trips.find((t) => t.id === route.id)
-    if (!trip) return <Message>This trip is not available.</Message>
+    const trip = trips.find((t) => t.id === openId)
+    if (!trip || lost) return <Message>This trip is not available.</Message>
     const onDelete = () => {
       remove({ id: trip.id, label: trip.name || 'trip', commit: () => deleteTrip(trip.id) })
       location.hash = '#/trips'
@@ -49,11 +59,12 @@ export function Home({ email }: { email: string }) {
         onDelete={onDelete}
         onRemove={remove}
         onError={onError}
+        onLost={onLost}
       />
     )
   }
 
-  const planning = !error && loaded && route.page === 'trip' && trips.some((t) => t.id === route.id)
+  const planning = !error && loaded && !lost && trips.some((t) => t.id === openId)
   return (
     <div className={`${planning ? 'planning' : ''} ${offline ? 'is-offline' : ''}`}>
       {offline && (

@@ -7,12 +7,15 @@ interface Loaded<T> {
   fromCache: boolean
 }
 
-/** Every place and plan of a trip, live. Loading them all is what makes each day readable offline. */
-export function useRecords(tripId: string, hiddenId: string | undefined, onError: (error: unknown) => void) {
+/**
+ * Every place and plan of a trip, live. Loading them all is what makes each day readable offline.
+ * `onLost` runs when this account can no longer read them: the trip was deleted or is no longer shared.
+ */
+export function useRecords(tripId: string, hiddenId: string | undefined, onLost: () => void) {
   const [places, setPlaces] = useState<Loaded<Place>>()
   const [items, setItems] = useState<Loaded<Item>>()
-  useEffect(() => placeStore.watch(tripId, (records, fromCache) => setPlaces({ records, fromCache }), onError), [tripId, onError])
-  useEffect(() => itemStore.watch(tripId, (records, fromCache) => setItems({ records, fromCache }), onError), [tripId, onError])
+  useEffect(() => placeStore.watch(tripId, (records, fromCache) => setPlaces({ records, fromCache }), onLost), [tripId, onLost])
+  useEffect(() => itemStore.watch(tripId, (records, fromCache) => setItems({ records, fromCache }), onLost), [tripId, onLost])
   return useMemo(() => {
     const shown = <T extends { id: string }>(loaded?: Loaded<T>) => loaded?.records.filter((r) => r.id !== hiddenId) ?? []
     const list = shown(places)
