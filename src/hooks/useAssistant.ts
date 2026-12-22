@@ -112,7 +112,7 @@ export function useAssistant(plan: Planner) {
       const others = [...already, ...picks]
       // Already on the calendar, or already in this answer.
       if (saved && (!candidates(plan.places, plan.allItems).includes(saved) || others.some((p) => p.placeId === saved.id))) continue
-      const place = saved ?? (found && { ...found, category: (found.category === 'other' && kindFrom(idea.kind)) || found.category, id: `idea:${found.lat},${found.lng}` })
+      const place = saved ?? (found && { ...found, category: (found.category === 'other' && kindFrom(idea.kind)) || found.category, id: `idea:${found.name},${found.lat},${found.lng}` })
       if (place && ideas.has(place.id)) continue
       if (place && !saved) {
         ideas.set(place.id, place)

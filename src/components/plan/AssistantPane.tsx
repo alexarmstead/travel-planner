@@ -15,6 +15,8 @@ const doing: Record<Phase, string> = {
 }
 const REMEMBER = 'Remember: '
 const SHORT_PX = 330
+/** From this height the button under a proposal can stay in view and still leave room to read it. */
+const TALL_PX = 480
 
 /** The assistant's own tab: a talk about the trip, with what needs a look at its start and proposals along the way. */
 export function AssistantPane({ plan, assistant }: { plan: Planner; assistant: Assistant }) {
@@ -27,9 +29,11 @@ export function AssistantPane({ plan, assistant }: { plan: Planner; assistant: A
   const { checks, gaps, taken } = lookAt(plan)
 
   /** At half height on a small phone the suggestions scroll with the rest, so there is room to read. */
-  const [short, setShort] = useState(false)
+  const [height, setHeight] = useState(TALL_PX)
+  const short = height < SHORT_PX
+  const tall = height >= TALL_PX
   useLayoutEffect(() => {
-    const watcher = new ResizeObserver(([{ contentRect }]) => setShort(contentRect.height < SHORT_PX))
+    const watcher = new ResizeObserver(([{ contentRect }]) => setHeight(contentRect.height))
     watcher.observe(pane.current!)
     return () => watcher.disconnect()
   }, [])
@@ -40,7 +44,7 @@ export function AssistantPane({ plan, assistant }: { plan: Planner; assistant: A
     const asked = lastAsked.current
     if (!chat.length) box.scrollTop = 0
     else if (phase || failed || assistant.untouched || !asked) box.scrollTop = box.scrollHeight
-    else box.scrollTop = (short ? asked.nextElementSibling as HTMLElement ?? asked : asked).offsetTop - 8
+    else box.scrollTop = (!tall ? asked.nextElementSibling as HTMLElement ?? asked : asked).offsetTop - 8
   }, [chat.length, phase, failed, assistant.sessionId, assistant.untouched])
 
   const focus = () => pane.current?.querySelector('textarea')?.focus()
@@ -106,7 +110,7 @@ export function AssistantPane({ plan, assistant }: { plan: Planner; assistant: A
                 <li key={i} ref={i === lastUser ? lastAsked : undefined} className="break-words">
                   <span className="sr-only">{line.role === 'user' ? 'You: ' : 'Assistant: '}</span>
                   {line.role === 'user' ? <p className="said ml-auto w-fit max-w-[85%] rounded-2xl px-3.5 py-2 whitespace-pre-line">{line.text}</p> : <p className="whitespace-pre-line">{line.text}</p>}
-                  {proposal?.line === i ? <ProposalCard plan={plan} assistant={assistant} proposal={proposal} latest={i === chat.length - 1} sticky={!short} /> : <Proposed line={line} />}
+                  {proposal?.line === i ? <ProposalCard plan={plan} assistant={assistant} proposal={proposal} latest={i === chat.length - 1} sticky={tall} /> : <Proposed line={line} />}
                   {line.kept && <p className="flex items-start gap-1.5 pt-1.5 text-sm text-muted"><Icon name="note" className="mt-0.5 size-4" /><span className="min-w-0 break-words">{line.kept.join(' · ')}</span></p>}
                 </li>
               ))}
