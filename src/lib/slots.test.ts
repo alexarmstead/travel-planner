@@ -76,6 +76,9 @@ it('gives several times on one chosen day', () => {
   expect(slots).toHaveLength(3)
 })
 
+it('looks for days that suit a given time', () =>
+  expect(at(bistro, context([stay], { time: '18:15' }))).toEqual(['01 18:15', '02 18:15', '03 18:15', '04 18:15']))
+
 it('finds the nights without a hotel', () => {
   expect(openNights(context([]))).toEqual({ date: '2030-01-01', nights: 3 })
   const middle = testItem('m', 'stay', '2030-01-02', '2030-01-03', { placeId: 'Inn' })

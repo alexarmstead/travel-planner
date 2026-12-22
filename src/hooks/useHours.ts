@@ -5,6 +5,8 @@ import type { Place } from '../lib/types'
 /** Hours already asked for since the app was opened. Google does not allow keeping them longer. */
 const seen: HoursMap = new Map()
 const BATCH = 20
+/** What is already known, without asking. */
+export const knownHours = (id: string) => seen.get(id)
 
 /**
  * Opening hours for these places, from Google Maps. Places it cannot find are simply left out.

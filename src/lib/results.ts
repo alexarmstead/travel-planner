@@ -13,8 +13,13 @@ const SAVED_LIMIT = 4
 
 /** Saved places that match come first, then new finds, each spot once. */
 export function mergeResults(text: string, saved: Place[], found: PlaceFields[]): Result[] {
-  const words = text.trim().toLowerCase()
-  const matches = words ? saved.filter((p) => p.name.toLowerCase().includes(words)).slice(0, SAVED_LIMIT) : []
+  const words = text.trim().toLowerCase().split(/[\s,]+/).filter(Boolean)
+  // "Cafe Testville" finds the cafe in Testville, but the town alone does not find everything in it.
+  const matches = words.length
+    ? saved
+        .filter(({ name, address }) => words.some((w) => name.toLowerCase().includes(w)) && words.every((w) => `${name} ${address}`.toLowerCase().includes(w)))
+        .slice(0, SAVED_LIMIT)
+    : []
   const fresh = found.filter((f) => !findSaved(matches, f))
   return [
     ...matches.map(({ id, ...place }) => ({ place, savedId: id })),

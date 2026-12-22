@@ -5,8 +5,7 @@ import type { Item, ItemFields, ItemType, Place } from './types'
 import { deviceZone, lengthMinutes, zoneAt } from './zones'
 
 /** A new item: tentative, on one day, in the zone of its place or of the plans before it. */
-export function blankItem({ date, time = '', place }: { date: string; time?: string; place?: Place }, items: Item[]): ItemFields {
-  const type = place ? typeForCategory(place.category) : 'activity'
+export function blankItem({ date, time = '', place, type = place ? typeForCategory(place.category) : 'activity' }: { date: string; time?: string; place?: Place; type?: ItemType }, items: Item[]): ItemFields {
   const start = { date, time, tz: place ? zoneAt(place) : zoneOnDay(items, date, deviceZone()) }
   return {
     type,

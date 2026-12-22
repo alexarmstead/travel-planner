@@ -22,6 +22,13 @@ export interface Quick {
   link?: string
 }
 
+const LONG = 120
+/** A pasted message rather than a few words: more than a line or two, not counting links. */
+export function isLongText(text: string): boolean {
+  const words = text.replace(/https?:\/\/\S+/gi, '').trim()
+  return words.length > LONG || words.split(/\n/).filter((line) => line.trim()).length > 2
+}
+
 /** Stands where something understood was taken out. */
 const GAP = '\u0001'
 const MONTHS = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?'

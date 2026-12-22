@@ -11,10 +11,11 @@ import { zoneOnDay } from '../lib/items'
 import { hasTwoPlaces, itemDays, itemsOnDay, itemTitle, matchesStatus, planDays, reorder } from '../lib/items'
 import { centerOf } from '../lib/near'
 import { findSaved } from '../lib/photon'
+import { clockNow, type SlotContext } from '../lib/slots'
 import { formatTime } from '../lib/times'
 import { numberedPins } from '../lib/pins'
 import { pairKey, type Leg } from '../lib/travel'
-import type { CostFields, Item, ItemFields, Place, PlaceFields, StatusFilter, TravelChoice } from '../lib/types'
+import type { CostFields, Item, ItemFields, ItemType, Place, PlaceFields, StatusFilter, TravelChoice } from '../lib/types'
 import { useCosts } from './useCosts'
 import type { Deletion } from './useDelayedDelete'
 import { useMedia } from './useMedia'
@@ -30,7 +31,7 @@ export type OpenSheet =
   | { kind: 'table'; table: 'flights' | 'hotels' | 'costs' }
   | { kind: 'travel'; itemId: string; fromId: string; toId: string }
   /** One box for a link, a confirmation or a few words. */
-  | { kind: 'add'; date?: string; time?: string }
+  | { kind: 'add'; date?: string; time?: string; text?: string; onAdd?: () => void }
   /** Picks a day and time for a place, from suggestions. An empty id means it is not saved yet. */
   | { kind: 'schedule'; place: Place; date?: string; time?: string; onAdd?: () => void }
   | { kind: 'newItem'; draft: ItemFields; onAdd?: () => void }
@@ -130,8 +131,8 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove,
 
   const updateItem = (id: string, changes: Partial<ItemFields>) => itemStore.update(trip.id, id, changes).catch(onError)
 
-  const newItem = (at: { date?: string; time?: string; place?: Place | (PlaceFields & { id: string }) } = {}) =>
-    setSheet({ kind: 'newItem', draft: blankItem({ date: focusDay, ...at }, records.items) })
+  const newItem = ({ date = focusDay, onAdd, ...at }: { date?: string; time?: string; place?: Place; type?: ItemType; onAdd?: () => void } = {}) =>
+    setSheet({ kind: 'newItem', draft: blankItem({ date, ...at }, records.items), onAdd })
   const addItem = (fields: ItemFields, cost?: CostFields) => {
     const { id, saved } = itemStore.add(trip.id, fields)
     saved.catch(onError)
@@ -142,15 +143,25 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove,
     selectItem({ ...fields, id })
     return id
   }
+  /** Puts plans on the calendar at once and offers Undo. The names are for the message. */
+  const addPlans = (plans: { fields: ItemFields; name: string }[]) => {
+    const ids = plans.map(({ fields }, i) => addItem({ ...fields, sortOrder: fields.sortOrder + i }))
+    const [{ fields, name }] = plans
+    const when = [formatDay(fields.start.date), fields.start.time && formatTime(fields.start.time)].filter(Boolean).join(', ')
+    onDone(plans.length > 1 ? `${plans.length} plans added` : `${name} added to ${when}`, () => {
+      for (const id of ids) itemStore.remove(trip.id, id).catch(onError)
+    })
+    return ids
+  }
+  /** Gives a place an id, saving it if it has none. */
+  const withId = (place: Place): Place => (place.id ? place : { ...place, id: savePlace(withoutId(place)) })
   /** Puts a place on the calendar at once, saving it first if needed, and offers Undo. */
   const schedulePlace = (place: Place, date: string, time = '', more: Partial<ItemFields> = {}) => {
-    const saved = { ...place, id: place.id || savePlace(withoutId(place)) }
-    const fields = { ...blankItem({ date, time, place: saved }, records.items), ...more }
-    const id = addItem(fields)
-    const when = [formatDay(fields.start.date), fields.start.time && formatTime(fields.start.time)].filter(Boolean).join(', ')
-    onDone(`${saved.name} added to ${when}`, () => void itemStore.remove(trip.id, id).catch(onError))
-    return id
+    const saved = withId(place)
+    return addPlans([{ name: saved.name, fields: { ...blankItem({ date, time, place: saved }, records.items), ...more } }])[0]
   }
+  /** What there is to know when looking for a good time. */
+  const slotContext: SlotContext = { items: records.items, days, placeMap, today, now: clockNow(new Date()), busyOn }
   /** A plan known by name only. `onAdd` runs once it is really added. */
   const newItemFrom = (text: Pick<ItemFields, 'title' | 'notes'>, onAdd: () => void) =>
     setSheet({ kind: 'newItem', draft: { ...blankItem({ date: focusDay }, records.items), ...text }, onAdd })
@@ -171,10 +182,14 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove,
     /** Puts a place on a day at once, as dropping it there does. */
     dropPlace: (place: Place, date: string, time = '') => schedulePlace(place, date, time),
     schedulePlace,
-    /** Asks when to go, with suggested times. */
-    schedule: (place: Place, at: { date?: string; time?: string; onAdd?: () => void } = {}) => setSheet({ kind: 'schedule', place, ...at }),
+    addPlans,
+    withId,
+    slotContext,
+    /** Asks when to go, with suggested times. A saved airport or station goes straight to the form, which has both ends. */
+    schedule: (place: Place, at: { date?: string; time?: string; onAdd?: () => void } = {}) =>
+      place.id && place.category === 'transport' ? newItem({ place, ...at }) : setSheet({ kind: 'schedule', place, ...at }),
     /** Opens the box that takes a link, a confirmation or a few words. */
-    openAdd: (at: { date?: string; time?: string } = {}) => setSheet({ kind: 'add', ...at }),
+    openAdd: (at: { date?: string; time?: string; text?: string; onAdd?: () => void } = {}) => setSheet({ kind: 'add', ...at }),
     newItemFrom,
     /** What the header's "new" button makes: a cost beside the costs, otherwise a plan. */
     addNew: tab === 'costs' ? { label: 'New cost', open: () => setSheet({ kind: 'newCost' }) } : { label: 'Add', open: () => setSheet({ kind: 'add', date: day || undefined }) },

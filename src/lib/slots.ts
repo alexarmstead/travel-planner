@@ -25,6 +25,8 @@ export interface SlotContext {
   now?: string
   /** Only this day. */
   date?: string
+  /** Only this time, on whichever days it suits. */
+  time?: string
   /** Someone's own appointments on a day. */
   busyOn?: (date: string) => { time: string; endTime: string }[]
 }
@@ -90,7 +92,7 @@ const parts: [string, number, number][] = [['Free morning', 0, 720], ['Free afte
 
 /** The best few times to go, best first and spread over the days where it can be. */
 export function suggestSlots(place: Place, context: SlotContext): Slot[] {
-  const { items, days, placeMap, hours, date: only } = context
+  const { items, days, placeMap, hours, date: only, time: fixed } = context
   const wanted = only ? [only] : days
   const infos = dayInfos(items, wanted, placeMap, (item) => itemTitle(item, placeMap))
   const scored = infos.flatMap((day) => {
@@ -105,7 +107,7 @@ export function suggestSlots(place: Place, context: SlotContext): Slot[] {
     const nearest = [...visits, ...base].filter((v) => v.name !== place.name).sort((a, b) => a.km - b.km)[0]
     const [best, more] = timesFor(place)
     const opening = knowsHours(hours) ? opensOn(hours, date) : []
-    return [...new Set([...best, ...(only ? more : []), ...opening])]
+    return [...new Set(fixed ? [fixed] : [...best, ...(only ? more : []), ...opening])]
       .map((time, rank) => ({ time, rank }))
       .filter(({ time }) => fits(place, date, time, spans, context))
       .map(({ time, rank }) => {
@@ -149,4 +151,5 @@ export function openNights({ items, days, today, date }: SlotContext): { date: s
   const next = nights.findIndex((d, i) => i > from && taken.has(d))
   return { date: start, nights: Math.max(1, (next < 0 ? nights.length : next) - from) }
 }
-export const toClock = (at: Date) => toTime(at.getHours() * 60 + at.getMinutes())
+/** The time on this device, "14:05". */
+export const clockNow = (at: Date) => toTime(at.getHours() * 60 + at.getMinutes())
