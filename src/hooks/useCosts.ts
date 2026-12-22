@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { costs as costStore } from '../data/records'
 import type { Trip } from '../data/trips'
 import { blankCost, withPayment } from '../lib/costs'
@@ -25,6 +25,9 @@ export function useCosts({ trip, costs, onError, onRemove }: Options) {
   const people = trip.travelerNames.length || trip.memberEmails.length || 1
   const blank = (more?: Partial<CostFields>) => blankCost(people, more)
 
+  /** Prices made here whose record may not have come back yet, so the next change must not start over. */
+  const made = useRef(new Set<string>())
+
   const editorFor = (cost: Cost): CostEditor => ({
     cost,
     draft: false,
@@ -40,12 +43,20 @@ export function useCosts({ trip, costs, onError, onRemove }: Options) {
       const saved = costs.find((c) => c.itemId === item.id)
       if (saved) return editorFor(saved)
       const cost = blank({ itemId: item.id, status: item.status })
-      const put = (fields: CostFields) => void costStore.put(trip.id, item.id, fields).catch(onError)
+      const later = editorFor({ ...cost, id: item.id })
+      const create = (fields: CostFields) => {
+        made.current.add(item.id)
+        costStore.put(trip.id, item.id, fields).catch((error) => {
+          made.current.delete(item.id)
+          onError(error)
+        })
+      }
       return {
         cost,
         draft: false,
-        save: (changes) => put({ ...cost, ...changes }),
-        savePayment: (id, changes) => put(withPayment(cost, id, changes)),
+        save: (changes) => (made.current.has(item.id) ? later.save(changes) : create({ ...cost, ...changes })),
+        savePayment: (id, changes) =>
+          made.current.has(item.id) ? later.savePayment(id, changes) : create(withPayment(cost, id, changes)),
       }
     },
     add: (fields: CostFields) => void costStore.add(trip.id, fields).saved.catch(onError),
