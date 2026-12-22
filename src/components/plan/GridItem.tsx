@@ -27,7 +27,9 @@ export function GridItem({ plan, item, minutes = 0, resize, onDrag, ignoreClick 
       onPointerDown={(e) => onDrag(e, item, 'move')}
     >
       <button className="flex h-full min-w-0 flex-1 flex-col px-1.5 py-1 text-left" onClick={() => ignoreClick() || plan.openItem(item)}>
-        <span className={`block font-medium ${minutes >= 55 ? 'line-clamp-2 break-words' : 'truncate'}`}>{title}</span>
+        <span className="w-full font-medium">
+          <span className={minutes >= 55 ? 'line-clamp-2 break-words' : 'block truncate'}>{title}</span>
+        </span>
         {minutes >= 75 && <span className="block">{formatTime(item.start.time)}</span>}
       </button>
       <span className="hidden @min-[5.5rem]:block"><LockButton plan={plan} item={item} small /></span>

@@ -14,41 +14,41 @@
 }
 
 :root {
-  --ground: #eceeef;
-  --surface: #ffffff;
-  --ink: #12171b;
-  --muted: #525c64;
-  --line: #d0d5d8;
-  --accent: #175072;
-  --on-accent: #ffffff;
-  --danger: #a8201a;
-  --on-cat: #ffffff;
-  --stay: #33468c;
-  --food: #9c4a16;
-  --sight: #566b1f;
-  --activity: #0b6e69;
-  --transport: #454d54;
-  --other: #6e6354;
+  --ground: #f3efe8;
+  --surface: #fffdf9;
+  --ink: #2a2722;
+  --muted: #655e53;
+  --line: #dcd4c7;
+  --accent: #55602f;
+  --on-accent: #fffdf9;
+  --danger: #9c2f1f;
+  --on-cat: #fffdf9;
+  --stay: #d2b996;
+  --food: #a05c40;
+  --sight: #66703a;
+  --activity: #cfae6e;
+  --transport: #57544e;
+  --other: #76695a;
   --safe-top: env(safe-area-inset-top);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --ground: #0e1113;
-    --surface: #181c1f;
-    --ink: #e8ebed;
-    --muted: #98a2a9;
-    --line: #2c3338;
-    --accent: #7dbbdd;
-    --on-accent: #06202f;
-    --danger: #ff8f85;
-    --on-cat: #0e1113;
-    --stay: #9db0ee;
-    --food: #e29a68;
-    --sight: #adc36f;
-    --activity: #62bdb5;
-    --transport: #a9b3ba;
-    --other: #c0b29b;
+    --ground: #1b1916;
+    --surface: #26231f;
+    --ink: #efe9df;
+    --muted: #aba294;
+    --line: #3d3831;
+    --accent: #b9c28c;
+    --on-accent: #23260f;
+    --danger: #f0917c;
+    --on-cat: #24211c;
+    --stay: #cdb391;
+    --food: #d9926b;
+    --sight: #a9b27a;
+    --activity: #d6b36a;
+    --transport: #b3aca1;
+    --other: #c3b39e;
   }
 }
 
@@ -153,8 +153,10 @@
   }
 }
 
+/* Tan and camel are light in both modes, so their text is always dark. */
 [data-cat='stay'] {
   --cat: var(--stay);
+  --on-cat: #2a2722;
 }
 [data-cat='food'] {
   --cat: var(--food);
@@ -164,6 +166,7 @@
 }
 [data-cat='activity'] {
   --cat: var(--activity);
+  --on-cat: #2a2722;
 }
 [data-cat='transport'] {
   --cat: var(--transport);
@@ -182,6 +185,7 @@
 }
 .plan[data-status='tentative'] {
   border-style: dashed;
+  border-color: color-mix(in srgb, var(--cat) 60%, var(--ink));
   background: color-mix(in srgb, var(--cat) 14%, var(--surface));
   color: var(--ink);
 }
@@ -234,6 +238,10 @@
 .pin[data-selected] span {
   outline: 3px solid var(--ink);
   scale: 1.2;
+}
+/* Warms the gray map to sit with the linen and tan. The pins are not part of the canvas. */
+.planning .maplibregl-canvas {
+  filter: sepia(0.12);
 }
 .planning .maplibregl-map {
   background: var(--ground);
