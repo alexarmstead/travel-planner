@@ -147,6 +147,7 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   ])
   await iphone.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   for (const name of ['Late Bar', 'Busy Diner']) await row(computer, name).waitFor()
+  for (const end = Date.now() + 5_000; inboxes.get(iphone.context()).length && Date.now() < end; ) await iphone.waitForTimeout(50)
   assert.deepEqual(inboxes.get(iphone.context()), [])
   step('shared places survive a search that is too busy and a link that was not opened')
 
