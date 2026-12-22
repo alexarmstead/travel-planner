@@ -105,7 +105,10 @@ function OtherTime({ plan, place, date, time = '', onAdd }: { plan: Planner; pla
   const [day, setDay] = useState(date ?? plan.focusDay)
   const [at, setAt] = useState(time)
   const box = useRef<HTMLElement>(null)
-  useEffect(() => box.current?.scrollIntoView({ block: 'nearest' }), [])
+  useEffect(() => {
+    // Newer browsers answer with a promise, which an effect must not return.
+    box.current?.scrollIntoView({ block: 'nearest' })
+  }, [])
   const times = nearestTimes(place, day, { ...plan.slotContext, hours: knownHours(place.id) })
   return (
     <section ref={box} aria-label="Another time" className="mt-3 scroll-mb-4">

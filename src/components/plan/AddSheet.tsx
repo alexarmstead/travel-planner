@@ -4,7 +4,7 @@ import { usePlanReader } from '../../hooks/usePlanReader'
 import { useSearch } from '../../hooks/useSearch'
 import { blankItem } from '../../lib/draft'
 import { partyNote } from '../../lib/foundPlans'
-import { changeEndTime, takesReservation, typeForCategory, typeNames } from '../../lib/items'
+import { changeEndTime, itemCategory, takesReservation, typeForCategory, typeNames } from '../../lib/items'
 import { findMapsLink } from '../../lib/mapsLink'
 import { findWebLink } from '../../lib/pageName'
 import { isLongText, readQuick } from '../../lib/quickText'
@@ -44,7 +44,7 @@ export function AddSheet({ plan, date: startDate = '', time: startTime = '', tex
   const [noWhen, setNoWhen] = useState(false)
   const [bare, setBare] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
-  useEffect(() => input.current?.focus(), [])
+  useEffect(() => void input.current?.focus(), [])
 
   const long = isLongText(text)
   const quick = useMemo(() => readQuick(long ? '' : text, plan.days, plan.today), [text, long, plan.days, plan.today])
@@ -59,7 +59,12 @@ export function AddSheet({ plan, date: startDate = '', time: startTime = '', tex
   const time = noWhen ? '' : read?.time || (read?.date ? '' : startTime)
 
   const results = useMemo(() => mergeResults(link ? '' : quick.query, plan.places, found), [link, quick.query, plan.places, found])
-  const placeOf = ({ place, savedId = '' }: Result): Place => plan.placeMap.get(savedId) ?? { ...place, id: savedId }
+  const placeOf = ({ place, savedId = '' }: Result): Place => plan.placeMap.get(savedId) ?? {
+    ...place,
+    id: savedId,
+    // "Tasting at Long Table" says what the map does not.
+    category: place.category === 'other' && quick.kind ? itemCategory(quick.kind) : place.category,
+  }
   const top = results[0] && placeOf(results[0])
   const place = chosen ?? (link && !browsing ? top : undefined)
   const name = link ? (pinName ?? '') : quick.query
@@ -95,6 +100,7 @@ export function AddSheet({ plan, date: startDate = '', time: startTime = '', tex
     setChosen(undefined)
     setBrowsing(false)
     setBare(false)
+    setEntered(false)
     if (!next) setNoWhen(false)
   }
   const paste = () =>
@@ -103,11 +109,19 @@ export function AddSheet({ plan, date: startDate = '', time: startTime = '', tex
   const reading = busy || ((long || flight) && !plans)
   const nothing = !reading && !results.length
   const canAddTop = !place && !reading && date && top && !needsMore(top)
+  // Enter can come before the search has answered; then it counts once the answer is there.
+  const [entered, setEntered] = useState(false)
   const submit = () => {
+    if (reading) return setEntered(true)
     finishTyping()
     if (canAddTop) addPlace(top)
-    else if (top && !place && !reading) choose(top)
+    else if (top && !place) choose(top)
   }
+  useEffect(() => {
+    if (!entered || reading) return
+    setEntered(false)
+    submit()
+  }, [entered, reading])
 
   return (
     <Sheet title="Add" closeLabel="Cancel" onClose={onClose}>
