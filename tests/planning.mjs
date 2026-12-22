@@ -194,7 +194,7 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   await computer.mouse.move(slots.x + 10, computer.viewportSize().height - 100, { steps: 4 })
   await computer.mouse.up()
   await onDay(iphone, '2030-03-31', 'City Museum').waitFor()
-  await iphone.locator('[data-day="2030-03-31"]').getByText(/^\d+:\d\d [AP]M$/).waitFor()
+  await iphone.locator('[data-day="2030-03-31"]').getByText(/^\d+:\d\d [AP]M – \d+:\d\d [AP]M$/).waitFor()
   assert.equal(await sheet(computer).count(), 0)
   step('dragging a plan on the computer changes its day and time on the phone')
 
