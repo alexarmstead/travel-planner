@@ -1,27 +1,56 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { placesFromLink, type LinkPlaces } from '../data/links'
+import { placesFromPage } from '../data/pages'
+import { searchPlaces } from '../data/search'
 import { collectShared, resolveLink, type SharedLink } from '../data/worker'
-import { isShortLink, readMapsLink, splitLinkText } from '../lib/mapsLink'
-import { isNear } from '../lib/near'
-import type { PlaceFields } from '../lib/types'
+import { findMapsLink, isShortLink, readMapsLink } from '../lib/mapsLink'
+import { isNear, type Near } from '../lib/near'
+import { nameFromUrl } from '../lib/pageName'
+import { unscheduled } from '../lib/pins'
+import { readQuick } from '../lib/quickText'
+import type { Place, PlaceFields } from '../lib/types'
 import type { Planner } from './usePlanner'
 
 const POLL_MS = 60_000
 /** Waits before looking up again whatever failed; the last one repeats. */
 const RETRY_MS = [4_000, 15_000, 60_000]
 
+interface When {
+  date: string
+  time: string
+}
 export interface Waiting extends SharedLink {
   text: string
   place?: PlaceFields
+  when?: When
+}
+/** Something just shared, shown on the Plan tab until it has a day. A place without an id is not saved yet. */
+export interface Arrival {
+  key: string
+  place: Place
+  when?: When
+}
+
+/** A shared email or note arrives as an address of this made-up kind. */
+const TEXT = 'text:'
+const textOf = ({ url }: SharedLink) => (url.startsWith(TEXT) ? url.slice(TEXT.length).trim() : '')
+/** What to call it while its place is not known. */
+const nameOf = (shared: SharedLink) => {
+  const text = textOf(shared)
+  if (text) return text.split('\n').find((line) => line.trim())!.trim().slice(0, 80)
+  return (findMapsLink(shared.url) ? readMapsLink(shared.url).name : nameFromUrl(shared.url)) || shared.link
 }
 
 /**
- * Collects places this person shared from Google Maps. One that clearly belongs to this trip is saved
+ * Collects what this person shared from other apps: places, web pages and bookings. A place that clearly belongs to this trip is saved
  * at once; the rest wait in the Places list for a decision.
  */
 export function useShared(plan: Planner, onlyTrip: boolean, idle: boolean) {
   const [links, setLinks] = useState<SharedLink[]>([])
   const [waiting, setWaiting] = useState<Waiting[]>([])
+  const [arrived, setArrived] = useState<{ id: string; when?: When }[]>([])
+  /** Arrivals put aside on the Plan tab. */
+  const [passed, setPassed] = useState<string[]>([])
   const handled = useRef(new Set<string>())
   /** Links already understood, so a change to the trip does not search for them again. */
   const known = useRef(new Map<string, LinkPlaces>())
@@ -55,12 +84,16 @@ export function useShared(plan: Planner, onlyTrip: boolean, idle: boolean) {
     },
     [collect],
   )
-  const save = async (shared: SharedLink, place: PlaceFields): Promise<string | undefined> => {
+  const save = async (shared: SharedLink, place: PlaceFields, announce?: { when?: When }): Promise<string | undefined> => {
     handled.current.add(shared.id)
     try {
       const id = await latest.current.plan.addShared(shared.id, place)
       settle(shared.id)
-      if (latest.current.idle) latest.current.plan.selectPlace(id, 'list')
+      const { plan, idle } = latest.current
+      if (announce) setArrived((list) => [{ id, when: announce.when }, ...list.filter((a) => a.id !== id)])
+      if (!idle) return id
+      plan.selectPlace(id, 'list')
+      if (announce) plan.setTab('plan')
       return id
     } catch {
       handled.current.delete(shared.id)
@@ -68,16 +101,12 @@ export function useShared(plan: Planner, onlyTrip: boolean, idle: boolean) {
     }
   }
 
-  /** Starts a plan. A place that was found is saved first; otherwise the plan has the shared name and link. */
-  const addToDay = async (item: Waiting) => {
-    const { place, text, link } = item
-    if (place) {
-      const id = await save(item, place)
-      if (id) latest.current.plan.newItem({ place: { ...place, id } })
-      return
-    }
-    const { name, address } = splitLinkText(text === link ? '' : text)
-    plan.newItemFrom({ title: name, notes: [address, link].filter(Boolean).join('\n') }, () => settle(item.id))
+  /** Asks for a day. A booking, or whatever has no place, goes to the box that reads links and words. */
+  const addToDay = (item: Waiting) => {
+    const onAdd = () => settle(item.id)
+    const text = textOf(item)
+    if (item.place && !text) plan.schedule({ ...item.place, id: '' }, { ...item.when, onAdd })
+    else plan.openAdd({ text: text || item.url, onAdd })
   }
 
   const { near, loaded } = plan
@@ -87,13 +116,22 @@ export function useShared(plan: Planner, onlyTrip: boolean, idle: boolean) {
     if (!loaded) return
     const abort = new AbortController()
     let timer = 0
-    const understand = async (shared: SharedLink) => {
+    const understand = async (shared: SharedLink): Promise<LinkPlaces> => {
+      const text = textOf(shared)
+      const days = latest.current.plan.days
+      if (text || !findMapsLink(shared.url)) {
+        const result = text ? await fromText(text, days, near, abort.signal) : await placesFromPage(shared.url, near, abort.signal)
+        // A page is read once, unless it told nothing.
+        if (result.found.length) known.current.set(shared.id, result)
+        return result
+      }
       // Google did not always answer the Worker when the place was shared, so ask once more.
       if (isShortLink(shared.url)) shared.url = await resolveLink(shared.url, abort.signal)
       const result = await placesFromLink(shared.url, shared.link, near, abort.signal)
       if (result.exact) known.current.set(shared.id, result)
       return result
     }
+    const inTrip = (when?: When) => (when && latest.current.plan.days.includes(when.date) ? when : undefined)
     const sort = async (attempt: number) => {
       const undecided: Waiting[] = []
       let failed = false
@@ -104,9 +142,9 @@ export function useShared(plan: Planner, onlyTrip: boolean, idle: boolean) {
         if (!result) failed = true
         const place = result?.found[0]
         const belongs = place && result?.exact && (onlyTrip || isNear(place, near))
-        if (belongs && (await save(shared, place))) continue
+        if (belongs && (await save(shared, place, { when: inTrip(result.when) }))) continue
         // The name is in the link itself, so it shows even when the search is not answering.
-        undecided.push({ ...shared, text: result?.text || readMapsLink(shared.url).name || shared.link, place })
+        undecided.push({ ...shared, text: result?.text || nameOf(shared), place, when: inTrip(result?.when) })
       }
       if (abort.signal.aborted) return
       setWaiting(undecided)
@@ -119,7 +157,28 @@ export function useShared(plan: Planner, onlyTrip: boolean, idle: boolean) {
     }
   }, [loaded, linkKey, nearKey, onlyTrip])
 
-  return { waiting, save, addToDay, remove: settle }
+  const wanted = new Map(unscheduled(plan.places, plan.allItems).map((p) => [p.id, p]))
+  const arrivals: Arrival[] = [
+    ...arrived.flatMap(({ id, when }) => (wanted.has(id) ? [{ key: id, place: wanted.get(id)!, when }] : [])),
+    // Not surely the right place, but close enough to the trip to ask about.
+    ...waiting.flatMap(({ id, place, when }) => (place && isNear(place, plan.near) ? [{ key: id, place: { ...place, id: '' }, when }] : [])),
+  ].filter((a) => !passed.includes(a.key))
+  /** Puts an arrival aside. A saved place stays saved, and one still waiting stays in the Places list. */
+  const pass = (key: string) => setPassed((keys) => [...keys, key])
+  /** Once it has a day: whatever was waiting is dealt with. */
+  const planned = (key: string) => {
+    if (waiting.some((w) => w.id === key)) settle(key)
+    pass(key)
+  }
+
+  return { waiting, arrivals, save, addToDay, planned, pass, remove: settle }
+}
+
+/** A booking or a note usually names its place. The rest of it is read once it is added. */
+async function fromText(text: string, days: string[], near: Near | undefined, signal: AbortSignal): Promise<LinkPlaces> {
+  const { query, date, time } = readQuick(text, days, days[0])
+  const found = query.length > 2 && query.length < 80 ? await searchPlaces(query, near, signal) : []
+  return { text: query.length < 80 ? query : '', found, exact: false, when: date ? { date, time } : undefined }
 }
 
 export type Shared = ReturnType<typeof useShared>

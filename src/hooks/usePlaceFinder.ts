@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Near } from '../lib/near'
+import { findWebLink } from '../lib/pageName'
 import { mergeResults } from '../lib/results'
 import type { Planner } from './usePlanner'
 import { useSearch } from './useSearch'
@@ -14,8 +15,8 @@ export function usePlaceFinder(plan: Planner, near: () => Near | undefined) {
   // Fixed when a search begins, because the results then move the map.
   const from = useRef<Near>(undefined)
   const blur = useRef(0)
-  const { found, message, pinName } = useSearch(plan.offline ? '' : text, () => from.current)
-  const results = useMemo(() => mergeResults(text, plan.places, found), [text, plan.places, found])
+  const { found, message, pinName, when } = useSearch(plan.offline ? '' : text, () => from.current)
+  const results = useMemo(() => mergeResults(findWebLink(text) ? '' : text, plan.places, found), [text, plan.places, found])
   useEffect(() => setPicked(undefined), [text])
   useEffect(() => () => clearTimeout(blur.current), [])
 
@@ -24,6 +25,8 @@ export function usePlaceFinder(plan: Planner, near: () => Near | undefined) {
     setTyping(false)
   }
   return {
+    /** The day and time on a page, when the trip has that day. */
+    when: when && plan.days.includes(when.date) ? when : undefined,
     text, typing, results, message, pinName, picked, close,
     active: text.trim() !== '' && (results.length > 0 || message !== ''),
     change: (next: string) => {

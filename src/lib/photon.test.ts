@@ -23,3 +23,8 @@ it('sorts results into categories', () => {
   expect([categoryOf('craft', 'winery'), categoryOf('shop', 'wine'), categoryOf('amenity', 'bar')]).toEqual(['winery', 'winery', 'cocktails'])
   expect(categoryOf('place', 'city')).toBe('other')
 })
+
+it('takes the kind from the name when the map has none', () => {
+  const kind = (name: string, osm_key: string) => toPlace({ geometry: { coordinates: [0, 0] }, properties: { name, osm_key, osm_value: 'yes' } }).category
+  expect([kind('Hill Cellars', 'building'), kind('Beach Road', 'highway'), kind('Long Table', 'building')]).toEqual(['winery', 'other', 'other'])
+})

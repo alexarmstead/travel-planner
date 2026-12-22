@@ -1,3 +1,4 @@
+import { guessKind } from './guessKind'
 import type { Category, LatLng, Place, PlaceFields } from './types'
 
 export interface PhotonFeature {
@@ -32,7 +33,10 @@ export function toPlace({ geometry, properties: p }: PhotonFeature): PlaceFields
   const name = p.name || street || p.city || p.country || ''
   const address = [...new Set([street, p.district, p.city, p.state, p.country])].filter((part) => part && part !== name)
   const [lng, lat] = geometry.coordinates
-  return { name, lat, lng, address: address.join(', '), category: categoryOf(p.osm_key, p.osm_value), url: '', notes: '' }
+  const category = categoryOf(p.osm_key, p.osm_value)
+  // The map often knows no kind, and then the name may. Streets and towns are named after anything.
+  const named = category === 'other' && p.name && !/^(highway|place|boundary)$/.test(p.osm_key ?? '')
+  return { name, lat, lng, address: address.join(', '), category: (named && guessKind(p.name!)) || category, url: '', notes: '' }
 }
 
 const near = (a: LatLng, b: LatLng) => Math.abs(a.lat - b.lat) < 0.001 && Math.abs(a.lng - b.lng) < 0.001

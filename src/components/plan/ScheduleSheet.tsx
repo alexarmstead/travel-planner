@@ -19,7 +19,8 @@ export function ScheduleSheet({ plan, place, date, time, onAdd, onClose }: Props
     onClose()
   }
   return (
-    <Sheet title={place.name} closeLabel="Cancel" onClose={onClose}>
+    <Sheet title={place.name || 'Add to a day'} closeLabel="Cancel" onClose={onClose}>
+      {place.address && <p className="-mt-1 mb-3 truncate text-sm text-muted">{place.address}</p>}
       <SlotPicker plan={plan} place={place} date={date} time={time} onDone={onDone} />
     </Sheet>
   )

@@ -8,6 +8,8 @@ const seen: HoursMap = new Map()
 /** Places Google does not know, so they are not asked for with every message. */
 const unknown = new Set<string>()
 const BATCH = 20
+/** What is already known, without asking. */
+export const knownHours = (id: string) => seen.get(id)
 
 /** The hours already known, without asking anyone. */
 export const knownHours = (places: Place[]): HoursMap => new Map(places.flatMap((p) => (seen.has(p.id) ? [[p.id, seen.get(p.id)!]] : [])))

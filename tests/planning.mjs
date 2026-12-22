@@ -15,6 +15,7 @@ const results = {
   '5 test st, testville': [
     { geometry: { coordinates: [2.35, 48.87] }, properties: { housenumber: '5', street: 'Test St', city: 'Testville', osm_key: 'building' } },
   ],
+  'copper kettle': [feature('Copper Kettle', 48.861, 2.341, 'amenity', 'restaurant')],
   'los angeles': [feature('Los Angeles Airport', 33.94, -118.41, 'aeroway', 'aerodrome')],
   'new york': [feature('New York Airport', 40.64, -73.78, 'aeroway', 'aerodrome')],
 }
@@ -35,6 +36,8 @@ export const lastNotes = new Map()
 /** The plans each browser last sent to Google Calendar. */
 export const synced = new Map()
 
+/** Browsers whose Worker already reads web pages and texts. */
+const readers = new Set()
 /** Browsers whose Worker is new enough to describe a place. */
 const newer = new Set()
 const ABOUT = {
@@ -102,6 +105,12 @@ export async function stubServices(context) {
       const picks = [...late, ...places.filter((p) => p.name === 'River Walk').map((p) => ({ id: p.id, date: days[0].date, time: '19:00', reason: 'Close to that day’s plans' }))]
       return route.fulfill({ json: { note: 'One place fits your first evening.', picks: [...picks, { id: 'p99', date: 'never', time: '', reason: '' }] } })
     }
+    if (pathname === '/read' && readers.has(context)) {
+      const { url } = route.request().postDataJSON()
+      const plan = { type: 'food', title: 'Dinner', place: 'Copper Kettle', address: '', date: '2030-04-03', time: '19:30', endDate: '', endTime: '', confirmation: 'ABC123', flightNumber: '', from: '', to: '', notes: 'For 2' }
+      const page = { url, title: 'Spring dinner', description: '', site: '', kind: 'Restaurant', address: '', lat: 48.862, lng: 2.342, phone: '', date: '2030-04-04', time: '18:30' }
+      return route.fulfill({ json: url ? { page } : { plans: [plan, { ...plan, type: 'activity', title: 'Garden tour', place: '', time: '10:00', confirmation: '' }] } })
+    }
     if (newer.has(context) && pathname === '/place') return route.fulfill({ json: { place: ABOUT } })
     if (newer.has(context) && pathname === '/photos') return route.fulfill({ json: { photos: [{ name: 'photo-one', url: PHOTO }] } })
     // The Worker as first deployed does not know these.
@@ -150,9 +159,11 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
 
   await search(iphone, 'City Museum')
   await iphone.getByRole('button', { name: 'Add to day' }).click()
-  await sheet(iphone).getByLabel('Start', { exact: true }).fill('2030-03-30')
+  assert.ok(await sheet(iphone).getByRole('list', { name: 'Suggested times' }).getByRole('button').count() > 1)
+  await sheet(iphone).getByRole('button', { name: 'Another time' }).click()
+  await sheet(iphone).getByRole('group', { name: 'Day' }).getByRole('button', { name: 'Sat, Mar 30' }).click()
   await noSidewaysScroll(iphone)
-  await sheet(iphone).getByRole('button', { name: 'Add', exact: true }).click()
+  await sheet(iphone).getByRole('button', { name: 'Add to Sat, Mar 30', exact: true }).click()
   await onDay(iphone, '2030-03-30', 'City Museum').waitFor()
   await computer.locator('.plan').getByRole('button', { name: 'City Museum', exact: true }).waitFor()
   for (const page of [iphone, computer]) await page.getByRole('button', { name: '1. City Museum' }).waitFor()
@@ -184,15 +195,21 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   ])
   await iphone.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await row(computer, 'River Walk').waitFor()
+  const arrival = (page, name) => page.getByRole('region', { name: `Just shared: ${name}` })
+  await arrival(iphone, 'River Walk').waitFor()
+  await noSidewaysScroll(iphone)
+  await arrival(iphone, 'River Walk').getByRole('button', { name: 'Not now' }).click()
+  await arrival(iphone, 'River Walk').waitFor({ state: 'detached' })
+  await tab(iphone, 'Places')
   await iphone.getByText('Nowhere Known').waitFor()
   assert.deepEqual(inboxes.get(iphone.context()).map((i) => i.id), ['shared2'])
   const waiting = iphone.getByRole('listitem').filter({ hasText: 'Nowhere Known' })
   await waiting.getByRole('button', { name: 'Add to day' }).click()
-  assert.equal(await sheet(iphone).getByLabel('Title').inputValue(), 'Nowhere Known')
+  await sheet(iphone).getByRole('button', { name: /^Add “Nowhere Known” without a place/ }).waitFor()
   await sheet(iphone).getByRole('button', { name: 'Cancel' }).click()
   await waiting.getByRole('button', { name: 'Add to day' }).click()
-  await sheet(iphone).getByLabel('Start', { exact: true }).fill('2030-04-10')
-  await sheet(iphone).getByRole('button', { name: 'Add', exact: true }).click()
+  await sheet(iphone).getByRole('group', { name: 'Day' }).getByRole('button', { name: 'Wed, Apr 10' }).click()
+  await sheet(iphone).getByRole('button', { name: 'Add “Nowhere Known” without a place, Wed, Apr 10' }).click()
   await onDay(iphone, '2030-04-10', 'Nowhere Known').waitFor()
   await tab(iphone, 'Places')
   await waiting.waitFor({ state: 'detached' })
@@ -206,6 +223,11 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   for (const name of ['Late Bar', 'Busy Diner']) await row(computer, name).waitFor()
   for (const end = Date.now() + 5_000; inboxes.get(iphone.context()).length && Date.now() < end; ) await iphone.waitForTimeout(50)
   assert.deepEqual(inboxes.get(iphone.context()), [])
+  await arrival(iphone, 'Busy Diner').getByRole('button', { name: 'Not now' }).click()
+  await arrival(iphone, 'Late Bar').getByRole('button', { name: /^Add to / }).first().click()
+  await iphone.locator('.plan', { hasText: 'Late Bar' }).waitFor()
+  await iphone.getByRole('button', { name: 'Undo' }).click()
+  await arrival(iphone, 'Late Bar').waitFor({ state: 'detached' })
   step('shared places survive a search that is too busy and a link that was not opened')
 
   await search(computer, 'https://maps.app.goo.gl/unknown')
@@ -253,8 +275,7 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   step('simultaneous edits to different fields of one plan are both kept')
 
   await iphone.getByRole('button', { name: 'Add to Fri, Mar 29' }).click()
-  await sheet(iphone).getByRole('button', { name: 'Blank plan' }).click()
-  await sheet(iphone).getByLabel('Type').selectOption('flight')
+  await sheet(iphone).getByRole('button', { name: 'Flight' }).click()
   await sheet(iphone).getByLabel('Flight number').fill('XX 1')
   for (const [label, text] of [['From', 'Los Angeles'], ['To', 'New York']]) {
     await sheet(iphone).getByLabel(label, { exact: true }).fill(text)
@@ -288,6 +309,43 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
     }
   }
   step('every calendar view fits every iPhone Duo size')
+
+  const quick = (page) => sheet(page).getByLabel('Link, booking or a few words')
+  const undo = async (page, name) => {
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await page.locator('.plan', { hasText: name }).waitFor({ state: 'detached' })
+  }
+  const openBox = (page) => page.getByRole('button', { name: 'Add to the plan' }).click()
+  await computer.getByRole('group', { name: 'Days' }).getByRole('button', { name: 'All' }).click()
+  await openBox(computer)
+  await quick(computer).fill('dinner at Copper Kettle Apr 2 at 7:30 PM')
+  await sheet(computer).getByRole('button', { name: 'Add Copper Kettle, Tue, Apr 2, 7:30 PM' }).waitFor()
+  await quick(computer).press('Enter')
+  await onDay(iphone, '2030-04-02', 'Copper Kettle').first().waitFor()
+  await undo(computer, 'Copper Kettle')
+  await openBox(computer)
+  // This Worker cannot read pages yet, so the name comes from the address.
+  await quick(computer).fill('https://www.opentable.com/r/copper-kettle')
+  await sheet(computer).getByRole('list', { name: 'Suggested times' }).getByRole('button').first().click()
+  await computer.locator('.plan', { hasText: 'Copper Kettle' }).waitFor()
+  await undo(computer, 'Copper Kettle')
+  step('a few words or a web link become a plan in one tap, also with the older Worker')
+
+  readers.add(iphone.context())
+  await openBox(iphone)
+  await quick(iphone).fill('https://copper-kettle.test/spring')
+  await sheet(iphone).getByRole('button', { name: 'Add to Thu, Apr 4, 6:30 PM' }).click()
+  await onDay(iphone, '2030-04-04', 'Spring dinner').first().waitFor()
+  await undo(iphone, 'Spring dinner')
+  await openBox(iphone)
+  await quick(iphone).fill('Hello Ada,\nyour table is booked.\nCopper Kettle\nWe look forward to seeing you.')
+  await sheet(iphone).getByText('Confirmation ABC123').waitFor()
+  await noSidewaysScroll(iphone)
+  await sheet(iphone).getByRole('button', { name: 'Add 2 to plan' }).click()
+  for (const name of ['Copper Kettle', 'Garden tour']) await onDay(computer, '2030-04-03', name).first().waitFor()
+  await undo(iphone, 'Garden tour')
+  await computer.locator('.plan', { hasText: 'Copper Kettle' }).waitFor({ state: 'detached' })
+  step('with the newer Worker, a page gives its day and time, and a pasted booking becomes plans; Undo takes them all back')
 
   await computer.locator('.plan', { hasText: 'XX 1' }).getByRole('button').first().click()
   await sheet(computer).getByRole('button', { name: 'Delete' }).click()

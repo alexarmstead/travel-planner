@@ -24,7 +24,7 @@ export function Sheets({ plan, email, onDelete, onError }: Props) {
     case 'trip':
       return <TripDetails trip={plan.trip} email={email} offline={plan.offline} onClose={onClose} onDelete={onDelete} onError={onError} />
     case 'add':
-      return <AddSheet plan={plan} date={sheet.date} time={sheet.time} onClose={onClose} />
+      return <AddSheet plan={plan} date={sheet.date} time={sheet.time} text={sheet.text} onAdd={sheet.onAdd} onClose={onClose} />
     case 'schedule':
       return <ScheduleSheet plan={plan} place={sheet.place} date={sheet.date} time={sheet.time} onAdd={sheet.onAdd} onClose={onClose} />
     case 'newItem':

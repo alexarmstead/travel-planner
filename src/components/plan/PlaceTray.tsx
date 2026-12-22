@@ -3,7 +3,7 @@ import { candidates } from '../../lib/suggest'
 import { KindIcon } from '../Icons'
 import { useTrayDrag } from './useTrayDrag'
 
-/** Saved places that have no day yet. Drag one onto a day, or tap it to fill in the details. */
+/** Saved places that have no day yet. Drag one onto a day, or tap it for suggested times. */
 export function PlaceTray({ plan }: { plan: Planner }) {
   const { box, start, ignoreClick } = useTrayDrag(plan)
   const places = candidates(plan.places, plan.allItems)
@@ -18,7 +18,7 @@ export function PlaceTray({ plan }: { plan: Planner }) {
           disabled={plan.offline}
           onPointerDown={(e) => start(e, place)}
           onContextMenu={(e) => e.preventDefault()}
-          onClick={() => ignoreClick() || plan.newItem({ place })}
+          onClick={() => ignoreClick() || plan.schedule(place)}
         >
           <span className="kind"><KindIcon kind={place.category} className="size-4" /></span>
           <span className="truncate">{place.name}</span>
