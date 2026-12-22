@@ -4,6 +4,9 @@ import type { Trip } from '../data/trips'
 import { todayIso } from '../lib/dates'
 import type { View } from '../lib/grid'
 import { blankItem } from '../lib/draft'
+import { busyOnDay } from '../lib/gcal'
+import { deviceZone } from '../lib/zones'
+import { zoneOnDay } from '../lib/items'
 import { hasTwoPlaces, itemDays, itemsOnDay, itemTitle, matchesStatus, planDays, reorder } from '../lib/items'
 import { centerOf } from '../lib/near'
 import { findSaved } from '../lib/photon'
@@ -14,6 +17,7 @@ import { useCosts } from './useCosts'
 import type { Deletion } from './useDelayedDelete'
 import { useMedia } from './useMedia'
 import { useRecords } from './useRecords'
+import { useGoogleSync } from './useGoogleSync'
 import { useTravel } from './useTravel'
 import { useTripArea } from './useTripArea'
 
@@ -70,6 +74,10 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove 
 
   const travel = useTravel({ tripId: trip.id, items, days, day, placeMap, routes: records.routes, ready: records.routesReady && records.loaded, offline })
   const pricing = useCosts({ trip, costs: records.costs, onError, onRemove })
+
+  const google = useGoogleSync({ trip, items: records.items, placeMap, busy: records.busy, ready: records.loaded && !records.unknown, offline })
+  /** Each person's own Google Calendar events on a day. */
+  const busyOn = (d: string) => busyOnDay(records.busy, d, zoneOnDay(records.items, d, deviceZone()))
 
   const tripCenter = useMemo(() => centerOf(records.places), [records.places])
   const area = useTripArea(trip.name, records.loaded && !tripCenter && !offline)
@@ -128,7 +136,7 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove 
     setSheet({ kind: 'newItem', draft: { ...blankItem({ date: focusDay }, records.items), ...text }, onAdd })
 
   return {
-    ...records, travel, pricing, trip, offline, days, day, focusDay, today, items, allItems: records.items, pins, area, near,
+    ...records, travel, pricing, google, busyOn, trip, offline, days, day, focusDay, today, items, allItems: records.items, pins, area, near,
     status, setStatus, tab, setTab, selection, setSelection, sheet, setSheet, placing, setPlacing, dragging, setDragging,
     view: chosenView ?? (isComputer ? 'week' : 'agenda'), setView, pickDay, selectItem, selectPlace, savePlace, addShared, updateItem,
     titleOf: (item: ItemFields) => itemTitle(item, placeMap),

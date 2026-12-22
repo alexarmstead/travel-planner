@@ -7,6 +7,7 @@ import { formatTime } from '../../lib/times'
 import type { Item } from '../../lib/types'
 import { formatLength, lengthMinutes } from '../../lib/zones'
 import { Icon } from '../Icons'
+import { BusyRows } from './BusyRows'
 import { LockButton } from './LockButton'
 import { Toolbar } from './Toolbar'
 import { TravelRow } from './TravelRow'
@@ -31,6 +32,7 @@ export function Agenda({ plan }: { plan: Planner }) {
               <Icon name="plus" />
             </button>
           </div>
+          <BusyRows plan={plan} day={day} />
           <ul className="space-y-1.5 pb-2">
             {itemsOnDay(plan.items, day).map((item) => {
               const leg = plan.travel.legsOn(day).find((l) => l.item === item && l.edge !== 'back')

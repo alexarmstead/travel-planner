@@ -262,6 +262,12 @@
   border-radius: 0.5rem;
   background-color: color-mix(in srgb, var(--accent) 12%, transparent);
 }
+/* Someone's own calendar: plainly not a plan, and not editable here. */
+.busy {
+  border: 1px dotted var(--muted);
+  background: color-mix(in srgb, var(--line) 45%, transparent);
+  color: var(--muted);
+}
 .slots {
   background: repeating-linear-gradient(var(--line) 0 1px, transparent 1px 48px);
 }

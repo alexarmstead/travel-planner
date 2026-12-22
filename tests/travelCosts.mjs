@@ -1,6 +1,7 @@
 // Travel time and costs, on the phone and the computer that share the trip from planning.mjs.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { synced } from './planning.mjs'
 
 const sheet = (page) => page.getByRole('dialog')
 const tab = (page, name) => page.getByRole('button', { name, exact: true }).click()
@@ -98,6 +99,21 @@ export async function checkOverview({ iphone, computer, step, noSidewaysScroll }
   await computer.getByRole('button', { name: 'Undo' }).waitFor({ state: 'detached', timeout: 12_000 })
   assert.equal(computer.url(), before)
   step('a backup imports as a new trip with its plans and prices')
+}
+
+export async function checkGoogle({ iphone, computer, step }) {
+  await computer.locator('section[data-day="2030-04-12"]').getByRole('list', { name: 'From Google Calendar' }).getByText(/Dentist · \d+:00 [AP]M – \d+:00 [AP]M/).first().waitFor()
+  await onDay(iphone, '2030-04-12', /Dentist/).first().waitFor()
+  await onDay(iphone, DAY, 'City Museum').click()
+  await sheet(iphone).getByLabel('Title').fill('Museum visit')
+  await done(iphone)
+  for (const end = Date.now() + 15_000; Date.now() < end; await iphone.waitForTimeout(100)) {
+    if (synced.get(computer.context())?.some((e) => e.title.startsWith('Museum visit'))) break
+  }
+  const sent = synced.get(computer.context())
+  assert.ok(sent.some((e) => e.title.startsWith('Museum visit')), 'the other person’s calendar gets the change by itself')
+  assert.ok(!JSON.stringify(sent).includes('amount'), 'no prices go to Google')
+  step('plans go to Google Calendar by themselves, and each person’s own events show to both')
 }
 
 export async function checkCosts({ iphone, computer, step, noSidewaysScroll }) {

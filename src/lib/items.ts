@@ -29,6 +29,9 @@ export const itemCategory = (type: ItemType) => typeCategory[type]
 export const typeForCategory = (category: Category): ItemType =>
   category === 'transport' ? 'transfer' : category === 'other' || category === 'sight' ? 'activity' : category
 
+/** How long a plan is assumed to take once it has a start time. */
+export const defaultMinutes = (type: ItemType) => (type === 'winery' ? 120 : type === 'food' ? 90 : 60)
+
 /** Flights and transfers go from one place to another. */
 export const hasTwoPlaces = (type: ItemType) => type === 'flight' || type === 'transfer'
 
@@ -87,8 +90,11 @@ export const moveItem = ({ start, end }: Span, days: number, minutes: number): S
   end: shiftWhen(end, days, start.time ? minutes : 0),
 })
 
-/** A new start keeps the length, as calendars do. */
-export function changeStart({ start, end }: Span, next: When): Span {
+/** A new start keeps the length, as calendars do. A first start time brings the usual length for that kind of plan. */
+export function changeStart({ start, end, type }: Span & { type?: ItemType }, next: When): Span {
+  if (!start.time && next.time && !end.time && type && type !== 'stay' && !hasTwoPlaces(type)) {
+    return { start: next, end: { ...shiftWhen(next, 0, defaultMinutes(type)), tz: end.tz } }
+  }
   const minutes = start.time && next.time ? toMinutes(next.time) - toMinutes(start.time) : 0
   return { start: next, end: shiftWhen(end, daysBetween(start.date, next.date), minutes) }
 }

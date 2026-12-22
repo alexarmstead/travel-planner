@@ -29,6 +29,9 @@ const ROUTES = { drive: { minutes: 25, km: 14 }, walk: { minutes: 140, km: 11 } 
 /** Searches turned away for "busy" shared places before the search answers again. */
 let turnedAway = 0
 
+/** The plans each browser last sent to Google Calendar. */
+export const synced = new Map()
+
 /** What each person has shared from Google Maps and not yet collected, by browser. */
 const inboxes = new Map()
 
@@ -56,6 +59,12 @@ export async function stubServices(context) {
       const inbox = inboxes.get(context) ?? []
       inboxes.set(context, inbox.filter((i) => !done.includes(i.id)))
       return route.fulfill({ json: { items: inboxes.get(context) } })
+    }
+    if (pathname === '/google/status') return route.fulfill({ json: { connected: true } })
+    if (pathname === '/google/sync') {
+      const { events } = route.request().postDataJSON()
+      synced.set(context, events)
+      return route.fulfill({ json: { more: false, busy: [{ title: 'Dentist', allDay: false, start: '2030-04-12T17:00:00Z', end: '2030-04-12T18:00:00Z' }] } })
     }
     if (pathname === '/suggest') {
       const { days, places } = route.request().postDataJSON()

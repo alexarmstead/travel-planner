@@ -1,5 +1,6 @@
 import { collection, deleteDoc, deleteField, doc, onSnapshot, setDoc, updateDoc, writeBatch } from 'firebase/firestore'
 import { db } from '../firebase'
+import type { BusyFields } from '../lib/gcal'
 import type { CostFields, ItemFields, PlaceFields, RouteFields } from '../lib/types'
 import { stamp } from './stamp'
 
@@ -43,6 +44,8 @@ export const places = store<PlaceFields>('places')
 export const items = store<ItemFields>('items')
 export const costs = store<CostFields>('costs')
 export const legs = store<RouteFields>('legs')
+/** Each person's own Google Calendar events on the trip's dates, by their user id. */
+export const busy = store<BusyFields>('busy')
 
 /** A plan's price goes with it. */
 export function removeItem(tripId: string, id: string, costIds: string[]) {

@@ -8,6 +8,7 @@ import { findMapsLink } from '../../lib/mapsLink'
 import { formatMoney } from '../../lib/money'
 import type { Item, Place } from '../../lib/types'
 import { timeText } from './Agenda'
+import { BusyRows } from './BusyRows'
 import { GoogleMapsLink } from './GoogleMapsLink'
 import { OverviewTools } from './OverviewTools'
 
@@ -27,6 +28,7 @@ export function Overview({ plan }: { plan: Planner }) {
         return (
           <section key={day} aria-label={formatDay(day)} className="border-b border-line py-4">
             <h2 className="font-serif text-xl">{formatDay(day)} <span className="font-sans text-sm text-muted">Day {i + 1}</span></h2>
+            <div className="pt-1"><BusyRows plan={plan} day={day} /></div>
             {items.length === 0 && <p className="text-muted">Nothing planned</p>}
             {items.map((item) => {
               const leg = legs.find((l) => l.item === item && l.edge !== 'back')

@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { costs as costStore, items as itemStore, legs as legStore, places as placeStore } from '../data/records'
+import { busy as busyStore, costs as costStore, items as itemStore, legs as legStore, places as placeStore } from '../data/records'
+import type { BusyFields } from '../lib/gcal'
 import type { Cost, Item, Place, RouteFields } from '../lib/types'
+
+const noBusy: (BusyFields & { id: string })[] = []
 
 interface Loaded<T> {
   records: T[]
@@ -23,6 +26,7 @@ export function useRecords(tripId: string, hiddenId: string | undefined, onLost:
   const items = useWatched<Item>(itemStore.watch, tripId, onLost)
   const costs = useWatched<Cost>(costStore.watch, tripId, onLost)
   const legs = useWatched<RouteFields & { id: string }>(legStore.watch, tripId, onLost)
+  const busy = useWatched<BusyFields & { id: string }>(busyStore.watch, tripId, onLost)
   const plan = useMemo(() => {
     const shown = <T extends { id: string }>(loaded?: Loaded<T>) => loaded?.records.filter((r) => r.id !== hiddenId) ?? []
     const list = shown(places)
@@ -43,5 +47,5 @@ export function useRecords(tripId: string, hiddenId: string | undefined, onLost:
     [items, costs, hiddenId],
   )
   const routes = useMemo(() => new Map(legs?.records.map((r) => [r.id, r])), [legs])
-  return { ...plan, costs: costList, costsLoaded: Boolean(items && costs), routes, routesReady: Boolean(legs && !legs.fromCache) }
+  return { ...plan, costs: costList, costsLoaded: Boolean(items && costs), busy: busy?.records ?? noBusy, routes, routesReady: Boolean(legs && !legs.fromCache) }
 }

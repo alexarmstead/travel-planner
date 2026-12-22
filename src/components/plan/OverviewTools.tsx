@@ -30,6 +30,21 @@ export function OverviewTools({ plan }: { plan: Planner }) {
           <button key={kind} className="btn btn-quiet px-3" onClick={() => plan.setSheet({ kind: 'table', table: kind })}>{tableNames[kind]}</button>
         ))}
       </div>
+      {plan.google.connected !== undefined && (
+        <>
+          <h2 className="pt-2 text-sm text-muted">Google Calendar</h2>
+          <div className={row}>
+            {plan.google.connected ? (
+              <>
+                <span className="flex min-h-11 items-center px-3">Syncing by itself</span>
+                <button className="btn btn-quiet px-3" disabled={plan.offline} onClick={plan.google.disconnect}>Disconnect</button>
+              </>
+            ) : (
+              <button className="btn btn-quiet px-3" disabled={plan.offline} onClick={plan.google.connect}>Connect Google Calendar</button>
+            )}
+          </div>
+        </>
+      )}
       <h2 className="pt-2 text-sm text-muted">Files</h2>
       <div className={row}>
         <button className="btn btn-quiet px-3" onClick={() => deliver(fileName(trip.name, 'ics'), 'text/calendar', buildIcs(trip.name, plan.items, plan.placeMap, plan.titleOf))}>

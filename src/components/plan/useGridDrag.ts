@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import type { Planner } from '../../hooks/usePlanner'
 import { isBar, resizeItem } from '../../lib/grid'
-import { moveItem } from '../../lib/items'
+import { changeStart, moveItem } from '../../lib/items'
 import { toTime } from '../../lib/times'
 import type { Item } from '../../lib/types'
 
@@ -46,7 +46,7 @@ export function useGridDrag(plan: Planner, days: string[], scroller: RefObject<H
           // Dropping an "any time" item on the grid gives it that time.
           const dropped = ((m.clientY - top + grid.scrollTop) / HOUR_PX) * 60
           const time = toTime(Math.min(1440 - STEP_MIN, Math.floor(dropped / STEP_MIN) * STEP_MIN))
-          change = { start: { ...change.start, time }, end: change.end }
+          change = changeStart({ ...change, type: item.type }, { ...change.start, time })
         }
       }
       setPreview({ id: item.id, change })

@@ -1,4 +1,5 @@
 import { auth } from '../firebase'
+import type { BusyEvent, CalendarEvent } from '../lib/gcal'
 import type { LatLng, Mode, RouteFields } from '../lib/types'
 import { workerUrl } from '../workerConfig'
 
@@ -25,6 +26,13 @@ export const askRoute = async (from: LatLng, to: LatLng, mode: Mode) =>
     { from: { lat: from.lat, lng: from.lng }, to: { lat: to.lat, lng: to.lng }, mode },
     AbortSignal.timeout(ROUTE_WAIT_MS),
   )
+
+export const googleStatus = async () => (await ask<{ connected: boolean }>('/google/status', {})).connected
+/** The address of Google's permission page. */
+export const googleStart = async () => (await ask<{ url: string }>('/google/start', {})).url
+export const googleDisconnect = () => ask('/google/disconnect', {})
+export const googleSync = (trip: { tripId: string; name: string; start: string; end: string; events: CalendarEvent[] }) =>
+  ask<{ busy: BusyEvent[]; more: boolean }>('/google/sync', trip, AbortSignal.timeout(60_000))
 
 export interface RawPick {
   id: string

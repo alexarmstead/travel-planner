@@ -7,6 +7,11 @@ const ROUTES_URL = 'https://api.heigit.org/openrouteservice/v2/directions'
 // How far a road or path may be from each end, in meters. Airports and lodges sit well back from the road.
 const profiles = { drive: { name: 'driving-car', reach: 2000 }, walk: { name: 'foot-walking', reach: 500 } }
 
+const GOOGLE_SCOPES = ['https://www.googleapis.com/auth/calendar.app.created', 'https://www.googleapis.com/auth/calendar.events.readonly']
+const CALENDAR = 'https://www.googleapis.com/calendar/v3'
+const APP = `${ORIGIN}/travel-planner/`
+// Cloudflare's free plan allows 50 outside requests per call, so a big first sync takes several.
+const SYNC_WRITES = 36
 const AI_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
 
 const INBOX_LIMIT = 200
@@ -16,6 +21,8 @@ export default {
     const { pathname } = new URL(request.url)
     // The iPhone shortcut is not a web page: it sends a personal key instead of an origin and a sign-in.
     if (pathname === '/save' && request.method === 'POST') return save(request, env.DB)
+    // Google sends the person back here after they give permission.
+    if (pathname === '/google/callback' && request.method === 'GET') return googleCallback(new URL(request.url), env)
     if (request.headers.get('Origin') !== ORIGIN) return new Response('Forbidden', { status: 403 })
     if (request.method === 'OPTIONS') return reply(null, 204)
     if (request.method !== 'POST') return reply({ error: 'method' }, 405)
@@ -28,6 +35,11 @@ export default {
     }
     if (pathname === '/suggest') return suggest(body, env.AI)
     if (pathname === '/route') return route(body, env.ORS_KEY)
+    if (pathname.startsWith('/google/')) {
+      if (!googleReady(env)) return reply({ error: 'not set up' }, 503)
+      await prepare(env.DB)
+      return google(pathname, uid, body, env, new URL(request.url).origin)
+    }
     if (pathname === '/key' || pathname === '/inbox') {
       if (!env.DB) return reply({ error: 'no database' }, 503)
       await prepare(env.DB)
@@ -40,6 +52,8 @@ export default {
 const prepare = (db) =>
   db.batch([
     db.prepare('CREATE TABLE IF NOT EXISTS keys (uid TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE)'),
+    db.prepare("CREATE TABLE IF NOT EXISTS google (uid TEXT PRIMARY KEY, refresh TEXT NOT NULL, calendars TEXT NOT NULL DEFAULT '{}')"),
+    db.prepare('CREATE TABLE IF NOT EXISTS oauth (state TEXT PRIMARY KEY, uid TEXT NOT NULL, made INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS inbox (id TEXT PRIMARY KEY, uid TEXT NOT NULL, link TEXT NOT NULL, url TEXT NOT NULL)'),
   ])
 
@@ -185,6 +199,144 @@ async function suggest(body, ai) {
   if (!Array.isArray(answer?.picks)) return reply({ error: 'assistant failed' }, 502)
   const picks = answer.picks.slice(0, 40).map((p) => ({ id: short(p?.id, 4), date: short(p?.date, 10), time: short(p?.time, 5), reason: short(p?.reason, 140) }))
   return reply({ picks })
+}
+
+const googleReady = (env) => Boolean(env.DB && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)
+const STATE_MS = 600_000
+
+// Google permissions are kept encrypted, with a key made from the client secret.
+const cipherKey = async (secret) =>
+  crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret)), 'AES-GCM', false, ['encrypt', 'decrypt'])
+async function seal(text, secret) {
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  return toHex(iv) + toHex(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await cipherKey(secret), new TextEncoder().encode(text)))
+}
+async function unseal(hex, secret) {
+  const bytes = Uint8Array.from(hex.match(/../g), (pair) => parseInt(pair, 16))
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, await cipherKey(secret), bytes.slice(12)))
+}
+
+async function googleToken(params, env) {
+  const body = new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, ...params })
+  const response = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', body }).catch(() => null)
+  return (await response?.json().catch(() => null)) ?? {}
+}
+
+async function googleCallback(url, env) {
+  const page = (text, status = 200) =>
+    new Response(`<!doctype html><meta name="viewport" content="width=device-width"><title>Trips</title><body style="font:1.1rem system-ui;padding:2rem;color:#1f2a10"><p>${text}</p><p><a href="${APP}">Back to Trips</a></p>`, {
+      status, headers: { 'Content-Type': 'text/html; charset=utf-8' },
+    })
+  if (!googleReady(env)) return page('Trips is not set up for Google Calendar yet.', 503)
+  await prepare(env.DB)
+  const state = url.searchParams.get('state') ?? ''
+  const owner = await env.DB.prepare('SELECT uid FROM oauth WHERE state = ? AND made > ?').bind(state, Date.now() - STATE_MS).first()
+  await env.DB.prepare('DELETE FROM oauth WHERE state = ?').bind(state).run()
+  const code = url.searchParams.get('code')
+  if (!owner || !code) return page('Google Calendar was not connected. Go back to Trips and try again.', 400)
+  const token = await googleToken({ grant_type: 'authorization_code', code, redirect_uri: `${url.origin}/google/callback` }, env)
+  const granted = String(token.scope ?? '').split(' ')
+  if (!token.refresh_token || !GOOGLE_SCOPES.every((scope) => granted.includes(scope))) {
+    return page('Google Calendar was not connected. Trips needs both calendar permissions, so tick both boxes when Google asks.', 400)
+  }
+  await env.DB.prepare("INSERT INTO google (uid, refresh, calendars) VALUES (?, ?, '{}') ON CONFLICT(uid) DO UPDATE SET refresh = excluded.refresh")
+    .bind(owner.uid, await seal(token.refresh_token, env.GOOGLE_CLIENT_SECRET)).run()
+  return page('Google Calendar is connected. You can close this page.')
+}
+
+async function google(path, uid, body, env, origin) {
+  const db = env.DB
+  if (path === '/google/start') {
+    const state = toHex(crypto.getRandomValues(new Uint8Array(16)))
+    await db.batch([
+      db.prepare('DELETE FROM oauth WHERE made < ?').bind(Date.now() - STATE_MS),
+      db.prepare('INSERT INTO oauth (state, uid, made) VALUES (?, ?, ?)').bind(state, uid, Date.now()),
+    ])
+    const query = new URLSearchParams({
+      client_id: env.GOOGLE_CLIENT_ID, redirect_uri: `${origin}/google/callback`, response_type: 'code',
+      scope: GOOGLE_SCOPES.join(' '), access_type: 'offline', prompt: 'consent', state,
+    })
+    return reply({ url: `https://accounts.google.com/o/oauth2/v2/auth?${query}` })
+  }
+  const row = await db.prepare('SELECT refresh, calendars FROM google WHERE uid = ?').bind(uid).first()
+  if (path === '/google/status') return reply({ connected: Boolean(row) })
+  if (!row) return reply({ error: 'not connected' }, 409)
+  const forget = () => db.prepare('DELETE FROM google WHERE uid = ?').bind(uid).run()
+  const refresh = await unseal(row.refresh, env.GOOGLE_CLIENT_SECRET).catch(() => '')
+  if (path === '/google/disconnect') {
+    await fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', body: new URLSearchParams({ token: refresh }) }).catch(() => null)
+    await forget()
+    return reply({ connected: false })
+  }
+  if (path !== '/google/sync') return reply({ error: 'not found' }, 404)
+  const token = await googleToken({ grant_type: 'refresh_token', refresh_token: refresh }, env)
+  // The person took the permission back in their Google account.
+  if (token.error === 'invalid_grant') return forget().then(() => reply({ error: 'not connected' }, 409))
+  if (!token.access_token) return reply({ error: 'google failed' }, 502)
+  const api = (path, method = 'GET', json) =>
+    fetch(CALENDAR + path, { method, headers: { Authorization: `Bearer ${token.access_token}`, 'Content-Type': 'application/json' }, body: json && JSON.stringify(json) })
+  return googleSync(body, JSON.parse(row.calendars), api, (calendars) =>
+    db.prepare('UPDATE google SET calendars = ? WHERE uid = ?').bind(JSON.stringify(calendars), uid).run())
+}
+
+const isDay = (text) => typeof text === 'string' && /^\d{4}-\d\d-\d\d$/.test(text)
+const eventId = (id) => toHex(new TextEncoder().encode(id))
+
+/** Makes the trip's own calendar match its plans, then reads the person's other events on those dates. */
+async function googleSync(body, calendars, api, saveCalendars) {
+  const tripId = short(body?.tripId, 64)
+  const name = short(body?.name) || 'Trip'
+  if (!tripId || !isDay(body?.start) || !isDay(body?.end)) return reply({ error: 'bad request' }, 400)
+  const wanted = new Map()
+  for (const e of listOf(body?.events, 400)) {
+    const id = short(e?.id, 64)
+    const [start, end] = [short(e?.start, 30), short(e?.end, 30)]
+    if (!id || !start || !end) continue
+    const when = (value) => (e.allDay ? { date: value } : { dateTime: value })
+    const core = {
+      summary: short(e.title, 200), location: short(e.location, 300), description: String(e.notes ?? '').slice(0, 2000),
+      status: e.tentative ? 'tentative' : 'confirmed', start: when(start), end: when(end),
+    }
+    const h = (await hashOf(JSON.stringify(core))).slice(0, 16)
+    wanted.set(eventId(id), { ...core, id: eventId(id), extendedProperties: { private: { h } } })
+  }
+
+  let calendarId = calendars[tripId]
+  let listed = calendarId && (await api(`/calendars/${encodeURIComponent(calendarId)}/events?maxResults=2500&showDeleted=true`))
+  // The calendar is made on the first sync, and again if the person deleted it.
+  if (!calendarId || listed.status === 404 || listed.status === 410) {
+    const made = await api('/calendars', 'POST', { summary: name }).then((r) => r.json()).catch(() => null)
+    if (!made?.id) return reply({ error: 'google failed' }, 502)
+    calendarId = made.id
+    await saveCalendars({ ...calendars, [tripId]: calendarId })
+    listed = undefined
+  }
+  const existing = listed ? await listed.json().catch(() => null) : { summary: name, items: [] }
+  if (!Array.isArray(existing?.items)) return reply({ error: 'google failed' }, 502)
+  const base = `/calendars/${encodeURIComponent(calendarId)}`
+  const writes = existing.summary === name ? [] : [[base, 'PATCH', { summary: name }]]
+  const have = new Map(existing.items.map((e) => [e.id, e]))
+  for (const [id, event] of wanted) {
+    const old = have.get(id)
+    if (!old) writes.push([`${base}/events`, 'POST', event])
+    else if (old.status === 'cancelled' || old.extendedProperties?.private?.h !== event.extendedProperties.private.h) writes.push([`${base}/events/${id}`, 'PUT', event])
+  }
+  for (const [id, old] of have) if (!wanted.has(id) && old.status !== 'cancelled') writes.push([`${base}/events/${id}`, 'DELETE'])
+  for (const write of writes.slice(0, SYNC_WRITES)) await api(...write).catch(() => null)
+
+  const day = 86_400_000
+  const range = new URLSearchParams({
+    timeMin: new Date(Date.parse(body.start) - day).toISOString(), timeMax: new Date(Date.parse(body.end) + 2 * day).toISOString(),
+    singleEvents: 'true', orderBy: 'startTime', maxResults: '250',
+  })
+  const own = await api(`/calendars/primary/events?${range}`).then((r) => r.json()).catch(() => null)
+  const busy = listOf(own?.items, 250).filter((e) => e.status !== 'cancelled' && e.start && e.end).map((e) => ({
+    title: e.visibility === 'private' || e.visibility === 'confidential' ? 'Busy' : short(e.summary, 120) || 'Busy',
+    allDay: Boolean(e.start.date),
+    start: short(e.start.dateTime ?? e.start.date, 30),
+    end: short(e.end.dateTime ?? e.end.date, 30),
+  }))
+  return reply({ busy, more: writes.length > SYNC_WRITES })
 }
 
 const isPoint = (p) => Math.abs(p?.lat) <= 90 && Math.abs(p?.lng) <= 180 && [p.lat, p.lng].every((n) => typeof n === 'number')

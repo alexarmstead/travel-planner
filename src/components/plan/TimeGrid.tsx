@@ -2,7 +2,8 @@ import { useEffect, useRef, type MouseEvent } from 'react'
 import type { Planner } from '../../hooks/usePlanner'
 import { dayNumber, formatDay, formatShortWeekday } from '../../lib/dates'
 import { isBar, layoutBars, layoutBlocks, visibleDays } from '../../lib/grid'
-import { formatTime, toTime } from '../../lib/times'
+import { formatTime, toMinutes, toTime } from '../../lib/times'
+import { busyText } from './BusyRows'
 import { GridItem } from './GridItem'
 import { TravelTag } from './TravelTag'
 import { HOUR_PX, LABEL_PX, useGridDrag } from './useGridDrag'
@@ -62,6 +63,7 @@ export function TimeGrid({ plan }: { plan: Planner }) {
             style={{ gridColumn: i + 2, gridRow: anyRow }}
             onClick={(e) => e.target === e.currentTarget && !plan.offline && !ignoreClick() && plan.newItem({ date: day })}
           >
+            {plan.busyOn(day).filter((b) => !b.time).map((b) => <div key={b.key} className="busy truncate rounded px-1 text-xs" title={busyText(b)}>{busyText(b)}</div>)}
             {anyTime[i].map((item) => (
               // The wrapper keeps each item at its own height instead of the whole cell's.
               <div key={item.id}><GridItem {...props} item={item} /></div>
@@ -80,6 +82,15 @@ export function TimeGrid({ plan }: { plan: Planner }) {
           </div>
           {days.map((day, i) => (
             <div key={day} data-slots={day} className="slots relative min-w-0 border-l border-line" onClick={(e) => addAt(e, day)}>
+              {plan.busyOn(day).filter((b) => b.time).map((b) => {
+                const top = toMinutes(b.time)
+                const length = Math.max(30, (b.endTime ? toMinutes(b.endTime) : top + 60) - top)
+                return (
+                  <div key={b.key} className="busy pointer-events-none absolute inset-x-0 overflow-hidden rounded px-1 text-xs" style={{ top: (top / 60) * HOUR_PX, height: (length / 60) * HOUR_PX }}>
+                    {busyText(b)}
+                  </div>
+                )
+              })}
               {plan.travel.legsOn(day).map((leg) => {
                 const block = leg.edge !== 'back' && blocks[i].find((b) => b.item === leg.item)
                 return block && <TravelTag key={leg.item.id} plan={plan} leg={leg} block={block} />

@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { buildBackup, readBackup } from './backup'
 import { blankCost } from './costs'
+import { busyOnDay, toEvents } from './gcal'
 import { buildIcs } from './ics'
 import { costsTable, flightsTable, hotelsTable, toTsv } from './tables'
 import { testItem, testPlace, when } from './testItems'
@@ -50,4 +51,24 @@ it('round-trips a backup and refuses anything else', () => {
   for (const bad of ['', '{}', '[1]', JSON.stringify({ format: 'trips-backup', version: 1, trip: { name: 'x', startDate: '2030-01-05', endDate: '2030-01-01' } }), text.replace('"id":"s"', '"id":"a/b"')]) {
     expect(() => readBackup(bad)).toThrow()
   }
+})
+
+it('turns plans into calendar events without prices', () => {
+  expect(toEvents(items, places, (i) => i.title)).toEqual([
+    { id: 's', title: 's (tentative)', allDay: true, start: '2030-01-02', end: '2030-01-05', tentative: true, location: 'Inn, 1 Test St', notes: 'Suite' },
+    { id: 'd', title: 'Dinner; late (tentative)', allDay: false, start: '2030-01-03T19:00:00Z', end: '2030-01-03T21:00:00Z', tentative: true, location: '', notes: 'Line one\nLine two' },
+    { id: 'f', title: 'f', allDay: false, start: '2030-01-01T22:00:00Z', end: '2030-01-02T06:30:00Z', tentative: false, location: 'Here', notes: 'XX 1\nConfirmation: ABC' },
+  ])
+  const day = testItem('walk', 'activity', '2030-01-03')
+  expect(toEvents([day], places, (i) => i.title)[0]).toMatchObject({ allDay: true, start: '2030-01-03', end: '2030-01-04' })
+})
+
+it('shows a person’s own events on the right day in the trip’s zone', () => {
+  const people = [{ id: 'u1', name: 'Ada', events: [
+    { title: 'Call', allDay: false, start: '2030-01-03T02:00:00Z', end: '2030-01-03T03:00:00Z' },
+    { title: 'Leave', allDay: true, start: '2030-01-02', end: '2030-01-04' },
+  ] }]
+  expect(busyOnDay(people, '2030-01-02', 'America/Los_Angeles').map((r) => [r.title, r.time, r.endTime])).toEqual([['Leave', '', ''], ['Call', '18:00', '19:00']])
+  expect(busyOnDay(people, '2030-01-03', 'America/Los_Angeles').map((r) => r.title)).toEqual(['Leave'])
+  expect(busyOnDay(people, '2030-01-03', 'UTC').map((r) => r.time)).toEqual(['', '02:00'])
 })

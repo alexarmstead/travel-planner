@@ -31,6 +31,12 @@ export function instant({ date, time, tz }: When): number {
   return wall - offsetMs(wall - offsetMs(wall, tz), tz)
 }
 
+/** The date and time a moment has on the wall clock of a zone. */
+export function wallClock(utcMs: number, tz: string): { date: string; time: string } {
+  const [date, time] = new Date(utcMs + offsetMs(utcMs, tz)).toISOString().split('T')
+  return { date, time: time.slice(0, 5) }
+}
+
 /** Real elapsed minutes, or null unless both times are known. */
 export const lengthMinutes = (start: When, end: When) =>
   start.time && end.time ? Math.round((instant(end) - instant(start)) / 60_000) : null

@@ -14,7 +14,7 @@ status toggle. Short `maps.app.goo.gl` links go through the Cloudflare Worker, w
 is in `src/workerConfig.ts`. The owner deploys `worker/index.js` by pasting it into the
 Cloudflare editor, so tell them whenever it changes.
 
-Phase 3 (travel time and costs) is built. The Worker's `/route` asks openrouteservice at
+Phase 3 (travel time and costs) is deployed. The Worker's `/route` asks openrouteservice at
 `api.heigit.org` (its old address is gone) with the secret `ORS_KEY`; never ask for that key in chat.
 - `src/lib/travel.ts` works out each day's ways. `useTravel` asks for the missing ones, one at a time,
   and saves them in `legs` under an id made of both points and the mode.
@@ -23,19 +23,29 @@ Phase 3 (travel time and costs) is built. The Worker's `/route` asks openroutese
 - A plan's price is the `costs` record with the plan's own id. `payments` is a map by id, not the spec's
   list, so two people can edit different payments. Use `updateEntry` to change one entry of a map.
 
-Decided for phase 4, replacing the spec's one-way Google Calendar button: sync runs by itself,
-always. Trip plans go to their own Google calendar, and each person's Google events on the
-trip dates show in the trip, read-only, to everyone on it. Prices still never leave the app.
-A browser-only sign-in lapses after about an hour, so this needs the Worker to hold each
-person's Google permission, and the Google consent screen set to "In production".
+Phase 4 is built, changed from the spec at the owner's word:
+- No PDF. The Overview tab is the readable trip: each day, each plan, and its place's details. It also
+  holds the tables (with Copy), the calendar file, and the backup (export, and import as a new trip).
+- Places and plans are grouped as activity, winery, restaurant (`food`), cocktails and hotel (`stay`);
+  names are in `src/lib/kinds.ts`. `sight` is an old group that reads as activity.
+- Saved places with no day sit in a row of chips on the Plan tab (`PlaceTray`). Dragging one onto a day in
+  the strip, the agenda or the time grid adds it at once (`useTrayDrag`; a finger must rest first).
+- A plan with a start time gets the usual length for its kind (`defaultMinutes`): 90 minutes for a
+  restaurant, 2 hours for a winery, otherwise an hour. An edited length is kept.
+- "Suggest" asks the Worker's `/suggest`, which uses Workers AI (binding `AI`, free allowance, no key).
+  `src/lib/suggest.ts` checks every answer and has a plain fallback by distance and kind.
+- Google Calendar syncs by itself (`useGoogleSync`, Worker `/google/*`, secrets `GOOGLE_CLIENT_ID` and
+  `GOOGLE_CLIENT_SECRET`; never ask for them in chat). Each person's device pushes the plans to a calendar
+  of their own, and writes their other events on the trip's dates to `busy/{uid}` for all to see, read-only.
+  The Worker keeps only each person's Google permission, encrypted, in D1. Prices never leave the app.
+  The Google consent screen must be "In production", or permissions lapse after a week.
 
 "Save to Trips": an iPhone shortcut posts a shared Google Maps link and a personal key to the
 Worker's `/save`. It waits in the Worker's D1 database (binding `DB`) until `useShared` collects
 it. A place saves itself when it is near the trip or this is the only trip coming up.
 The owner has it working on an iPhone. Google offers no way to read saved Google Maps lists for accounts in the US.
 
-`deleteTrip` in `src/data/trips.ts` lists the collections it removes. The phone's tab bar has Plan,
-Places and Costs so far; Share joins it in phase 4.
+`deleteTrip` in `src/data/trips.ts` lists the collections it removes.
 Offered but not built: a "Search here" button on the map, importing Google Takeout lists.
 
 ## Working here
