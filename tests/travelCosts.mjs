@@ -67,7 +67,7 @@ export async function checkCosts({ iphone, computer, step, noSidewaysScroll }) {
   await sheet(iphone).getByLabel('Amount').fill('5000')
   await sheet(iphone).getByLabel('Due').fill('2020-01-01')
   await computer.getByText('Overdue').waitFor()
-  await sheet(iphone).getByLabel('Paid', { exact: true }).check()
+  await sheet(iphone).getByLabel('Paid', { exact: true }).click()
   await sheet(iphone).getByText('$5,000 paid · $20,000 balance due').waitFor()
   await noSidewaysScroll(iphone)
   await computer.getByText('$20,200', { exact: true }).waitFor()

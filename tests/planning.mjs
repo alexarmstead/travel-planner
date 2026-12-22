@@ -19,11 +19,15 @@ const results = {
   'new york': [feature('New York Airport', 40.64, -73.78, 'aeroway', 'aerodrome')],
 }
 const links = {
+  'https://maps.app.goo.gl/late': 'https://www.google.com/maps/place/Late+Bar/@1,1,9z/data=!3d48.85!4d2.32',
   'https://maps.app.goo.gl/pinned': 'https://www.google.com/maps/place/Hill+Cafe/@1,1,9z/data=!8m2!3d48.89!4d2.36',
   'https://maps.app.goo.gl/business': 'https://maps.google.com/?q=Corner+Bakery,+5+Test+St,+Testville,+TS+12345&ftid=0x1:0x2',
 }
 
 const ROUTES = { drive: { minutes: 25, km: 14 }, walk: { minutes: 140, km: 11 } }
+
+/** Searches turned away for "busy" shared places before the search answers again. */
+let turnedAway = 0
 
 /** What each person has shared from Google Maps and not yet collected, by browser. */
 const inboxes = new Map()
@@ -35,6 +39,10 @@ export async function stubServices(context) {
   await context.route('https://photon.komoot.io/**', (route) => {
     const params = new URL(route.request().url()).searchParams
     const query = params.get('q').toLowerCase()
+    if (query.includes('busy test st')) {
+      if (turnedAway++ < 2) return route.fulfill({ status: 429, json: {} })
+      return route.fulfill({ json: { features: [feature('Busy Test St', 48.852, 2.333, 'highway', 'residential')] } })
+    }
     if (query === 'corner cafe' && params.get('bbox')?.startsWith('1.')) {
       return route.fulfill({ json: { features: [feature('Corner Cafe', 48.85, 2.33, 'amenity', 'cafe')] } })
     }
@@ -132,6 +140,15 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   await iphone.getByRole('button', { name: 'Remove' }).click()
   await iphone.getByText('Nowhere Known').waitFor({ state: 'detached' })
   step('a place shared from Google Maps saves itself, and an unclear one waits')
+
+  inboxes.set(iphone.context(), [
+    { id: 'shared3', link: 'https://maps.app.goo.gl/s3', url: 'https://maps.google.com/?q=Busy+Diner,+9+Busy+Test+St,+Testville' },
+    { id: 'shared4', link: 'https://maps.app.goo.gl/late', url: 'https://maps.app.goo.gl/late?g_st=x' },
+  ])
+  await iphone.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  for (const name of ['Late Bar', 'Busy Diner']) await row(computer, name).waitFor()
+  assert.deepEqual(inboxes.get(iphone.context()), [])
+  step('shared places survive a search that is too busy and a link that was not opened')
 
   await search(computer, 'https://maps.app.goo.gl/unknown')
   await computer.getByRole('button', { name: 'Place a pin on the map' }).click()

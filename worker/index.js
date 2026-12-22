@@ -106,6 +106,8 @@ const parse = (text, base) => (URL.canParse(text, base) ? new URL(text, base) : 
 async function resolve(link) {
   let url = typeof link === 'string' ? parse(link) : null
   if (!url || !isMapsUrl(url)) return { error: 'not a Google Maps link' }
+  // What follows a short link only says which app shared it.
+  if (url.hostname === 'maps.app.goo.gl') url.search = ''
   for (let hop = 0; hop < MAX_HOPS; hop++) {
     const response = await fetch(url.href, { redirect: 'manual' }).catch(() => null)
     const location = response?.status >= 300 && response.status < 400 && response.headers.get('Location')

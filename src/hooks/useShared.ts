@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { placesFromLink } from '../data/links'
-import { collectShared, type SharedLink } from '../data/worker'
+import { placesFromLink, type LinkPlaces } from '../data/links'
+import { collectShared, resolveLink, type SharedLink } from '../data/worker'
+import { isShortLink, readMapsLink } from '../lib/mapsLink'
 import { isNear } from '../lib/near'
 import type { PlaceFields } from '../lib/types'
 import type { Planner } from './usePlanner'
 
 const POLL_MS = 60_000
+/** Waits before looking up again whatever failed; the last one repeats. */
+const RETRY_MS = [4_000, 15_000, 60_000]
 
 export interface Waiting extends SharedLink {
   text: string
@@ -20,6 +23,8 @@ export function useShared(plan: Planner, onlyTrip: boolean, idle: boolean) {
   const [links, setLinks] = useState<SharedLink[]>([])
   const [waiting, setWaiting] = useState<Waiting[]>([])
   const handled = useRef(new Set<string>())
+  /** Links already understood, so a change to the trip does not search for them again. */
+  const known = useRef(new Map<string, LinkPlaces>())
   const latest = useRef({ plan, idle })
   latest.current = { plan, idle }
 
@@ -69,20 +74,37 @@ export function useShared(plan: Planner, onlyTrip: boolean, idle: boolean) {
   useEffect(() => {
     if (!loaded) return
     const abort = new AbortController()
-    const sort = async () => {
+    let timer = 0
+    const understand = async (shared: SharedLink) => {
+      // Google did not always answer the Worker when the place was shared, so ask once more.
+      const url = isShortLink(shared.url) ? await resolveLink(shared.url, abort.signal) : shared.url
+      const result = await placesFromLink(url, shared.link, near, abort.signal)
+      if (result.exact) known.current.set(shared.id, result)
+      return result
+    }
+    const sort = async (attempt: number) => {
       const undecided: Waiting[] = []
+      let failed = false
       for (const shared of links) {
         if (handled.current.has(shared.id)) continue
-        const result = await placesFromLink(shared.url, shared.link, near, abort.signal).catch(() => undefined)
+        const result = known.current.get(shared.id) ?? (await understand(shared).catch(() => undefined))
         if (abort.signal.aborted) return
+        if (!result) failed = true
         const place = result?.found[0]
-        const belongs = place && result.exact && (onlyTrip || isNear(place, near))
-        if (!belongs || !(await save(shared, place))) undecided.push({ ...shared, text: result?.text || shared.link, place })
+        const belongs = place && result?.exact && (onlyTrip || isNear(place, near))
+        if (belongs && (await save(shared, place))) continue
+        // The name is in the link itself, so it shows even when the search is not answering.
+        undecided.push({ ...shared, text: result?.text || readMapsLink(shared.url).name || shared.link, place })
       }
-      if (!abort.signal.aborted) setWaiting(undecided)
+      if (abort.signal.aborted) return
+      setWaiting(undecided)
+      if (failed) timer = window.setTimeout(() => void sort(attempt + 1), RETRY_MS[Math.min(attempt, RETRY_MS.length - 1)])
     }
-    void sort()
-    return () => abort.abort()
+    void sort(0)
+    return () => {
+      abort.abort()
+      clearTimeout(timer)
+    }
   }, [loaded, linkKey, nearKey, onlyTrip])
 
   return { waiting, save, remove: settle }

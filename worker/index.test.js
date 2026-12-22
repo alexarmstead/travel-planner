@@ -47,6 +47,11 @@ describe('/resolve', () => {
     expect(await response.json()).toEqual({ url: final })
     expect(response.headers.get('Access-Control-Allow-Origin')).toBe('https://alexarmstead.github.io')
   })
+  it('leaves out the note about which app shared a short link', async () => {
+    redirects[short] = final
+    expect(await (await call(`${short}?g_st=com.apple.shortcuts.Run-Workflow.(null)`)).json()).toEqual({ url: final })
+    expect(visited).toEqual([short, final])
+  })
   it('skips the cookie question', async () => {
     redirects[short] = `https://consent.google.com/m?continue=${encodeURIComponent(final)}`
     expect(await (await call(short)).json()).toEqual({ url: final })

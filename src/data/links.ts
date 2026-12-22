@@ -28,7 +28,12 @@ export async function placesFromLink(url: string, link: string, near: Near | und
     }
     return []
   }
-  const [spots, named] = await Promise.all([firstMatch(text.addressSearches), firstMatch(text.nameSearches)])
+  const spots = await firstMatch(text.addressSearches)
+  // With the street address found, the name only adds other choices, so failing to look it up is no loss.
+  const named = await firstMatch(text.nameSearches).catch((error) => {
+    if (spots.length) return []
+    throw error
+  })
   // The shared street address leads, under the shared name; matches by name follow.
   const category = named[0]?.name === text.name ? named[0].category : undefined
   const spot = spots.slice(0, 1).map((p) => ({ ...p, name: text.name, address: text.address, category: category ?? p.category }))
