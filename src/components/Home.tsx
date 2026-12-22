@@ -18,10 +18,14 @@ export function Home({ email }: { email: string }) {
   // An empty cache says nothing about the server, so keep waiting for its answer.
   const loaded = snapshot && (snapshot.trips.length > 0 || !snapshot.fromCache)
   const trips = snapshot?.trips.filter((t) => t.id !== pending?.id) ?? []
-  const only = route.page === 'start' && trips.length === 1 ? trips[0].id : undefined
+  // Only the first screen jumps straight into a lone trip; later changes never move the user.
+  const [opened, setOpened] = useState(false)
+  const only = !opened && route.page === 'start' && trips.length === 1 ? trips[0].id : undefined
   useEffect(() => {
+    if (!loaded || opened) return
     if (only) location.replace(tripHref(only))
-  }, [only])
+    setOpened(true)
+  }, [loaded, opened, only])
 
   const page = () => {
     if (error) return <Message>Trips could not be loaded. Close the app and open it again.</Message>
