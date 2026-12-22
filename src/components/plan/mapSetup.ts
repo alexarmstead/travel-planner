@@ -7,7 +7,7 @@ import type { LatLng, Place, PlaceFields } from '../../lib/types'
 
 setWorkerUrl(workerUrl)
 
-export const styleFor = (dark: boolean) => `https://tiles.openfreemap.org/styles/${dark ? 'dark' : 'liberty'}`
+export const styleFor = (dark: boolean) => `https://tiles.openfreemap.org/styles/${dark ? 'dark' : 'positron'}`
 
 export function createMap(container: HTMLElement, dark: boolean): MapLibreMap {
   const map = new MapLibreMap({
@@ -49,7 +49,7 @@ export function setLines(map: MapLibreMap, lines: [number, number][][], dark: bo
       id: LINES,
       type: 'line',
       source: LINES,
-      paint: { 'line-color': dark ? '#b4c0ca' : '#55606b', 'line-width': 2, 'line-dasharray': [2, 2] },
+      paint: { 'line-color': dark ? '#a9b3ba' : '#454d54', 'line-width': 2, 'line-dasharray': [2, 2] },
     })
   }
   if (map.isStyleLoaded()) draw()

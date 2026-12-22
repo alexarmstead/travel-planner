@@ -60,7 +60,10 @@ export function TimeGrid({ plan }: { plan: Planner }) {
             style={{ gridColumn: i + 2, gridRow: anyRow }}
             onClick={(e) => e.target === e.currentTarget && !plan.offline && !ignoreClick() && plan.newItem({ date: day })}
           >
-            {anyTime[i].map((item) => <GridItem key={item.id} {...props} item={item} />)}
+            {anyTime[i].map((item) => (
+              // The wrapper keeps each item at its own height instead of the whole cell's.
+              <div key={item.id}><GridItem {...props} item={item} /></div>
+            ))}
           </div>
         ))}
       </div>
