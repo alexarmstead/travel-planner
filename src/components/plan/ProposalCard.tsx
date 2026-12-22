@@ -87,7 +87,7 @@ export function ProposalCard({ plan, assistant, proposal, latest, sticky }: {
         {done ? (
           <p role="status" className="flex min-h-11 flex-1 items-center gap-1.5 font-medium text-accent">
             <Icon name="check" className="size-5" />
-            {moves.some((m) => !skipped.has(m.itemId)) ? 'Changed' : 'Added'}
+            <span>{moves.some((m) => !skipped.has(m.itemId)) ? 'Changed' : 'Added'}</span>
             {latest && <button className="btn btn-quiet ml-auto px-3" disabled={plan.offline} onClick={undo}>Undo</button>}
           </p>
         ) : (
