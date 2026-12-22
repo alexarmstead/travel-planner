@@ -1,7 +1,7 @@
 // Travel time and costs, on the phone and the computer that share the trip from planning.mjs.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { synced } from './planning.mjs'
+import { lastNotes, synced } from './planning.mjs'
 
 const sheet = (page) => page.getByRole('dialog')
 const tab = (page, name) => page.getByRole('button', { name, exact: true }).click()
@@ -67,15 +67,23 @@ export async function checkAdding({ iphone, computer, step, noSidewaysScroll }) 
   await sheet(computer).getByText('Moved it later, after “Make it later”.').waitFor()
   await sheet(computer).getByText(/7:30 PM · River Walk/).waitFor()
   assert.equal(await sheet(computer).getByText('Too late').count(), 0)
+  await sheet(computer).getByRole('list', { name: 'Remembered' }).getByText('Prefers later evenings').waitFor()
   await noSidewaysScroll(computer)
   await sheet(computer).getByRole('button', { name: 'Add 1 to plan' }).click()
   await onDay(iphone, '2030-03-29', 'River Walk').waitFor()
+  await iphone.getByRole('button', { name: 'Suggest a plan' }).click()
+  for (const text of ['Make it later', 'Prefers later evenings']) await sheet(iphone).getByText(text, { exact: true }).waitFor()
+  assert.deepEqual(lastNotes.get(iphone.context()), ['Prefers later evenings'])
+  await noSidewaysScroll(iphone)
+  await sheet(iphone).getByRole('button', { name: 'Forget: Prefers later evenings' }).click()
+  await sheet(iphone).getByText('Prefers later evenings', { exact: true }).waitFor({ state: 'detached' })
+  await sheet(iphone).getByRole('button', { name: 'Cancel' }).click()
   await onDay(iphone, '2030-03-29', 'River Walk').click()
   await sheet(iphone).getByLabel('Type').selectOption('food')
   await sheet(iphone).getByLabel('Reservation made').click()
   await done(iphone)
   await onDay(computer, '2030-03-29', /7:30 PM – 9:00 PM · Reservation made/).waitFor()
-  step('the assistant keeps to opening hours, takes feedback, and adds only when asked; a restaurant runs 90 minutes and shows its reservation')
+  step('the assistant keeps to opening hours, takes feedback, remembers it for both people, and adds only when asked; a restaurant runs 90 minutes and shows its reservation')
 }
 
 export async function checkOverview({ iphone, computer, step, noSidewaysScroll }) {

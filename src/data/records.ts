@@ -1,5 +1,6 @@
 import { collection, deleteDoc, deleteField, doc, onSnapshot, setDoc, updateDoc, writeBatch } from 'firebase/firestore'
 import { db } from '../firebase'
+import type { AssistantMemory } from '../lib/memory'
 import type { BusyFields } from '../lib/gcal'
 import type { CostFields, ItemFields, PlaceFields, RouteFields } from '../lib/types'
 import { stamp } from './stamp'
@@ -44,6 +45,8 @@ export const places = store<PlaceFields>('places')
 export const items = store<ItemFields>('items')
 export const costs = store<CostFields>('costs')
 export const legs = store<RouteFields>('legs')
+/** One record, `memory`: what the assistant keeps for this trip. */
+export const assistant = store<AssistantMemory>('assistant')
 /** Each person's own Google Calendar events on the trip's dates, by their user id. */
 export const busy = store<BusyFields>('busy')
 

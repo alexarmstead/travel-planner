@@ -84,7 +84,7 @@ const BATCH_LIMIT = 20
 /** Takes the trip's records with it. The trip itself goes last, because the rules read it for each record. */
 export async function deleteTrip(id: string) {
   const trip = doc(trips, id)
-  const kinds = await Promise.all(['places', 'items', 'costs', 'legs', 'busy'].map((kind) => getDocs(collection(trip, kind))))
+  const kinds = await Promise.all(['places', 'items', 'costs', 'legs', 'busy', 'assistant'].map((kind) => getDocs(collection(trip, kind))))
   const refs = [...kinds.flatMap((s) => s.docs.map((d) => d.ref)), trip]
   for (let i = 0; i < refs.length; i += BATCH_LIMIT) {
     const batch = writeBatch(db)

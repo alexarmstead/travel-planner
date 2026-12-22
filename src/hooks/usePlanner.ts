@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
-import { items as itemStore, places as placeStore, removeItem, updateOrder } from '../data/records'
+import { assistant as assistantStore, items as itemStore, places as placeStore, removeItem, updateOrder } from '../data/records'
 import type { Trip } from '../data/trips'
 import { todayIso } from '../lib/dates'
 import type { View } from '../lib/grid'
 import { blankItem } from '../lib/draft'
+import type { AssistantMemory } from '../lib/memory'
 import { busyOnDay } from '../lib/gcal'
 import { deviceZone } from '../lib/zones'
 import { zoneOnDay } from '../lib/items'
@@ -154,6 +155,8 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove 
     /** What the header's "new" button makes: a cost beside the costs, otherwise a plan. */
     addNew: tab === 'costs' ? { label: 'New cost', open: () => setSheet({ kind: 'newCost' }) } : { label: 'New plan', open: () => newItem() },
     openTravel: ({ item, from, to }: Leg) => setSheet({ kind: 'travel', itemId: item.id, fromId: from.id, toId: to.id }),
+    /** Replaces what the assistant keeps for this trip. */
+    saveMemory: (memory: AssistantMemory) => assistantStore.put(trip.id, 'memory', memory).catch(onError),
     /** Remembers a mode or typed minutes for one way, and nothing else about the plan. */
     chooseTravel: ({ item, from, to }: Leg, choice: TravelChoice) =>
       itemStore.updateEntry(trip.id, item.id, `travel.${pairKey(from, to)}`, choice).catch(onError),

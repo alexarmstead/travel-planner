@@ -51,7 +51,7 @@ export interface RawPick {
 }
 /** Asks the assistant to arrange places over days, or to change its arrangement after feedback. */
 export const askSuggestion = (request: object) =>
-  ask<{ picks: RawPick[]; note?: string }>('/suggest', request, AbortSignal.timeout(45_000))
+  ask<{ picks: RawPick[]; note?: string; remember?: string[] }>('/suggest', request, AbortSignal.timeout(45_000))
 
 /** A place shared from Google Maps: the link as shared, and where it leads. */
 export interface SharedLink {

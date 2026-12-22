@@ -29,6 +29,9 @@ const ROUTES = { drive: { minutes: 25, km: 14 }, walk: { minutes: 140, km: 11 } 
 /** Searches turned away for "busy" shared places before the search answers again. */
 let turnedAway = 0
 
+/** The remembered preferences each browser last sent to the assistant. */
+export const lastNotes = new Map()
+
 /** The plans each browser last sent to Google Calendar. */
 export const synced = new Map()
 
@@ -73,10 +76,11 @@ export async function stubServices(context) {
       return route.fulfill({ json: { places } })
     }
     if (pathname === '/suggest') {
-      const { days, places, chat, current } = route.request().postDataJSON()
+      const { days, places, chat, current, notes } = route.request().postDataJSON()
+      lastNotes.set(context, notes)
       if (chat?.length) {
         const moved = current.map((p) => ({ ...p, time: '19:30', reason: 'Later, as asked' }))
-        return route.fulfill({ json: { note: `Moved it later, after “${chat.at(-1).text}”.`, picks: [...moved, { id: moved[0].id, date: days[0].date, time: '23:00', reason: 'Too late' }] } })
+        return route.fulfill({ json: { note: `Moved it later, after “${chat.at(-1).text}”.`, remember: ['Prefers later evenings'], picks: [...moved, { id: moved[0].id, date: days[0].date, time: '23:00', reason: 'Too late' }] } })
       }
       const late = places.filter((p) => p.name !== 'River Walk').slice(0, 1).map((p) => ({ id: p.id, date: days[0].date, time: '21:30', reason: 'After closing' }))
       const picks = [...late, ...places.filter((p) => p.name === 'River Walk').map((p) => ({ id: p.id, date: days[0].date, time: '19:00', reason: 'Close to that day’s plans' }))]
