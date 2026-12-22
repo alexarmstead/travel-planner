@@ -9,8 +9,8 @@
     "test": "vitest run src",
     "test:rules": "vitest run tests/rules.test.ts",
     "test:e2e": "node tests/e2e.mjs",
-    "emulators": "npx --yes firebase-tools@16.0.1 emulators:exec --project demo-trips",
-    "test:emulator": "npm run emulators -- \"npm run test:rules && npm run test:e2e\""
+    "test:emulator": "npx --yes firebase-tools@16.0.1 emulators:exec --project demo-trips \"npm run test:both\"",
+    "test:both": "npm run test:rules && npm run test:e2e"
   },
   "dependencies": {
     "firebase": "^13.5.1",
