@@ -10,9 +10,9 @@ Phase 1 (foundation) is deployed: Google sign-in, security rules, trips, live sy
 offline reading, Undo on delete, update notice, iPhone Duo layout.
 
 Phase 2 (planning) is built: places, search, pasted links, plans, calendar views, map,
-status toggle. Short `maps.app.goo.gl` links need the Worker: the owner pastes
-`worker/index.js` into Cloudflare, then its address goes in `src/workerConfig.ts`. Until
-then those links offer a hand-placed pin. Phase 3 adds `/route` to the same Worker.
+status toggle. Short `maps.app.goo.gl` links go through the Cloudflare Worker, whose address
+is in `src/workerConfig.ts`. The owner deploys `worker/index.js` by pasting it into the
+Cloudflare editor, so tell them whenever it changes. Phase 3 adds `/route` to it.
 
 ## Working here
 
