@@ -71,9 +71,42 @@ it('refuses unknown and replaced keys, and stores no key in the clear', async ()
   expect(JSON.stringify(results)).not.toContain(key)
 })
 
-it('refuses anything but a Google Maps link', async () => {
+const waiting = async () => (await app('/inbox', 'ada')).items.map(({ link, url }) => [link, url])
+
+it('takes any other link as it is, without opening it, and prefers a Google Maps link', async () => {
   const { key } = await app('/key', 'ada')
-  expect((await shortcut({ key, text: 'https://example.com/maps' })).status).toBe(400)
+  const visited = vi.spyOn(globalThis, 'fetch')
+  expect(await (await shortcut({ key, text: 'Look: http://bistro.example.com/menu.' })).text()).toBe('Saved to Trips')
+  await shortcut({ key, text: 'See https://en.example.org/wiki/Cellar_(wine)' })
+  expect(visited).not.toHaveBeenCalled()
+  await shortcut({ key, text: `https://bistro.example.com/ and ${text}` })
+  expect(await waiting()).toEqual([
+    ['https://bistro.example.com/menu', 'https://bistro.example.com/menu'],
+    ['https://en.example.org/wiki/Cellar_(wine)', 'https://en.example.org/wiki/Cellar_(wine)'],
+    ['https://maps.app.goo.gl/abc?g_st=ic', 'https://www.google.com/maps/place/X/@1,2,3z'],
+  ])
+})
+
+it('keeps words with no link, and never more than it can use', async () => {
+  const { key } = await app('/key', 'ada')
+  expect((await shortcut({ key, text: ' Test Cellar, Sometown\nTable for two ' })).status).toBe(200)
+  await shortcut({ key, text: 'x'.repeat(9000) })
+  const [first, second] = await waiting()
+  expect(first).toEqual(['', 'text:Test Cellar, Sometown\nTable for two'])
+  expect(second[1]).toHaveLength(4005)
+})
+
+it('refuses empty and very short shares, a missing text, and a missing database', async () => {
+  const { key } = await app('/key', 'ada')
+  for (const nothing of ['', '   ', 'ok']) expect((await shortcut({ key, text: nothing })).status).toBe(400)
   expect((await shortcut({ key })).status).toBe(400)
   expect((await shortcut({ key, text }, {})).status).toBe(503)
+  expect(await waiting()).toEqual([])
+})
+
+it('keeps the words of a shared confirmation, whatever links it holds', async () => {
+  const { key } = await app('/key', 'ada')
+  const email = `Your table is booked. ${'We look forward to seeing you. '.repeat(8)} Map: https://maps.app.goo.gl/abc`
+  await shortcut({ key, text: email })
+  expect((await app('/inbox', 'ada')).items.map((i) => [i.link, i.url])).toEqual([['', `text:${email}`]])
 })

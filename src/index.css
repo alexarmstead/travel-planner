@@ -9,8 +9,8 @@
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
   --color-danger: var(--danger);
-  --radius-lg: 0.375rem;
-  --radius-xl: 0.5rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
   --font-sans: -apple-system, 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
   --font-serif: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif;
 }
@@ -25,6 +25,7 @@
   --on-accent: #ffffff;
   --danger: #98301f;
   --on-cat: #1f2a10;
+  --route: #b9c199;
   --tight: #f0c36d;
   --stay: #dccbab;
   --winery: #dfb9ae;
@@ -48,6 +49,7 @@
     --on-accent: #1f2a10;
     --danger: #ef9681;
     --on-cat: #1f2a10;
+    --route: #5b6444;
     --tight: #e0b25c;
     --stay: #cdbb99;
     --winery: #cfa89c;
@@ -157,7 +159,7 @@
 }
 @media not ((min-width: 40rem) or ((min-width: 35rem) and (max-height: 30rem))) {
   .planning .notices {
-    bottom: 3rem;
+    bottom: 3.25rem;
   }
 }
 
@@ -186,6 +188,17 @@
   --cat: var(--other);
 }
 
+/* A kind of place as a small colored disc with its drawing. */
+.kind {
+  display: grid;
+  width: 1.875rem;
+  height: 1.875rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 9999px;
+  background: var(--cat);
+  color: var(--on-cat);
+}
 .dot {
   background: var(--cat);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--cat) 60%, var(--ink));
@@ -210,15 +223,80 @@
   background: var(--tight);
   color: var(--on-cat);
 }
-/* A short dotted stem ties a way to the plans above and below it. */
-.travel {
+/* A day is one line of stops: the time, a stop with the same number as its pin on the map, and the plan. */
+.stop {
   position: relative;
+  display: flex;
+  align-items: center;
+  padding-block: 0.1875rem;
 }
-.travel::before {
+.stop > .when {
+  width: 3rem;
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 0.75rem;
+  line-height: 1.15;
+  color: var(--muted);
+}
+.stop > .when b {
+  display: block;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.stop > .node {
+  display: grid;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  flex-shrink: 0;
+  place-items: center;
+}
+.stop > .node::before {
   content: '';
   position: absolute;
-  inset-block: 0.25rem;
-  left: 0.8rem;
+  inset-block: 0;
+  left: 4.375rem;
+  translate: -50% 0;
+  border-left: 2px solid var(--route);
+}
+.stop:first-child > .node::before {
+  top: 50%;
+}
+.stop:last-child > .node::before {
+  bottom: 50%;
+}
+.stop:only-child > .node::before {
+  display: none;
+}
+.stop > .node > i {
+  position: relative;
+  display: grid;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  place-items: center;
+  border: 2px solid var(--ground);
+  border-radius: 1rem;
+  padding-inline: 0.2rem;
+  background: var(--cat);
+  color: var(--on-cat);
+  font-size: 0.8125rem;
+  font-style: normal;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.stop > .node > i[data-empty] {
+  min-width: 0.875rem;
+  width: 0.875rem;
+  height: 0.875rem;
+  padding: 0;
+}
+.stop > .node > i[data-way] {
+  border: 0;
+  background: var(--ground);
+  color: var(--muted);
+}
+.way > .node::before {
   border-left: 2px dotted var(--muted);
 }
 /* Places waiting for a day. A held finger or a mouse drags one onto the calendar. */
@@ -231,7 +309,7 @@
   gap: 0.5rem;
   border: 1px solid var(--line);
   border-radius: 9999px;
-  padding-inline: 0.75rem;
+  padding-inline: 0.375rem 0.875rem;
   white-space: nowrap;
   touch-action: pan-x;
   user-select: none;
@@ -272,6 +350,43 @@
   background: repeating-linear-gradient(var(--line) 0 1px, transparent 1px 48px);
 }
 
+/* A choice that reads as words until it is tapped. */
+.choice {
+  min-height: 2.75rem;
+  appearance: none;
+  border-radius: 0.625rem;
+  padding: 0 1.6rem 0 0.75rem;
+  font-size: 1rem;
+  color: var(--muted);
+  background: linear-gradient(45deg, transparent 50%, var(--muted) 50%) right 0.85rem center / 0.32rem 0.32rem no-repeat,
+    linear-gradient(-45deg, transparent 50%, var(--muted) 50%) right 0.55rem center / 0.32rem 0.32rem no-repeat;
+}
+.tab {
+  display: flex;
+  min-width: 0;
+  min-height: 3.25rem;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.6875rem;
+  font-weight: 550;
+  color: var(--muted);
+}
+.tab > span {
+  display: grid;
+  width: 3rem;
+  height: 1.75rem;
+  place-items: center;
+  border-radius: 1rem;
+}
+.tab[aria-pressed='true'] {
+  color: var(--accent);
+}
+.tab[aria-pressed='true'] > span {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
 @utility select {
   padding-right: 2rem;
   background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(-45deg, transparent 50%, var(--muted) 50%);
@@ -292,27 +407,34 @@
   min-width: 1.75rem;
   height: 1.75rem;
   place-items: center;
-  border: 1.5px solid var(--on-cat);
+  border: 2px solid var(--surface);
   border-radius: 1rem;
   background: var(--cat);
   color: var(--on-cat);
   font-size: 0.875rem;
-  font-weight: 600;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
+  font-weight: 650;
+  box-shadow: 0 1px 5px rgb(20 30 5 / 0.45);
 }
 .pin[data-kind='hollow'] span {
-  min-width: 1rem;
-  height: 1rem;
+  min-width: 1.625rem;
+  height: 1.625rem;
+  border: 1.5px dashed color-mix(in srgb, var(--cat) 60%, var(--ink));
   background: var(--surface);
-  box-shadow: inset 0 0 0 3px var(--cat);
-  border-color: var(--ink);
+  color: var(--ink);
+  box-shadow: none;
+}
+.pin svg {
+  width: 0.95rem;
+  height: 0.95rem;
 }
 .pin[data-selected] {
   z-index: 2;
 }
 .pin[data-selected] span {
-  outline: 3px solid var(--ink);
-  scale: 1.2;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  scale: 1.25;
 }
 .planning .maplibregl-map {
   background: var(--ground);

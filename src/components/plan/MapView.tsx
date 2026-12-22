@@ -7,7 +7,7 @@ import { flightLines, unscheduled } from '../../lib/pins'
 import { closeTogether } from '../../lib/results'
 import type { LatLng } from '../../lib/types'
 import type { MapPadding } from './layout'
-import { createMap, drawPins, drawResults, fitTo, setLines, styleFor } from './mapSetup'
+import { createMap, drawPins, drawResults, fitTo, setLines, setLook } from './mapSetup'
 
 interface Props {
   plan: Planner
@@ -79,7 +79,7 @@ export default function MapView({ plan, finder, padding, onReady }: Props) {
   useEffect(() => {
     if (!map) return
     if (firstStyle.current) firstStyle.current = false
-    else map.setStyle(styleFor(dark), { diff: false })
+    else setLook(map, dark)
   }, [map, dark])
 
   const { pins, places, allItems, items, placeMap, status, selection, day } = plan
