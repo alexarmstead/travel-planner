@@ -9,10 +9,11 @@ trip data, email addresses, confirmation numbers or keys (the Firebase web confi
 Phase 1 (foundation) is deployed: Google sign-in, security rules, trips, live sync,
 offline reading, Undo on delete, update notice, iPhone Duo layout.
 
-Phase 2 (planning) is built: places, search, pasted links, plans, calendar views, map,
+Phase 2 (planning) is deployed: places, search, pasted links, plans, calendar views, map,
 status toggle. Short `maps.app.goo.gl` links go through the Cloudflare Worker, whose address
 is in `src/workerConfig.ts`. The owner deploys `worker/index.js` by pasting it into the
-Cloudflare editor, so tell them whenever it changes. Phase 3 adds `/route` to it.
+Cloudflare editor, so tell them whenever it changes. Phase 3 adds `/route` to it, with
+the openrouteservice key as a Worker secret; never ask for that key in chat.
 
 Decided for phase 4, replacing the spec's one-way Google Calendar button: sync runs by itself,
 always. Trip plans go to their own Google calendar, and each person's Google events on the
@@ -23,7 +24,11 @@ person's Google permission, and the Google consent screen set to "In production"
 "Save to Trips": an iPhone shortcut posts a shared Google Maps link and a personal key to the
 Worker's `/save`. It waits in the Worker's D1 database (binding `DB`) until `useShared` collects
 it. A place saves itself when it is near the trip or this is the only trip coming up.
-Google offers no way to read saved Google Maps lists for accounts in the US.
+The owner has it working on an iPhone. Google offers no way to read saved Google Maps lists for accounts in the US.
+
+For phase 3: `deleteTrip` in `src/data/trips.ts` lists the collections it removes, so add
+`costs` and `legs` there. The phone's tab bar has only Plan and Places so far; Costs joins it.
+Offered but not built: a "Search here" button on the map, importing Google Takeout lists.
 
 ## Working here
 
@@ -36,6 +41,9 @@ Google offers no way to read saved Google Maps lists for accounts in the US.
   `legs`) are already covered, so most work needs no rules change.
 - `tests/planning.mjs` stubs map tiles, place search and the Worker. Test data is invented:
   nothing from the owner's real trip, including flight times, belongs in this repo.
+- To look at the interface without the emulators, build with a throwaway Vite config outside the
+  repo that swaps `src/data/{records,trips,session}`, `src/firebase` and `useUser` for in-memory
+  ones, then screenshot it with Playwright. Check light, dark and every iPhone Duo size.
 - `VITE_EMULATOR=1` builds add `window.testSignIn(email)`; the deployed build has none.
 
 ## Conventions
