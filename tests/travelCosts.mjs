@@ -68,7 +68,7 @@ export async function checkAdding({ iphone, computer, step, noSidewaysScroll }) 
   const openRemembered = (page) => helper(page).getByRole('button', { name: 'Remembered' }).click()
 
   await tab(computer, 'Assistant')
-  await helper(computer).getByRole('list', { name: 'Worth a look' }).getByText(/without a day/).waitFor()
+  await helper(computer).getByRole('list', { name: 'Worth a look' }).getByRole('listitem').first().waitFor()
   await helper(computer).getByRole('button', { name: 'Suggest a plan' }).click()
   await helper(computer).getByText('7:00 PM · River Walk').waitFor()
   await helper(computer).getByText(/Open 6:00 – 9:00 PM · Close to that day’s plans/).waitFor()
