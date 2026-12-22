@@ -31,7 +31,7 @@ export function ChatBox({ text, onText, onSend, onStop, busy, offline }: Props) 
       <textarea
         ref={box}
         rows={1}
-        className="field max-h-28 min-h-11 flex-1 resize-none rounded-3xl px-4 leading-6"
+        className="field max-h-28 min-h-11 flex-1 resize-none rounded-3xl px-4 leading-6 -outline-offset-1"
         aria-label="Message"
         placeholder={offline ? 'Offline' : 'Ask, or change the plan'}
         maxLength={500}

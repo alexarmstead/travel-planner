@@ -107,7 +107,7 @@ export function AssistantPane({ plan, assistant }: { plan: Planner; assistant: A
                   <span className="sr-only">{line.role === 'user' ? 'You: ' : 'Assistant: '}</span>
                   {line.role === 'user' ? <p className="said ml-auto w-fit max-w-[85%] rounded-2xl px-3.5 py-2 whitespace-pre-line">{line.text}</p> : <p className="whitespace-pre-line">{line.text}</p>}
                   {proposal?.line === i ? <ProposalCard plan={plan} assistant={assistant} proposal={proposal} latest={i === chat.length - 1} sticky={!short} /> : <Proposed line={line} />}
-                  {line.kept && <p className="flex items-start gap-1.5 pt-1.5 text-sm text-muted"><Icon name="bookmark" className="mt-0.5 size-4" />{line.kept.join(' · ')}</p>}
+                  {line.kept && <p className="flex items-start gap-1.5 pt-1.5 text-sm text-muted"><Icon name="bookmark" className="mt-0.5 size-4" /><span className="min-w-0 break-words">{line.kept.join(' · ')}</span></p>}
                 </li>
               ))}
             </ul>

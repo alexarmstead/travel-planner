@@ -99,6 +99,8 @@ const NAME = 28
 /** Things worth asking for, made from the trip as it is. */
 export function starters({ days, day, today, places, taken, gaps, movable }: Trip): string[] {
   const ahead = (day ? [day] : days).filter((d) => d >= today || d === day)
+  // A trip that is over needs no plans.
+  if (!ahead.length) return []
   const free = (d: string) => gaps.filter((g) => g.date === d).reduce((sum, g) => sum + toMinutes(g.to) - toMinutes(g.from), 0)
   const emptiest = [...ahead].sort((a, b) => free(b) - free(a))[0]
   const noDinner = ahead.find((d) => {
