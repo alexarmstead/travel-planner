@@ -1,0 +1,68 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useDelayedDelete } from '../hooks/useDelayedDelete'
+import { useOffline } from '../hooks/useOffline'
+import { tripHref, useRoute } from '../hooks/useRoute'
+import { useTrips } from '../hooks/useTrips'
+import { Notice, NoticeStack, UpdateNotice } from './Notices'
+import { TripList } from './TripList'
+import { TripPage } from './TripPage'
+
+export function Home({ email }: { email: string }) {
+  const route = useRoute()
+  const { snapshot, error } = useTrips(email)
+  const offline = useOffline(snapshot?.fromCache ?? true)
+  const [failure, setFailure] = useState('')
+  const onError = useCallback(() => setFailure('That change was not saved.'), [])
+  const { pending, remove, undo } = useDelayedDelete(onError)
+
+  // An empty cache says nothing about the server, so keep waiting for its answer.
+  const loaded = snapshot && (snapshot.trips.length > 0 || !snapshot.fromCache)
+  const trips = snapshot?.trips.filter((t) => t.id !== pending?.id) ?? []
+  const only = route.page === 'start' && trips.length === 1 ? trips[0].id : undefined
+  useEffect(() => {
+    if (only) location.replace(tripHref(only))
+  }, [only])
+
+  const page = () => {
+    if (error) return <Message>Trips could not be loaded. Close the app and open it again.</Message>
+    if (!loaded) return <Message>{offline ? 'Connect to the internet to load your trips.' : ''}</Message>
+    if (only) return null
+    if (route.page !== 'trip') return <TripList trips={trips} email={email} offline={offline} />
+    const trip = trips.find((t) => t.id === route.id)
+    if (!trip) return <Message>This trip is not available.</Message>
+    const onDelete = () => {
+      remove(trip)
+      location.hash = '#/trips'
+    }
+    return <TripPage key={trip.id} trip={trip} email={email} offline={offline} onDelete={onDelete} onError={onError} />
+  }
+
+  return (
+    <>
+      {offline && (
+        <div role="status" className="bg-line pt-[env(safe-area-inset-top)] text-center text-sm font-medium">
+          <span className="block py-1">Offline</span>
+        </div>
+      )}
+      {page()}
+      <NoticeStack>
+        <UpdateNotice />
+        {failure && <Notice action="OK" onAction={() => setFailure('')}>{failure}</Notice>}
+        {pending && <Notice action="Undo" onAction={undo}>Deleted {pending.name || 'trip'}</Notice>}
+      </NoticeStack>
+    </>
+  )
+}
+
+function Message({ children }: { children: string }) {
+  return (
+    <main className="page">
+      {children && (
+        <>
+          <p className="pt-16 text-muted">{children}</p>
+          <a href="#/trips" className="btn btn-quiet mt-2 -ml-4">All trips</a>
+        </>
+      )}
+    </main>
+  )
+}

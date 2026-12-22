@@ -1,0 +1,118 @@
+@import 'tailwindcss';
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-danger: var(--danger);
+  --font-sans: -apple-system, 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  --font-serif: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif;
+}
+
+:root {
+  --ground: #eef1f2;
+  --surface: #ffffff;
+  --ink: #17262d;
+  --muted: #56666e;
+  --line: #d3dbde;
+  --accent: #842c5a;
+  --on-accent: #ffffff;
+  --danger: #a82a22;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #121a1e;
+    --surface: #1c272c;
+    --ink: #e6edf0;
+    --muted: #9aabb3;
+    --line: #33424a;
+    --accent: #eb9bc0;
+    --on-accent: #35091f;
+    --danger: #ff9c92;
+  }
+}
+
+@layer base {
+  body {
+    @apply bg-ground font-sans text-ink antialiased;
+    -webkit-text-size-adjust: 100%;
+  }
+  button {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+@utility page {
+  min-height: 100dvh;
+  max-width: 44rem;
+  margin-inline: auto;
+  padding: calc(env(safe-area-inset-top) + 0.75rem) calc(env(safe-area-inset-right) + 1.25rem)
+    calc(env(safe-area-inset-bottom) + 6rem) calc(env(safe-area-inset-left) + 1.25rem);
+}
+
+@utility btn {
+  @apply inline-flex min-h-11 items-center justify-center rounded-lg px-4 font-medium disabled:opacity-45;
+}
+@utility btn-primary {
+  @apply bg-accent text-on-accent;
+}
+@utility btn-quiet {
+  @apply text-accent hover:bg-line/40;
+}
+
+/* 16 px text stops Safari zooming in when a field gets focus. */
+@utility field {
+  @apply block min-h-11 w-full min-w-0 rounded-lg border border-line bg-ground px-3 py-2 text-base text-ink disabled:opacity-70;
+  appearance: none;
+}
+
+/* A bottom sheet on a phone, a side panel on a computer. */
+.sheet {
+  position: fixed;
+  inset: auto 0 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: calc(92dvh - env(safe-area-inset-top));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 1rem 1rem 0 0;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 0 1.25rem calc(env(safe-area-inset-bottom) + 1.5rem);
+}
+.sheet::backdrop {
+  background: rgb(10 20 25 / 0.35);
+}
+@media (min-width: 48rem) {
+  .sheet {
+    inset: 0 0 0 auto;
+    width: 26rem;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sheet[open] {
+    animation: sheet-in 0.22s ease-out;
+  }
+  @keyframes sheet-in {
+    from {
+      translate: 0 3rem;
+      opacity: 0;
+    }
+  }
+}

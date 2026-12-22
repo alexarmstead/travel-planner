@@ -1,0 +1,35 @@
+{
+  "name": "travel-planner",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "vitest run src",
+    "test:rules": "vitest run tests/rules.test.ts",
+    "test:e2e": "node tests/e2e.mjs",
+    "emulators": "npx --yes firebase-tools@16.0.1 emulators:exec --project demo-trips",
+    "test:emulator": "npm run emulators -- \"npm run test:rules && npm run test:e2e\""
+  },
+  "dependencies": {
+    "firebase": "^13.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "playwright": "^1.63.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2",
+    "workbox-build": "^7.4.1",
+    "workbox-window": "^7.4.1"
+  }
+}

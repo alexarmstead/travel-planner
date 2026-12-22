@@ -1,0 +1,64 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function email() {
+      return request.auth.token.email;
+    }
+
+    function verified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isMember(trip) {
+      return verified() && email() in trip.memberEmails;
+    }
+
+    // Every record says who changed it last, and when.
+    function stamped() {
+      return request.resource.data.updatedBy == email()
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    function validTrip(trip) {
+      return trip.keys().hasOnly(['name', 'startDate', 'endDate', 'travelerNames',
+          'memberEmails', 'ownerEmail', 'notes', 'updatedAt', 'updatedBy'])
+        && trip.name is string
+        && trip.startDate is string
+        && trip.endDate is string
+        && trip.startDate <= trip.endDate
+        && trip.travelerNames is list
+        && trip.memberEmails is list
+        && trip.ownerEmail in trip.memberEmails
+        && trip.notes is string;
+    }
+
+    // Edited only in the Firebase console. Clients can never read it.
+    match /config/{doc} {
+      allow read, write: if false;
+    }
+
+    match /trips/{tripId} {
+      allow read: if isMember(resource.data);
+      allow create: if verified()
+        && email() in get(/databases/$(database)/documents/config/access).data.emails
+        && request.resource.data.ownerEmail == email()
+        && validTrip(request.resource.data)
+        && stamped();
+      allow update: if isMember(resource.data)
+        && request.resource.data.ownerEmail == resource.data.ownerEmail
+        && validTrip(request.resource.data)
+        && stamped();
+      allow delete: if verified() && resource.data.ownerEmail == email();
+
+      match /{collection}/{recordId} {
+        function parentTrip() {
+          return get(/databases/$(database)/documents/trips/$(tripId)).data;
+        }
+        allow read, delete: if isMember(parentTrip());
+        allow create, update: if isMember(parentTrip()) && stamped();
+      }
+    }
+  }
+}

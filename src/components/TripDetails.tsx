@@ -1,0 +1,54 @@
+import { updateTrip, type Trip, type TripFields } from '../data/trips'
+import { moveStart } from '../lib/dates'
+import { parseNames } from '../lib/people'
+import { DateField, TextField } from './Fields'
+import { Members } from './Members'
+import { Sheet } from './Sheet'
+
+interface Props {
+  trip: Trip
+  email: string
+  offline: boolean
+  onClose: () => void
+  onDelete: () => void
+  onError: (error: unknown) => void
+}
+
+export function TripDetails({ trip, email, offline, onClose, onDelete, onError }: Props) {
+  const save = (changes: Partial<TripFields>) => updateTrip(trip.id, changes).catch(onError)
+  return (
+    <Sheet title="Trip details" closeLabel="Done" onClose={onClose}>
+      <div className="space-y-4">
+        <TextField label="Name" value={trip.name} disabled={offline} onSave={(name) => save({ name })} />
+        <div className="grid grid-cols-2 gap-3">
+          <DateField
+            label="Start"
+            value={trip.startDate}
+            disabled={offline}
+            onSave={(start) => save(moveStart(trip.startDate, trip.endDate, start))}
+          />
+          <DateField
+            label="End"
+            value={trip.endDate}
+            min={trip.startDate}
+            disabled={offline}
+            onSave={(endDate) => save({ endDate })}
+          />
+        </div>
+        <TextField
+          label="Travelers (separate with commas)"
+          value={trip.travelerNames.join(', ')}
+          disabled={offline}
+          onSave={(text) => save({ travelerNames: parseNames(text) })}
+        />
+        <TextField label="Notes" multiline value={trip.notes} disabled={offline} onSave={(notes) => save({ notes })} />
+        <Members trip={trip} email={email} offline={offline} onError={onError} />
+        {trip.ownerEmail === email && (
+          <button className="btn -ml-4 text-danger" disabled={offline} onClick={onDelete}>
+            Delete trip
+          </button>
+        )}
+      </div>
+    </Sheet>
+  )
+}

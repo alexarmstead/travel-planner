@@ -1,0 +1,9 @@
+node_modules
+dist
+dist-e2e
+.env*
+*.log
+.firebase
+# Trip exports and imports never belong in this public repo
+*.trip.json
+/private
