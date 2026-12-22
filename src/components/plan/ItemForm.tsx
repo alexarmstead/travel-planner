@@ -62,10 +62,11 @@ export function ItemForm({ plan, item, save }: Props) {
         plan={plan}
         label={twoPlaces ? 'From' : 'Place'}
         placeId={item.placeId}
+        anywhere={item.type === 'flight'}
         onPick={(place) => save(changePlace(item, 'placeId', place))}
       />
       {twoPlaces && (
-        <PlaceField plan={plan} label="To" placeId={item.toPlaceId} onPick={(place) => save(changePlace(item, 'toPlaceId', place))} />
+        <PlaceField plan={plan} label="To" placeId={item.toPlaceId} anywhere={item.type === 'flight'} onPick={(place) => save(changePlace(item, 'toPlaceId', place))} />
       )}
       <WhenFields item={item} startLabel={startLabel} endLabel={endLabel} offline={offline} save={save} />
       {length !== null && <p className={length > 0 ? 'text-muted' : 'text-danger'}>{length > 0 ? formatLength(length) : 'Ends before it starts'}</p>}

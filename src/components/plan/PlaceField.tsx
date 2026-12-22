@@ -10,17 +10,18 @@ interface Props {
   plan: Planner
   label: string
   placeId: string
+  /** Flights start and end far from the rest of the trip. */
+  anywhere?: boolean
   onPick: (place: Place | undefined) => void
 }
 
 /** Picks a saved place, or finds a new one and saves it. */
-export function PlaceField({ plan, label, placeId, onPick }: Props) {
+export function PlaceField({ plan, label, placeId, anywhere, onPick }: Props) {
   const [text, setText] = useState<string>()
   // Just-saved places take a moment to arrive, so the picked name is kept here too.
   const [picked, setPicked] = useState<Place>()
   const place = plan.placeMap.get(placeId) ?? (picked?.id === placeId ? picked : undefined)
-  const near = () => plan.pins[0]?.place ?? plan.places[0]
-  const { found, message } = useSearch(text ?? '', near)
+  const { found, message } = useSearch(text ?? '', () => (anywhere ? undefined : plan.near))
   const words = text?.trim().toLowerCase() ?? ''
   const saved = words ? plan.places.filter((p) => p.name.toLowerCase().includes(words)).slice(0, 5) : []
   const options: (PlaceFields & { id?: string })[] = [...saved, ...found.filter((f) => !saved.some((s) => findSaved([s], f)))]

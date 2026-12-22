@@ -61,8 +61,8 @@ export default function MapView({ plan, padding, onReady }: Props) {
     const onLift = (e: TouchEvent) => pressed && e.cancelable && e.preventDefault()
     created.getCanvas().addEventListener('touchend', onLift, { passive: false })
     for (const event of ['touchmove', 'touchend', 'touchcancel', 'movestart'] as const) created.on(event, cancel)
-    // A map still showing whole continents says nothing about where to search.
-    onReady(() => (created.getZoom() > 5 ? created.getCenter() : undefined))
+    // Only a map zoomed in to a town says more about where to search than the trip does.
+    onReady(() => (created.getZoom() > 9 ? created.getCenter() : undefined))
     setMap(created)
     return () => {
       cancel()
@@ -96,6 +96,12 @@ export default function MapView({ plan, padding, onReady }: Props) {
     const [lngs, lats] = [shown.map((p) => p.lng), shown.map((p) => p.lat)]
     map.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: pad, maxZoom: 13, duration: 600 })
   }, [map, fitKey])
+
+  // With nothing saved yet, the map opens where the trip's name says.
+  const { area } = plan
+  useEffect(() => {
+    if (map && area && !places.length) map.easeTo({ center: area, zoom: area.wide ? 4 : 11, offset: [-padding.right / 2, (padding.top - padding.bottom) / 2] })
+  }, [map, area])
 
   useEffect(() => {
     const targets = selection?.placeIds.flatMap((id) => placeMap.get(id) ?? []) ?? []

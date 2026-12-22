@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { resolveLink, searchPlaces } from '../data/search'
 import { findMapsLink, isShortLink, readMapsLink, splitLinkText } from '../lib/mapsLink'
+import type { Near } from '../lib/near'
 import { findSaved } from '../lib/photon'
-import type { LatLng, PlaceFields } from '../lib/types'
+import type { PlaceFields } from '../lib/types'
 
 const DELAY_MS = 300
 const MIN_LETTERS = 3
@@ -17,7 +18,7 @@ export interface SearchState {
 const idle: SearchState = { found: [], busy: false, message: '' }
 
 /** Searches by name, address or Google Maps link. `near` is read when the search runs. */
-export function useSearch(text: string, near: () => LatLng | undefined): SearchState {
+export function useSearch(text: string, near: () => Near | undefined): SearchState {
   const [state, setState] = useState(idle)
   const query = text.trim()
   useEffect(() => {
@@ -32,7 +33,7 @@ export function useSearch(text: string, near: () => LatLng | undefined): SearchS
   return state
 }
 
-async function byName(query: string, near: LatLng | undefined, signal: AbortSignal): Promise<SearchState> {
+async function byName(query: string, near: Near | undefined, signal: AbortSignal): Promise<SearchState> {
   await new Promise((done) => setTimeout(done, DELAY_MS))
   if (signal.aborted) return idle
   try {
@@ -43,7 +44,7 @@ async function byName(query: string, near: LatLng | undefined, signal: AbortSign
   }
 }
 
-async function fromLink(link: string, near: LatLng | undefined, signal: AbortSignal): Promise<SearchState> {
+async function fromLink(link: string, near: Near | undefined, signal: AbortSignal): Promise<SearchState> {
   let read
   try {
     read = readMapsLink(isShortLink(link) ? await resolveLink(link, signal) : link)

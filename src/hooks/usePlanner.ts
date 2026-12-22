@@ -5,12 +5,14 @@ import { todayIso } from '../lib/dates'
 import type { View } from '../lib/grid'
 import { blankItem } from '../lib/draft'
 import { hasTwoPlaces, itemDays, itemsOnDay, itemTitle, matchesStatus, planDays, reorder } from '../lib/items'
+import { centerOf } from '../lib/near'
 import { findSaved } from '../lib/photon'
 import { numberedPins } from '../lib/pins'
 import type { Item, ItemFields, Place, PlaceFields, StatusFilter } from '../lib/types'
 import type { Deletion } from './useDelayedDelete'
 import { useMedia } from './useMedia'
 import { useRecords } from './useRecords'
+import { useTripArea } from './useTripArea'
 
 export type OpenSheet =
   | { kind: 'trip' }
@@ -57,6 +59,11 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove 
   const items = useMemo(() => records.items.filter((i) => matchesStatus(i, status)), [records.items, status])
   const pins = useMemo(() => numberedPins(items, day ? [day] : days, placeMap), [items, day, days, placeMap])
 
+  const tripCenter = useMemo(() => centerOf(records.places), [records.places])
+  const area = useTripArea(trip.name, records.loaded && !tripCenter && !offline)
+  /** Where this trip, or the picked day, takes place. */
+  const near = (day ? centerOf(pins.map((p) => p.place)) : undefined) ?? tripCenter ?? area
+
   const pickDay = (next: string) => {
     setPicked(next)
     if (next) setLastDay(next)
@@ -87,7 +94,7 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove 
   const updateItem = (id: string, changes: Partial<ItemFields>) => itemStore.update(trip.id, id, changes).catch(onError)
 
   return {
-    ...records, trip, offline, days, day, focusDay, today, items, allItems: records.items, pins,
+    ...records, trip, offline, days, day, focusDay, today, items, allItems: records.items, pins, area, near,
     status, setStatus, tab, setTab, selection, setSelection, sheet, setSheet, placing, setPlacing,
     view: chosenView ?? (isComputer ? 'week' : 'agenda'), setView, pickDay, selectItem, selectPlace, savePlace, updateItem,
     titleOf: (item: ItemFields) => itemTitle(item, placeMap),

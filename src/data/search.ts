@@ -1,18 +1,40 @@
 import { auth } from '../firebase'
+import { nameParts, rankResults, tripArea, type Near } from '../lib/near'
 import { toPlace, type PhotonFeature } from '../lib/photon'
-import type { LatLng, PlaceFields } from '../lib/types'
+import type { PlaceFields } from '../lib/types'
 import { workerUrl } from '../workerConfig'
 
-export async function searchPlaces(text: string, near: LatLng | undefined, signal: AbortSignal): Promise<PlaceFields[]> {
-  const query = new URLSearchParams({ q: text, limit: '8', lang: 'en' })
-  if (near) {
-    query.set('lat', near.lat.toFixed(3))
-    query.set('lon', near.lng.toFixed(3))
-  }
+async function askPhoton(params: Record<string, string>, signal: AbortSignal): Promise<PhotonFeature[]> {
+  const query = new URLSearchParams({ limit: '8', lang: 'en', ...params })
   const response = await fetch(`https://photon.komoot.io/api/?${query}`, { signal })
   if (!response.ok) throw new Error(`Search answered ${response.status}`)
-  const { features } = (await response.json()) as { features: PhotonFeature[] }
-  return features.map(toPlace).filter((p) => p.name)
+  return ((await response.json()) as { features: PhotonFeature[] }).features
+}
+
+const NEARBY_DEGREES = 0.5
+
+/** Searches close to the trip and everywhere at once, so a nearby match is never crowded out. */
+export async function searchPlaces(text: string, near: Near | undefined, signal: AbortSignal): Promise<PlaceFields[]> {
+  if (!near) return rankResults(text, [], (await askPhoton({ q: text }, signal)).map(toPlace).filter((p) => p.name))
+  const { lat, lng, wide } = near
+  const bias = { q: text, lat: lat.toFixed(3), lon: lng.toFixed(3), zoom: wide ? '6' : '11' }
+  const across = NEARBY_DEGREES / Math.cos((lat * Math.PI) / 180)
+  const bbox = [lng - across, lat - NEARBY_DEGREES, lng + across, lat + NEARBY_DEGREES].map((n) => n.toFixed(3)).join()
+  const [nearby, anywhere] = await Promise.all([
+    wide ? [] : askPhoton({ ...bias, bbox }, signal),
+    askPhoton(bias, signal),
+  ])
+  const places = (features: PhotonFeature[]) => features.map(toPlace).filter((p) => p.name)
+  return rankResults(text, places(nearby), places(anywhere))
+}
+
+/** Finds the town, region or country in a trip's name, trying each part of the name in turn. */
+export async function findTripArea(tripName: string, signal: AbortSignal): Promise<Near | undefined> {
+  for (const q of nameParts(tripName)) {
+    const area = tripArea(tripName, await askPhoton({ q }, signal))
+    if (area) return area
+  }
+  return undefined
 }
 
 /** Asks the Worker where a short Google Maps link leads. */

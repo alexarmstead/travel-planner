@@ -1,13 +1,14 @@
 import { useState, type RefObject } from 'react'
 import type { Planner } from '../../hooks/usePlanner'
 import { useSearch } from '../../hooks/useSearch'
+import type { Near } from '../../lib/near'
 import { findSaved } from '../../lib/photon'
-import type { LatLng, Place, PlaceFields } from '../../lib/types'
+import type { Place, PlaceFields } from '../../lib/types'
 import { Icon } from '../Icons'
 
 interface Props {
   plan: Planner
-  near: () => LatLng | undefined
+  near: () => Near | undefined
   input: RefObject<HTMLInputElement | null>
 }
 

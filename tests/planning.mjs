@@ -3,11 +3,14 @@ import assert from 'node:assert/strict'
 
 export const WORKER_URL = 'https://worker.test'
 
-const feature = (name, lat, lng, osm_key, osm_value) => ({
+const feature = (name, lat, lng, osm_key, osm_value, city = 'Testville') => ({
   geometry: { coordinates: [lng, lat] },
-  properties: { name, city: 'Testville', osm_key, osm_value },
+  properties: { name, city, osm_key, osm_value },
 })
+const HOME = feature('Testville', 48.86, 2.34, 'place', 'city')
 const results = {
+  testville: [HOME],
+  'corner cafe': [feature('Corner Cafe', 10, 10, 'amenity', 'cafe', 'Elsewhere')],
   'city museum': [feature('City Museum', 48.86, 2.34, 'tourism', 'museum')],
   '5 test st, testville': [
     { geometry: { coordinates: [2.35, 48.87] }, properties: { housenumber: '5', street: 'Test St', city: 'Testville', osm_key: 'building' } },
@@ -25,7 +28,11 @@ export async function stubServices(context) {
   const style = { version: 8, sources: {}, layers: [{ id: 'land', type: 'background', paint: { 'background-color': '#dde6e8' } }] }
   await context.route('https://tiles.openfreemap.org/**', (route) => route.fulfill({ json: style }))
   await context.route('https://photon.komoot.io/**', (route) => {
-    const query = new URL(route.request().url()).searchParams.get('q').toLowerCase()
+    const params = new URL(route.request().url()).searchParams
+    const query = params.get('q').toLowerCase()
+    if (query === 'corner cafe' && params.get('bbox')?.startsWith('1.')) {
+      return route.fulfill({ json: { features: [feature('Corner Cafe', 48.85, 2.33, 'amenity', 'cafe')] } })
+    }
     return route.fulfill({ json: { features: results[query] ?? [] } })
   })
   await context.route(`${WORKER_URL}/**`, (route) => {
@@ -40,6 +47,25 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   const sheet = (page) => page.getByRole('dialog')
   const row = (page, name) => page.getByRole('listitem').getByRole('button', { name })
   const tab = (page, name) => page.getByRole('button', { name, exact: true }).click()
+
+  const rename = async (name) => {
+    await iphone.getByRole('button', { name: 'Details' }).click()
+    await sheet(iphone).getByLabel('Name').fill(name)
+    await sheet(iphone).getByRole('button', { name: 'Done' }).click()
+    await computer.getByRole('heading', { level: 1, name, exact: true }).waitFor()
+  }
+  const name = await iphone.getByRole('heading', { level: 1 }).innerText()
+  const located = iphone.waitForResponse(/q=Testville/)
+  await rename('Testville 2030')
+  await located
+  await search(iphone, 'Corner Cafe')
+  const found = iphone.getByRole('list', { name: 'Results' }).getByRole('listitem')
+  await found.nth(1).waitFor()
+  assert.match(await found.first().innerText(), /Testville/)
+  assert.match(await found.nth(1).innerText(), /Elsewhere/)
+  await iphone.getByRole('button', { name: 'Clear search' }).click()
+  await rename(name)
+  step('search puts matches near the town in the trip’s name first')
 
   await search(iphone, 'City Museum')
   await iphone.getByRole('button', { name: 'Add to day' }).click()

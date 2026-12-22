@@ -32,6 +32,8 @@ Cloudflare editor, so tell them whenever it changes. Phase 3 adds `/route` to it
 - Small files, few dependencies. Calculations live in `src/lib` with unit tests.
 - All Firestore access goes through `src/data`. Write only changed fields, and stamp
   `updatedAt` and `updatedBy` on every write (the rules require it).
+- Search looks near the zoomed-in map, else `plan.near`: the day's places, the trip's places, or
+  the town in the trip's name. Flights search everywhere.
 - `usePlanner` holds everything the calendar, map and sheets share for one trip.
 - Text fields use `useAutosave`; there is no Save button, but new records are drafts until
   Add or Save. Editing is disabled offline.

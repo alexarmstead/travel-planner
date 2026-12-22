@@ -57,7 +57,7 @@ export function TripPage({ email, onDelete, ...options }: Props) {
       <Layout
         plan={plan}
         searchInput={searchInput}
-        near={() => center.current?.()}
+        near={() => center.current?.() ?? plan.near}
         map={(padding) => (
           <Suspense fallback={null}>
             <MapView plan={plan} padding={padding} onReady={onReady} />
