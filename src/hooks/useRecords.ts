@@ -22,7 +22,7 @@ export function useRecords(tripId: string, hiddenId: string | undefined, onError
       items: shown(items),
       loaded: Boolean(places && items),
       // An empty cache says nothing about the server.
-      unknown: !items || (items.fromCache && items.records.length === 0),
+      unknown: Boolean(items?.fromCache && items.records.length === 0),
     }
   }, [places, items, hiddenId])
 }
