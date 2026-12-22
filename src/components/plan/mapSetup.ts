@@ -49,7 +49,7 @@ export function setLines(map: MapLibreMap, lines: [number, number][][], dark: bo
       id: LINES,
       type: 'line',
       source: LINES,
-      paint: { 'line-color': dark ? '#b3aca1' : '#57544e', 'line-width': 2, 'line-dasharray': [2, 2] },
+      paint: { 'line-color': dark ? '#a8ac9c' : '#3f4d20', 'line-width': 2, 'line-dasharray': [2, 2] },
     })
   }
   if (map.isStyleLoaded()) draw()

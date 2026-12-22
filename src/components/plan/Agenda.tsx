@@ -19,7 +19,7 @@ export function Agenda({ plan }: { plan: Planner }) {
       {(plan.day ? [plan.day] : plan.days).map((day) => (
         <section key={day} data-day={day}>
           <div className="sticky top-0 z-10 flex items-center justify-between bg-ground">
-            <h2 className={`font-medium ${day === plan.today ? 'text-accent' : ''}`}>{formatDay(day)}</h2>
+            <h2 className={`font-serif text-xl ${day === plan.today ? 'text-accent' : ''}`}>{formatDay(day)}</h2>
             <button
               className="btn btn-quiet -mr-2.5 w-11 px-0"
               aria-label={`Add to ${formatDay(day)}`}

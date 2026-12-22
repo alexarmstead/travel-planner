@@ -43,7 +43,7 @@ export function WideLayout({ plan, map, finder, shared, searchInput }: LayoutPro
       <header className="z-20 flex shrink-0 items-center gap-2 border-b border-line bg-ground pt-[calc(var(--safe-top)+0.375rem)] pr-[calc(env(safe-area-inset-right)+0.5rem)] pb-1.5 pl-[calc(env(safe-area-inset-left)+0.25rem)]">
         <a href="#/trips" aria-label="All trips" className="btn btn-quiet w-11 px-0"><Icon name="back" /></a>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate font-serif text-xl leading-tight">{plan.trip.name || 'Untitled trip'}</h1>
+          <h1 className="truncate font-serif text-2xl leading-tight">{plan.trip.name || 'Untitled trip'}</h1>
           <p className="truncate text-sm text-muted">{formatRange(plan.trip.startDate, plan.trip.endDate)}</p>
         </div>
         <div className="flex w-1/2 max-w-xl"><SearchBox finder={finder} offline={plan.offline} input={searchInput} /></div>

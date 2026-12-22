@@ -20,8 +20,8 @@ export default defineConfig({
         name: 'Trips',
         short_name: 'Trips',
         display: 'standalone',
-        background_color: '#f3efe8',
-        theme_color: '#f3efe8',
+        background_color: '#ffffff',
+        theme_color: '#ffffff',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },

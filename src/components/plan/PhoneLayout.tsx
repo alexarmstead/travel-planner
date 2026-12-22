@@ -60,7 +60,7 @@ export function PhoneLayout({ plan, map, finder, shared, searchInput }: LayoutPr
           onSnap={setSnap}
           header={
             <div className="flex items-center gap-1 pl-4">
-              <h1 className="min-w-0 flex-1 truncate font-serif text-xl">{plan.trip.name || 'Untitled trip'}</h1>
+              <h1 className="min-w-0 flex-1 truncate font-serif text-2xl">{plan.trip.name || 'Untitled trip'}</h1>
               <button className="btn btn-quiet px-3" onClick={() => plan.setSheet({ kind: 'trip' })}>Details</button>
               <button className="btn btn-quiet mr-1.5 w-11 px-0" aria-label="New plan" disabled={plan.offline} onClick={() => plan.newItem()}><Icon name="plus" /></button>
             </div>

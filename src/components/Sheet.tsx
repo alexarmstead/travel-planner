@@ -19,8 +19,8 @@ export function Sheet({ title, closeLabel, onClose, children }: Props) {
       onClick={(e) => e.target === ref.current && isOutside(e.nativeEvent, ref.current) && ref.current.close()}
     >
       <div className="sticky top-0 z-10 -mx-5 flex items-center justify-between bg-surface px-5 py-2">
-        <h2 className="font-semibold">{title}</h2>
-        <button className="btn btn-quiet -mr-4" onClick={() => ref.current?.close()}>
+        <h2 className="min-w-0 truncate font-serif text-2xl">{title}</h2>
+        <button className="btn btn-quiet -mr-4 shrink-0" onClick={() => ref.current?.close()}>
           {closeLabel}
         </button>
       </div>

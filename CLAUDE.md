@@ -55,6 +55,8 @@ Google offers no way to read saved Google Maps lists for accounts in the US.
 - `SIDE_BY_SIDE` in `useMedia.ts` picks calendar-beside-map or the phone's map and sheet;
   `index.css` repeats the same query.
 - Details open in `Sheet`: a bottom sheet under 640 px, a side panel above.
+- The look: white, dark olive text, thin lines, serif headings, soft clay, brass and sage fills
+  with dark text. The owner dislikes plum, tan backgrounds and harsh, saturated colors.
 - Colors are the tokens in `src/index.css`, light and dark. Targets are 44 px or more,
   inputs 16 px, and safe-area insets are respected everywhere.
 - iPhone Duo viewports to keep working (CSS px): 382x580 and 594x368 outer, 669x867 and
