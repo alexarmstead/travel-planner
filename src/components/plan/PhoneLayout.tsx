@@ -13,11 +13,14 @@ const HALF_MIN_PX = 320
 export function PhoneLayout({ plan, map, near, searchInput }: LayoutProps) {
   const area = useRef<HTMLDivElement>(null)
   const top = useRef<HTMLDivElement>(null)
-  const [size, setSize] = useState({ area: 600, top: 60 })
+  const [size, setSize] = useState({ area: 600, top: 60, right: 0 })
   const [snap, setSnap] = useState<Snap>(1)
 
   useLayoutEffect(() => {
-    const measure = () => setSize({ area: area.current!.offsetHeight, top: top.current!.offsetHeight })
+    const measure = () => {
+      const { paddingRight } = getComputedStyle(top.current!)
+      setSize({ area: area.current!.offsetHeight, top: top.current!.offsetHeight, right: parseFloat(paddingRight) - 12 })
+    }
     measure()
     const watcher = new ResizeObserver(measure)
     watcher.observe(area.current!)
@@ -39,13 +42,14 @@ export function PhoneLayout({ plan, map, near, searchInput }: LayoutProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div ref={area} className="relative min-h-0 flex-1 overflow-hidden">
-        {map({ top: size.top, bottom: heights[Math.min(snap, 1)] })}
-        <div ref={top} className="absolute inset-x-0 top-0 z-20 flex gap-2 px-3 pt-[calc(var(--safe-top)+0.5rem)] pb-2" style={{ '--results-max': `${size.area - size.top}px` } as React.CSSProperties}>
+        {map({ top: size.top, bottom: heights[Math.min(snap, 1)], right: size.right })}
+        <div ref={top} className="absolute inset-x-0 top-0 z-20 flex gap-2 pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] pt-[calc(var(--safe-top)+0.5rem)] pb-2" style={{ '--results-max': `${size.area - size.top}px` } as React.CSSProperties}>
           <a href="#/trips" aria-label="All trips" className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface"><Icon name="back" /></a>
           <SearchBox plan={plan} near={near} input={searchInput} />
         </div>
         <PhoneSheet
           heights={heights}
+          inset={size.right}
           snap={snap}
           onSnap={setSnap}
           header={

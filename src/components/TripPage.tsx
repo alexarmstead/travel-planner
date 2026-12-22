@@ -30,8 +30,8 @@ export function TripPage({ email, onDelete, ...options }: Props) {
   const plan = usePlanner(options)
   const wide = useMedia(SIDE_BY_SIDE)
   const searchInput = useRef<HTMLInputElement>(null)
-  const center = useRef<() => LatLng>(undefined)
-  const onReady = useCallback((get: () => LatLng) => {
+  const center = useRef<() => LatLng | undefined>(undefined)
+  const onReady = useCallback((get: () => LatLng | undefined) => {
     center.current = get
   }, [])
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findMapsLink, isShortLink, nameSearches, readMapsLink } from './mapsLink'
+import { findMapsLink, isShortLink, readMapsLink, splitLinkText } from './mapsLink'
 
 describe('finding a link', () => {
   it('works inside shared text', () =>
@@ -35,7 +35,16 @@ describe('reading a link', () => {
   })
 })
 
-it('simplifies a long address step by step', () =>
-  expect(nameSearches('Hotel, 5 Rue Test, Centre, Paris, France')).toEqual([
-    'Hotel, 5 Rue Test, Centre, Paris, France', 'Hotel, Paris, France', 'Hotel',
-  ]))
+describe('splitting the text of a business link', () => {
+  it('separates the name from the street address', () =>
+    expect(splitLinkText('Some Cafe, 5 Test St, Springfield, IL 62701')).toEqual({
+      name: 'Some Cafe',
+      address: '5 Test St, Springfield, IL 62701',
+      addressSearches: ['5 Test St, Springfield, IL 62701', '5 Test St, Springfield'],
+      nameSearches: ['Some Cafe, 5 Test St, Springfield, IL 62701', 'Some Cafe, Springfield', 'Some Cafe'],
+    }))
+  it('copes with a name alone, or a name and a city', () => {
+    expect(splitLinkText('Some Cafe')).toMatchObject({ addressSearches: [], nameSearches: ['Some Cafe'] })
+    expect(splitLinkText('Some Park, Paris, France')).toMatchObject({ address: '', nameSearches: ['Some Park, Paris, France', 'Some Park, Paris', 'Some Park'] })
+  })
+})

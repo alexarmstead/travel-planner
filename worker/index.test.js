@@ -60,6 +60,13 @@ describe('/resolve', () => {
     expect((await call(short)).status).toBe(400)
     expect(visited.every((url) => url === short)).toBe(true)
   })
+  it('keeps the Maps address when Google then asks for a robot check', async () => {
+    const named = 'https://maps.google.com/?q=Some+Cafe,+5+Test+St'
+    redirects[short] = named
+    redirects[named] = 'https://www.google.com/sorry/index?continue=x'
+    expect(await (await call(short)).json()).toEqual({ url: named })
+    expect(visited).toEqual([short, named])
+  })
   it('stops after a few redirects', async () => {
     redirects[short] = short
     await call(short)

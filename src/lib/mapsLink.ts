@@ -51,8 +51,25 @@ function safeDecode(text: string) {
   }
 }
 
-/** Ever simpler searches for a "Name, street, city, country" text. */
-export function nameSearches(name: string): string[] {
-  const parts = name.split(',').map((p) => p.trim()).filter(Boolean)
-  return [...new Set([parts.join(', '), [parts[0], ...parts.slice(-2)].join(', '), parts[0]])].filter(Boolean)
+export interface LinkText {
+  name: string
+  /** Everything after the name, as shared. Empty unless it starts like a street address. */
+  address: string
+  /** Searches for the spot itself, for places the open map does not know by name. */
+  addressSearches: string[]
+  nameSearches: string[]
+}
+
+/** Splits the "Name, 5 Street, City, State 12345, Country" text that business links carry. */
+export function splitLinkText(text: string): LinkText {
+  const [name = '', ...rest] = text.split(',').map((p) => p.trim()).filter(Boolean)
+  const hasStreet = rest.length > 1 && /\d/.test(rest[0])
+  const city = hasStreet ? rest[1] : rest[0]
+  const unique = (list: string[]) => [...new Set(list.filter(Boolean))]
+  return {
+    name,
+    address: hasStreet ? rest.join(', ') : '',
+    addressSearches: hasStreet ? unique([rest.join(', '), rest.slice(0, 2).join(', ')]) : [],
+    nameSearches: unique([[name, ...rest].join(', '), city ? `${name}, ${city}` : '', name]),
+  }
 }

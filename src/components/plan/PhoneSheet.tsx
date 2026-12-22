@@ -5,6 +5,8 @@ export type Snap = 0 | 1 | 2
 interface Props {
   heights: [number, number, number]
   snap: Snap
+  /** Width of the status area beside the screen's right edge, which only the full height reaches. */
+  inset: number
   onSnap: (snap: Snap) => void
   header: ReactNode
   children: ReactNode
@@ -14,7 +16,7 @@ const TAP_PX = 6
 const FLICK_PX_PER_MS = 0.4
 
 /** The phone's plan panel. It rests at three heights and follows a finger on its header. */
-export function PhoneSheet({ heights, snap, onSnap, header, children }: Props) {
+export function PhoneSheet({ heights, snap, inset, onSnap, header, children }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const drag = useRef<{ y: number; height: number; time: number; moved: boolean }>(undefined)
   const height = heights[snap]
@@ -50,7 +52,7 @@ export function PhoneSheet({ heights, snap, onSnap, header, children }: Props) {
   }
 
   return (
-    <div ref={box} className="phone-sheet absolute inset-x-0 bottom-0 z-10 flex flex-col overflow-hidden rounded-t-2xl bg-ground shadow-[0_-2px_12px_rgb(0_0_0/0.18)]">
+    <div ref={box} className="phone-sheet absolute inset-x-0 bottom-0 z-10 flex flex-col overflow-hidden rounded-t-2xl bg-ground shadow-[0_-2px_12px_rgb(0_0_0/0.18)]" style={{ paddingRight: snap === 2 ? inset : 0 }}>
       <div className="shrink-0 touch-none" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
         <button
           data-handle

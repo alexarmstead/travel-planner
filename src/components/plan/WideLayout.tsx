@@ -70,7 +70,7 @@ export function WideLayout({ plan, map, near, searchInput }: LayoutProps) {
         >
           <span className="h-10 w-1 rounded-full bg-muted/50" />
         </div>
-        <section aria-label="Map" className="relative min-w-0 flex-1">{map({ top: 0, bottom: 0 })}</section>
+        <section aria-label="Map" className="relative min-w-0 flex-1">{map({ top: 0, bottom: 0, right: 0 })}</section>
       </div>
     </div>
   )

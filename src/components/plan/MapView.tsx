@@ -4,13 +4,14 @@ import type { Planner } from '../../hooks/usePlanner'
 import { useMedia } from '../../hooks/useMedia'
 import { flightLines, unscheduled } from '../../lib/pins'
 import type { LatLng } from '../../lib/types'
+import type { MapPadding } from './layout'
 import { createMap, drawPins, setLines, styleFor } from './mapSetup'
 
 interface Props {
   plan: Planner
   /** Pixels of the map covered by the search bar and the phone's sheet. */
-  padding: { top: number; bottom: number }
-  onReady: (center: () => LatLng) => void
+  padding: MapPadding
+  onReady: (center: () => LatLng | undefined) => void
 }
 
 const EDGE_PX = 48
@@ -23,7 +24,7 @@ export default function MapView({ plan, padding, onReady }: Props) {
   const dark = useMedia('(prefers-color-scheme: dark)')
   const latest = useRef(plan)
   latest.current = plan
-  const pad = { top: padding.top + EDGE_PX, bottom: padding.bottom + EDGE_PX, left: EDGE_PX, right: EDGE_PX }
+  const pad = { top: padding.top + EDGE_PX, bottom: padding.bottom + EDGE_PX, left: EDGE_PX, right: padding.right + EDGE_PX }
 
   useEffect(() => {
     let created: MapLibreMap
@@ -60,7 +61,8 @@ export default function MapView({ plan, padding, onReady }: Props) {
     const onLift = (e: TouchEvent) => pressed && e.cancelable && e.preventDefault()
     created.getCanvas().addEventListener('touchend', onLift, { passive: false })
     for (const event of ['touchmove', 'touchend', 'touchcancel', 'movestart'] as const) created.on(event, cancel)
-    onReady(() => created.getCenter())
+    // A map still showing whole continents says nothing about where to search.
+    onReady(() => (created.getZoom() > 5 ? created.getCenter() : undefined))
     setMap(created)
     return () => {
       cancel()
@@ -107,7 +109,7 @@ export default function MapView({ plan, padding, onReady }: Props) {
       <div ref={box} className="size-full" data-testid="map" />
       {failed && <p className="absolute inset-0 grid place-items-center text-muted">The map cannot be shown on this device.</p>}
       {plan.placing !== undefined && (
-        <div className="absolute inset-x-4 z-10 mx-auto flex max-w-sm items-center justify-between rounded-xl bg-ink pl-4 text-ground" style={{ top: padding.top + 12 }}>
+        <div className="absolute left-4 z-10 mx-auto flex max-w-sm items-center justify-between rounded-xl bg-ink pl-4 text-ground" style={{ top: padding.top + 12, right: padding.right + 16 }}>
           <span>Tap the map to place the pin</span>
           <button className="btn" onClick={() => plan.setPlacing(undefined)}>Cancel</button>
         </div>

@@ -9,10 +9,16 @@ const feature = (name, lat, lng, osm_key, osm_value) => ({
 })
 const results = {
   'city museum': [feature('City Museum', 48.86, 2.34, 'tourism', 'museum')],
+  '5 test st, testville': [
+    { geometry: { coordinates: [2.35, 48.87] }, properties: { housenumber: '5', street: 'Test St', city: 'Testville', osm_key: 'building' } },
+  ],
   'los angeles': [feature('Los Angeles Airport', 33.94, -118.41, 'aeroway', 'aerodrome')],
   'new york': [feature('New York Airport', 40.64, -73.78, 'aeroway', 'aerodrome')],
 }
-const links = { 'https://maps.app.goo.gl/pinned': 'https://www.google.com/maps/place/Hill+Cafe/@1,1,9z/data=!8m2!3d48.89!4d2.36' }
+const links = {
+  'https://maps.app.goo.gl/pinned': 'https://www.google.com/maps/place/Hill+Cafe/@1,1,9z/data=!8m2!3d48.89!4d2.36',
+  'https://maps.app.goo.gl/business': 'https://maps.google.com/?q=Corner+Bakery,+5+Test+St,+Testville,+TS+12345&ftid=0x1:0x2',
+}
 
 /** Stands in for the map tiles, place search and the Worker, so tests never depend on them. */
 export async function stubServices(context) {
@@ -23,7 +29,7 @@ export async function stubServices(context) {
     return route.fulfill({ json: { features: results[query] ?? [] } })
   })
   await context.route(`${WORKER_URL}/**`, (route) => {
-    const url = links[route.request().postDataJSON()?.url]
+    const url = links[route.request().postDataJSON()?.url?.split('?')[0]]
     return route.fulfill(url ? { json: { url } } : { status: 400, json: {} })
   })
 }
@@ -59,7 +65,11 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   await tab(computer, 'Places')
   await row(computer, 'Hill Cafe').click()
   await sheet(computer).getByRole('button', { name: 'Done' }).click()
-  step('a short Google Maps link becomes a saved place')
+  await search(iphone, 'https://maps.app.goo.gl/business?g_st=ic')
+  await iphone.getByText('5 Test St, Testville, TS 12345').waitFor()
+  await iphone.getByRole('button', { name: 'Save', exact: true }).click()
+  await row(computer, 'Corner Bakery').waitFor()
+  step('short Google Maps links become saved places, with or without coordinates')
 
   await search(computer, 'https://maps.app.goo.gl/unknown')
   await computer.getByRole('button', { name: 'Place a pin on the map' }).click()

@@ -43,6 +43,7 @@ Cloudflare editor, so tell them whenever it changes. Phase 3 adds `/route` to it
 - Colors are the tokens in `src/index.css`, light and dark. Targets are 44 px or more,
   inputs 16 px, and safe-area insets are respected everywhere.
 - iPhone Duo viewports to keep working (CSS px): 382x580 and 594x368 outer, 669x867 and
-  951x585 inner, 385x571 split view. Two-column layouts put the gap on the fold.
+  951x585 inner, 385x571 split view. The home-screen app gets the full outer display, about
+  466x678, with the status area as a right-hand inset over the top third. Two-column layouts put the gap on the fold.
 - No in-app explainer text. Field notes go in parentheses after the label. Approximate
   values use "~".

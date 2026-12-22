@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { resolveLink, searchPlaces } from '../data/search'
-import { findMapsLink, isShortLink, nameSearches, readMapsLink } from '../lib/mapsLink'
+import { findMapsLink, isShortLink, readMapsLink, splitLinkText } from '../lib/mapsLink'
+import { findSaved } from '../lib/photon'
 import type { LatLng, PlaceFields } from '../lib/types'
 
 const DELAY_MS = 300
@@ -43,20 +44,33 @@ async function byName(query: string, near: LatLng | undefined, signal: AbortSign
 }
 
 async function fromLink(link: string, near: LatLng | undefined, signal: AbortSignal): Promise<SearchState> {
-  let name = ''
+  let read
   try {
-    const read = readMapsLink(isShortLink(link) ? await resolveLink(link, signal) : link)
-    name = read.name
-    if (read.at) {
-      const place = { name: name.split(',')[0] || 'Pinned place', ...read.at, address: '', category: 'other', url: link, notes: '' } as const
-      return { ...idle, found: [place] }
-    }
-    for (const query of nameSearches(name)) {
-      const found = await searchPlaces(query, near, signal)
-      if (found.length) return { ...idle, found: found.map((p) => ({ ...p, url: link })) }
-    }
+    read = readMapsLink(isShortLink(link) ? await resolveLink(link, signal) : link)
   } catch {
-    // Falls through to placing the pin by hand.
+    return { ...idle, message: 'That link could not be opened. Try again in a moment.', pinName: '' }
   }
-  return { ...idle, message: 'That link has no location the app can read.', pinName: name.split(',')[0] }
+  const text = splitLinkText(read.name)
+  if (read.at) {
+    const place = { name: text.name || 'Pinned place', ...read.at, address: text.address, category: 'other', url: link, notes: '' } as const
+    return { ...idle, found: [place] }
+  }
+  if (!text.name) return { ...idle, message: 'That link has no location the app can read.', pinName: '' }
+  const firstMatch = async (queries: string[]) => {
+    for (const query of queries) {
+      const found = await searchPlaces(query, near, signal)
+      if (found.length) return found
+    }
+    return []
+  }
+  try {
+    const [spots, named] = await Promise.all([firstMatch(text.addressSearches), firstMatch(text.nameSearches)])
+    // The shared street address leads, under the shared name; matches by name follow.
+    const spot = spots.slice(0, 1).map((p) => ({ ...p, name: text.name, address: text.address, category: named[0]?.name === text.name ? named[0].category : p.category }))
+    const found = [...spot, ...named.filter((n) => !findSaved(spot.map((s) => ({ ...s, id: '' })), n))].map((p) => ({ ...p, url: link }))
+    if (found.length) return { ...idle, found }
+  } catch {
+    return { ...idle, message: 'Search is not answering. Try again in a moment.', pinName: text.name }
+  }
+  return { ...idle, message: `No match for “${read.name}”.`, pinName: text.name }
 }

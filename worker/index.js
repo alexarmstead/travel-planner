@@ -52,7 +52,11 @@ async function resolve(link) {
     // In Europe, Google first asks about cookies and carries the real address along.
     if (next && /^consent\.google\.[a-z.]+$/.test(next.hostname)) next = parse(next.searchParams.get('continue') ?? '')
     if (!next) break
-    if (!isMapsUrl(next)) return reply({ error: 'left Google Maps' }, 400)
+    if (!isMapsUrl(next)) {
+      // Past the short link, Google may ask for a robot check. The address before it is still good.
+      if (url.hostname.endsWith('goo.gl')) return reply({ error: 'left Google Maps' }, 400)
+      break
+    }
     url = next
   }
   return reply({ url: url.href })
