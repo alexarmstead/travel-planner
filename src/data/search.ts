@@ -1,8 +1,6 @@
-import { auth } from '../firebase'
 import { nameParts, rankResults, tripArea, type Near } from '../lib/near'
 import { toPlace, type PhotonFeature } from '../lib/photon'
 import type { PlaceFields } from '../lib/types'
-import { workerUrl } from '../workerConfig'
 
 async function askPhoton(params: Record<string, string>, signal: AbortSignal): Promise<PhotonFeature[]> {
   const query = new URLSearchParams({ limit: '8', lang: 'en', ...params })
@@ -35,17 +33,4 @@ export async function findTripArea(tripName: string, signal: AbortSignal): Promi
     if (area) return area
   }
   return undefined
-}
-
-/** Asks the Worker where a short Google Maps link leads. */
-export async function resolveLink(url: string, signal: AbortSignal): Promise<string> {
-  const token = await auth.currentUser?.getIdToken()
-  const response = await fetch(`${workerUrl}/resolve`, {
-    method: 'POST',
-    signal,
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url }),
-  })
-  if (!response.ok) throw new Error(`The link answered ${response.status}`)
-  return ((await response.json()) as { url: string }).url
 }

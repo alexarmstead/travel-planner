@@ -4,6 +4,7 @@ import type { Deletion } from '../hooks/useDelayedDelete'
 import { SIDE_BY_SIDE, useMedia } from '../hooks/useMedia'
 import { usePlaceFinder } from '../hooks/usePlaceFinder'
 import { usePlanner } from '../hooks/usePlanner'
+import { useShared } from '../hooks/useShared'
 import { useShortcuts } from '../hooks/useShortcuts'
 import type { LatLng } from '../lib/types'
 import type MapViewType from './plan/MapView'
@@ -14,6 +15,8 @@ import { WideLayout } from './plan/WideLayout'
 interface Props {
   trip: Trip
   email: string
+  /** True when no other trip is coming up, so anything shared must be for this one. */
+  onlyTrip: boolean
   offline: boolean
   hiddenId?: string
   onDelete: () => void
@@ -27,7 +30,7 @@ const MapView = lazy((): Promise<{ default: typeof MapViewType }> =>
   import('./plan/MapView').catch(() => ({ default: () => <></> })),
 )
 
-export function TripPage({ email, onDelete, ...options }: Props) {
+export function TripPage({ email, onlyTrip, onDelete, ...options }: Props) {
   const plan = usePlanner(options)
   const wide = useMedia(SIDE_BY_SIDE)
   const searchInput = useRef<HTMLInputElement>(null)
@@ -37,6 +40,8 @@ export function TripPage({ email, onDelete, ...options }: Props) {
   }, [])
 
   const finder = usePlaceFinder(plan, () => center.current?.() ?? plan.near)
+
+  const shared = useShared(plan, onlyTrip, !plan.sheet && !finder.text)
 
   const step = (by: number) => {
     const at = plan.day ? plan.days.indexOf(plan.day) + by : by > 0 ? 0 : plan.days.length - 1
@@ -61,6 +66,7 @@ export function TripPage({ email, onDelete, ...options }: Props) {
         plan={plan}
         searchInput={searchInput}
         finder={finder}
+        shared={shared}
         map={(padding) => (
           <Suspense fallback={null}>
             <MapView plan={plan} finder={finder} padding={padding} onReady={onReady} />

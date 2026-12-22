@@ -91,12 +91,19 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove 
     return id
   }
 
+  /** Adds a place shared from Google Maps and returns the id it is saved under. */
+  const addShared = async (sharedId: string, fields: PlaceFields): Promise<string> => {
+    const saved = findSaved(records.places, fields)
+    if (!saved) await placeStore.put(trip.id, sharedId, fields)
+    return saved?.id ?? sharedId
+  }
+
   const updateItem = (id: string, changes: Partial<ItemFields>) => itemStore.update(trip.id, id, changes).catch(onError)
 
   return {
     ...records, trip, offline, days, day, focusDay, today, items, allItems: records.items, pins, area, near,
     status, setStatus, tab, setTab, selection, setSelection, sheet, setSheet, placing, setPlacing,
-    view: chosenView ?? (isComputer ? 'week' : 'agenda'), setView, pickDay, selectItem, selectPlace, savePlace, updateItem,
+    view: chosenView ?? (isComputer ? 'week' : 'agenda'), setView, pickDay, selectItem, selectPlace, savePlace, addShared, updateItem,
     titleOf: (item: ItemFields) => itemTitle(item, placeMap),
 
     updatePlace: (id: string, changes: Partial<PlaceFields>) => placeStore.update(trip.id, id, changes).catch(onError),

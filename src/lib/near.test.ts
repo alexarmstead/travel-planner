@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { centerOf, nameParts, rankResults, tripArea } from './near'
+import { centerOf, isNear, nameParts, rankResults, tripArea } from './near'
 import { testPlace } from './testItems'
 
 const spot = (name: string, lat = 0, address = '') => ({ name, lat, lng: 0, address, category: 'food' as const, url: '', notes: '' })
@@ -21,6 +21,14 @@ describe('the center of a trip', () => {
     expect(tripArea('Spain', [area('Spain', 'place', 'country')])?.wide).toBe(true)
     expect(tripArea('Anniversary', [area('Annville', 'place', 'town')])).toBeUndefined()
   })
+})
+
+it('knows which places are close to a trip', () => {
+  const near = { lat: 45, lng: 5 }
+  expect(isNear({ lat: 45.5, lng: 5.5 }, near)).toBe(true)
+  expect(isNear({ lat: 47, lng: 5 }, near)).toBe(false)
+  expect(isNear(near, { ...near, wide: true })).toBe(false)
+  expect(isNear(near, undefined)).toBe(false)
 })
 
 it('puts full matches nearby first, then anywhere, once each', () => {

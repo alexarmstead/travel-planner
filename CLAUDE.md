@@ -20,6 +20,11 @@ trip dates show in the trip, read-only, to everyone on it. Prices still never le
 A browser-only sign-in lapses after about an hour, so this needs the Worker to hold each
 person's Google permission, and the Google consent screen set to "In production".
 
+"Save to Trips": an iPhone shortcut posts a shared Google Maps link and a personal key to the
+Worker's `/save`. It waits in the Worker's D1 database (binding `DB`) until `useShared` collects
+it. A place saves itself when it is near the trip or this is the only trip coming up.
+Google offers no way to read saved Google Maps lists for accounts in the US.
+
 ## Working here
 
 - `npm test` runs unit tests. `npm run test:emulator` runs the rules tests and the

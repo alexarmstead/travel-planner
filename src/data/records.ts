@@ -23,6 +23,8 @@ function store<Fields extends object>(kind: string) {
       const ref = doc(recordsOf(tripId, kind))
       return { id: ref.id, saved: setDoc(ref, { ...fields, ...stamp() }) }
     },
+    /** Adds under a known id, so adding the same thing from two devices makes one record. */
+    put: (tripId: string, id: string, fields: Fields) => setDoc(doc(recordsOf(tripId, kind), id), { ...fields, ...stamp() }),
     /** Sends only the changed fields, so edits to different fields never overwrite each other. */
     update: (tripId: string, id: string, changes: Partial<Fields>) =>
       updateDoc(doc(recordsOf(tripId, kind), id), { ...changes, ...stamp() }),

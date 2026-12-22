@@ -33,6 +33,16 @@ export function tripArea(tripName: string, features: PhotonFeature[]): Near | un
   return { lat, lng, wide: /^(country|state|region|province|continent)$/.test(hit.properties.osm_value ?? '') }
 }
 
+const TRIP_KM = 150
+
+/** True when a place is close enough to a trip to belong to it without asking. */
+export function isNear(place: LatLng, near: Near | undefined): boolean {
+  if (!near || near.wide) return false
+  const north = (place.lat - near.lat) * 111
+  const east = (place.lng - near.lng) * 111 * Math.cos((near.lat * Math.PI) / 180)
+  return Math.hypot(north, east) < TRIP_KM
+}
+
 const LIMIT = 8
 
 /** Nearby places that match every word come first, then the best matches anywhere, then looser nearby ones. */

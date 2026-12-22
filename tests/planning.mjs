@@ -23,6 +23,9 @@ const links = {
   'https://maps.app.goo.gl/business': 'https://maps.google.com/?q=Corner+Bakery,+5+Test+St,+Testville,+TS+12345&ftid=0x1:0x2',
 }
 
+/** What each person has shared from Google Maps and not yet collected, by browser. */
+const inboxes = new Map()
+
 /** Stands in for the map tiles, place search and the Worker, so tests never depend on them. */
 export async function stubServices(context) {
   const style = { version: 8, sources: {}, layers: [{ id: 'land', type: 'background', paint: { 'background-color': '#dde6e8' } }] }
@@ -36,6 +39,14 @@ export async function stubServices(context) {
     return route.fulfill({ json: { features: results[query] ?? [] } })
   })
   await context.route(`${WORKER_URL}/**`, (route) => {
+    const { pathname } = new URL(route.request().url())
+    if (pathname === '/key') return route.fulfill({ json: { key: 'test-key' } })
+    if (pathname === '/inbox') {
+      const { done } = route.request().postDataJSON()
+      const inbox = inboxes.get(context) ?? []
+      inboxes.set(context, inbox.filter((i) => !done.includes(i.id)))
+      return route.fulfill({ json: { items: inboxes.get(context) } })
+    }
     const url = links[route.request().postDataJSON()?.url?.split('?')[0]]
     return route.fulfill(url ? { json: { url } } : { status: 400, json: {} })
   })
@@ -103,6 +114,18 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   await iphone.getByRole('button', { name: 'Save', exact: true }).click()
   await row(computer, 'Corner Bakery').waitFor()
   step('short Google Maps links become saved places, with or without coordinates')
+
+  inboxes.set(iphone.context(), [
+    { id: 'shared1', link: 'https://maps.app.goo.gl/s1', url: 'https://www.google.com/maps/place/River+Walk/@1,1,9z/data=!3d48.87!4d2.31' },
+    { id: 'shared2', link: 'https://maps.app.goo.gl/s2', url: 'https://maps.google.com/?q=Nowhere+Known' },
+  ])
+  await iphone.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await row(computer, 'River Walk').waitFor()
+  await iphone.getByText('Nowhere Known').waitFor()
+  assert.deepEqual(inboxes.get(iphone.context()).map((i) => i.id), ['shared2'])
+  await iphone.getByRole('button', { name: 'Remove' }).click()
+  await iphone.getByText('Nowhere Known').waitFor({ state: 'detached' })
+  step('a place shared from Google Maps saves itself, and an unclear one waits')
 
   await search(computer, 'https://maps.app.goo.gl/unknown')
   await computer.getByRole('button', { name: 'Place a pin on the map' }).click()

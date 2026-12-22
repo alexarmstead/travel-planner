@@ -1,14 +1,18 @@
+import type { PlaceFinder } from '../../hooks/usePlaceFinder'
 import type { Planner } from '../../hooks/usePlanner'
+import type { Shared } from '../../hooks/useShared'
 import { unscheduled } from '../../lib/pins'
 import type { Place } from '../../lib/types'
+import { SharedList } from './SharedList'
 import { useScrollToSelected } from './useScrollToSelected'
 
-export function PlacesList({ plan }: { plan: Planner }) {
+export function PlacesList({ plan, finder, shared }: { plan: Planner; finder: PlaceFinder; shared: Shared }) {
   const box = useScrollToSelected(plan.selection)
   const wanted = unscheduled(plan.places, plan.allItems)
   const planned = plan.places.filter((p) => !wanted.includes(p))
   return (
     <div ref={box} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
+      <SharedList shared={shared} finder={finder} offline={plan.offline} />
       {plan.loaded && plan.places.length === 0 && <p className="py-6 text-muted">No saved places yet.</p>}
       <Group plan={plan} title="Want to go" places={wanted} />
       <Group plan={plan} title="On the plan" places={planned} />

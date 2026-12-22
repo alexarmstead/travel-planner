@@ -4,6 +4,7 @@ import { useDelayedDelete } from '../hooks/useDelayedDelete'
 import { useOffline } from '../hooks/useOffline'
 import { tripHref, useRoute } from '../hooks/useRoute'
 import { useTrips } from '../hooks/useTrips'
+import { todayIso } from '../lib/dates'
 import { Notice, NoticeStack, UpdateNotice } from './Notices'
 import { TripList } from './TripList'
 import { TripPage } from './TripPage'
@@ -55,6 +56,7 @@ export function Home({ email }: { email: string }) {
         trip={trip}
         email={email}
         offline={offline}
+        onlyTrip={trip.endDate >= todayIso() && trips.filter((t) => t.endDate >= todayIso()).length === 1}
         hiddenId={pending?.id}
         onDelete={onDelete}
         onRemove={remove}

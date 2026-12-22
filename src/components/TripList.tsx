@@ -4,6 +4,7 @@ import type { Trip } from '../data/trips'
 import { tripHref } from '../hooks/useRoute'
 import { formatRange, todayIso } from '../lib/dates'
 import { NewTrip } from './NewTrip'
+import { ShortcutSetup } from './ShortcutSetup'
 
 interface Props {
   trips: Trip[]
@@ -13,6 +14,7 @@ interface Props {
 
 export function TripList({ trips, email, offline }: Props) {
   const [adding, setAdding] = useState(false)
+  const [settingUp, setSettingUp] = useState(false)
   const today = todayIso()
   const upcoming = trips.filter((t) => t.endDate >= today)
   const past = trips.filter((t) => t.endDate < today).reverse()
@@ -31,10 +33,14 @@ export function TripList({ trips, email, offline }: Props) {
       <Rows trips={past} />
       <footer className="mt-12 text-sm text-muted">
         <span className="break-all">{email}</span>
+        <button className="btn btn-quiet -ml-4 flex" disabled={offline} onClick={() => setSettingUp(true)}>
+          Save to Trips shortcut
+        </button>
         <button className="btn btn-quiet -ml-4 flex" disabled={offline} onClick={signOutAndClear}>
           Sign out
         </button>
       </footer>
+      {settingUp && <ShortcutSetup onClose={() => setSettingUp(false)} />}
       {adding && <NewTrip onClose={() => setAdding(false)} />}
     </main>
   )

@@ -20,7 +20,7 @@ function savedShare() {
 }
 
 /** Plan on the left, map on the right. The divider starts in the middle, on the fold of an open iPhone Duo. */
-export function WideLayout({ plan, map, finder, searchInput }: LayoutProps) {
+export function WideLayout({ plan, map, finder, shared, searchInput }: LayoutProps) {
   const [share, setShare] = useState(savedShare)
   const move = (next: number) => {
     setShare(clamp(next))
@@ -59,7 +59,7 @@ export function WideLayout({ plan, map, finder, searchInput }: LayoutProps) {
           ) : (
             <>
               <DayStrip plan={plan} />
-              <PlanPane plan={plan} />
+              <PlanPane plan={plan} finder={finder} shared={shared} />
             </>
           )}
         </section>
