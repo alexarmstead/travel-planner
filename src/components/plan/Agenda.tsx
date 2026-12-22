@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
 import type { Planner } from '../../hooks/usePlanner'
 import { daysBetween, formatDay } from '../../lib/dates'
-import { itemCategory, itemsOnDay } from '../../lib/items'
+import { itemCategory, itemsOnDay, reservationText } from '../../lib/items'
 import { itemNumbers } from '../../lib/pins'
 import { formatTime } from '../../lib/times'
 import type { Item } from '../../lib/types'
@@ -56,7 +56,7 @@ function Row({ plan, item, day }: { plan: Planner; item: Item; day: string }) {
   const title = plan.titleOf(item)
   const numbers = itemNumbers(item, plan.pins)
   const byRoad = item.type === 'transfer' && !item.end.time && plan.travel.transferText(item)
-  const details = [timeText(item, day), byRoad, item.type !== 'stay' && item.type !== 'flight' && place !== title && place].filter(Boolean)
+  const details = [timeText(item, day), reservationText(item), byRoad, item.type !== 'stay' && item.type !== 'flight' && place !== title && place].filter(Boolean)
   return (
     <li
       className="plan flex items-center rounded-xl"

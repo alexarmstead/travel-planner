@@ -66,9 +66,16 @@ export async function stubServices(context) {
       synced.set(context, events)
       return route.fulfill({ json: { more: false, busy: [{ title: 'Dentist', allDay: false, start: '2030-04-12T17:00:00Z', end: '2030-04-12T18:00:00Z' }] } })
     }
+    if (pathname === '/hours') {
+      // Open on Fridays from 6 PM only, so a 7 PM visit fits and a 9:30 PM one does not.
+      const periods = [{ open: { day: 5, hour: 18, minute: 0 }, close: { day: 5, hour: 21, minute: 0 } }]
+      const places = route.request().postDataJSON().places.map((p) => ({ key: p.key, googleId: 'TestPlaceId01', periods, text: ['Friday: 6:00 – 9:00 PM'], closedForGood: false }))
+      return route.fulfill({ json: { places } })
+    }
     if (pathname === '/suggest') {
       const { days, places } = route.request().postDataJSON()
-      const picks = places.filter((p) => p.name === 'River Walk').map((p) => ({ id: p.id, date: days[0].date, time: '19:00', reason: 'Close to that day’s plans' }))
+      const late = places.filter((p) => p.name !== 'River Walk').slice(0, 1).map((p) => ({ id: p.id, date: days[0].date, time: '21:30', reason: 'After closing' }))
+      const picks = [...late, ...places.filter((p) => p.name === 'River Walk').map((p) => ({ id: p.id, date: days[0].date, time: '19:00', reason: 'Close to that day’s plans' }))]
       return route.fulfill({ json: { picks: [...picks, { id: 'p99', date: 'never', time: '', reason: '' }] } })
     }
     if (pathname === '/route') {

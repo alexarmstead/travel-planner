@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Planner } from '../../hooks/usePlanner'
 import { changePlace, changeType } from '../../lib/draft'
-import { hasTwoPlaces, typeNames } from '../../lib/items'
+import { hasTwoPlaces, takesReservation, typeNames } from '../../lib/items'
 import { itemTypes, type ItemFields, type ItemType } from '../../lib/types'
 import { formatLength, lengthMinutes } from '../../lib/zones'
 import { SelectField, TextField } from '../Fields'
@@ -65,6 +65,12 @@ export function ItemForm({ plan, item, save, children }: Props) {
       )}
       <WhenFields item={item} startLabel={startLabel} endLabel={endLabel} offline={offline} save={save} />
       {length !== null && <p className={length > 0 ? 'text-muted' : 'text-danger'}>{length > 0 ? formatLength(length) : 'Ends before it starts'}</p>}
+      {takesReservation(item.type) && (
+        <label className="flex min-h-11 items-center gap-2">
+          <input type="checkbox" className="size-5 accent-accent" checked={item.reserved ?? false} disabled={offline} onChange={(e) => save({ reserved: e.target.checked })} />
+          Reservation made
+        </label>
+      )}
       {extras[item.type].map(([key, label]) => (
         <TextField key={key} label={label} value={item[key]} disabled={offline} onSave={(value) => save({ [key]: value })} />
       ))}

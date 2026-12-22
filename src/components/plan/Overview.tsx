@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { Planner } from '../../hooks/usePlanner'
 import { costSum } from '../../lib/costs'
 import { formatDay, formatRange } from '../../lib/dates'
-import { itemsOnDay, typeNames } from '../../lib/items'
+import { itemsOnDay, reservationText, typeNames } from '../../lib/items'
 import { kindNames } from '../../lib/kinds'
 import { findMapsLink } from '../../lib/mapsLink'
 import { formatMoney } from '../../lib/money'
@@ -62,7 +62,7 @@ function Entry({ plan, item, day }: { plan: Planner; item: Item; day: string }) 
       <button className="block w-full text-left" onClick={() => plan.openItem(item)}>
         <span className="block font-medium break-words">{title}</span>
         <span className="block text-sm text-muted">
-          {[typeNames[item.type], when, item.status === 'tentative' && 'Tentative'].filter(Boolean).join(' · ')}
+          {[typeNames[item.type], when, reservationText(item), item.status === 'tentative' && 'Tentative'].filter(Boolean).join(' · ')}
         </span>
       </button>
       {first && (

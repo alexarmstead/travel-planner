@@ -1,4 +1,5 @@
 import { auth } from '../firebase'
+import type { Hours } from '../lib/hours'
 import type { BusyEvent, CalendarEvent } from '../lib/gcal'
 import type { LatLng, Mode, RouteFields } from '../lib/types'
 import { workerUrl } from '../workerConfig'
@@ -33,6 +34,14 @@ export const googleStart = async () => (await ask<{ url: string }>('/google/star
 export const googleDisconnect = () => ask('/google/disconnect', {})
 export const googleSync = (trip: { tripId: string; name: string; start: string; end: string; events: CalendarEvent[] }) =>
   ask<{ busy: BusyEvent[]; more: boolean }>('/google/sync', trip, AbortSignal.timeout(60_000))
+
+export interface FoundHours extends Hours {
+  key: string
+  googleId: string
+}
+/** Opening hours from Google Maps, for up to 20 places at a time. They are for now, not for keeping. */
+export const askHours = async (places: (LatLng & { key: string; name: string; address: string; googleId?: string })[]) =>
+  (await ask<{ places: FoundHours[] }>('/hours', { places }, AbortSignal.timeout(30_000))).places
 
 export interface RawPick {
   id: string

@@ -5,6 +5,7 @@ import { groupOrder, kindNames, kindOf } from '../../lib/kinds'
 import type { Place, PlaceFields } from '../../lib/types'
 import { finishTyping, SelectField, TextField } from '../Fields'
 import { Sheet } from '../Sheet'
+import { PlaceHours } from './PlaceHours'
 import { GoogleMapsLink } from './GoogleMapsLink'
 
 interface FormProps {
@@ -32,6 +33,7 @@ export function EditPlace({ plan, place, onClose }: { plan: Planner; place: Plac
   return (
     <Sheet title={place.name || 'Place'} closeLabel="Done" onClose={onClose}>
       <GoogleMapsLink place={place} className="-ml-3" />
+      <PlaceHours plan={plan} place={place} />
       <PlaceForm place={place} offline={plan.offline} save={(changes) => plan.updatePlace(place.id, changes)} />
       <button className="btn btn-primary mt-4 w-full" disabled={plan.offline} onClick={() => plan.newItem({ place })}>Add to day</button>
       <button

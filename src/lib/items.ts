@@ -32,6 +32,11 @@ export const typeForCategory = (category: Category): ItemType =>
 /** How long a plan is assumed to take once it has a start time. */
 export const defaultMinutes = (type: ItemType) => (type === 'winery' ? 120 : type === 'food' ? 90 : 60)
 
+/** The kinds of plan that usually need a booking. */
+export const takesReservation = (type: ItemType) => type === 'winery' || type === 'food'
+export const reservationText = (item: Pick<Item, 'type' | 'reserved'>) =>
+  takesReservation(item.type) ? (item.reserved ? 'Reservation made' : 'No reservation yet') : ''
+
 /** Flights and transfers go from one place to another. */
 export const hasTwoPlaces = (type: ItemType) => type === 'flight' || type === 'transfer'
 

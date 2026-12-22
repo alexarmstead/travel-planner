@@ -58,10 +58,17 @@ export async function checkAdding({ iphone, computer, step, noSidewaysScroll }) 
 
   await computer.getByRole('button', { name: 'Suggest a plan' }).click()
   await sheet(computer).getByText('7:00 PM · River Walk').waitFor()
-  await sheet(computer).getByText('Close to that day’s plans').waitFor()
+  await sheet(computer).getByText(/Open 6:00 – 9:00 PM · Close to that day’s plans/).waitFor()
+  assert.equal(await sheet(computer).getByText('After closing').count(), 0)
+  await sheet(computer).getByText('Google Maps', { exact: true }).waitFor()
   await sheet(computer).getByRole('button', { name: 'Add 1 to plan' }).click()
   await onDay(iphone, '2030-03-29', 'River Walk').waitFor()
-  step('the assistant’s suggestion is checked, shown, and added only when asked')
+  await onDay(iphone, '2030-03-29', 'River Walk').click()
+  await sheet(iphone).getByLabel('Type').selectOption('food')
+  await sheet(iphone).getByLabel('Reservation made').check()
+  await done(iphone)
+  await onDay(computer, '2030-03-29', /7:00 PM – 8:30 PM · Reservation made/).waitFor()
+  step('the assistant keeps to opening hours and adds only when asked; a restaurant runs 90 minutes and shows its reservation')
 }
 
 export async function checkOverview({ iphone, computer, step, noSidewaysScroll }) {

@@ -26,8 +26,8 @@ beforeEach(() => {
   answer = () => Response.json(found)
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
   vi.stubGlobal('fetch', async (url, options) => {
-    if (url.includes('googleapis.com')) return Response.json({ keys: [jwk] })
-    asked.push({ url, ...options, body: JSON.parse(options.body) })
+    if (url.includes('service_accounts')) return Response.json({ keys: [jwk] })
+    asked.push({ url, ...options, body: options.body ? JSON.parse(options.body) : undefined })
     return answer()
   })
 })
@@ -77,6 +77,23 @@ it('asks the assistant with trimmed data and passes on only tidy picks', async (
   expect((await send({ days: [], places: [] }, { AI }))[0]).toBe(400)
   expect((await send(body, { AI: { run: async () => ({ response: 'sorry' }) } }))[0]).toBe(502)
   expect((await send(body, { AI: { run: async () => Promise.reject(new Error('down')) } }))[0]).toBe(502)
+})
+
+it('finds opening hours by Google id or by name nearby, and refuses a namesake far away', async () => {
+  const week = { periods: [{ open: { day: 2, hour: 11, minute: 0 }, close: { day: 2, hour: 17, minute: 0 } }], weekdayDescriptions: ['Tuesday: 11:00 AM – 5:00 PM'] }
+  answer = () => {
+    const { url, body } = asked.at(-1)
+    if (url.includes('/places/KnownPlaceId1')) return Response.json({ id: 'KnownPlaceId1', regularOpeningHours: week })
+    const far = body.textQuery.startsWith('Namesake')
+    return Response.json({ places: [{ id: 'FoundPlaceId22', businessStatus: 'CLOSED_PERMANENTLY', location: { latitude: far ? 40 : 48.8601, longitude: 2.34 }, regularOpeningHours: week }] })
+  }
+  const place = (key, more) => ({ key, name: key, address: '1 Test St', lat: 48.86, lng: 2.34, ...more })
+  const response = await ask({ places: [place('Cellar', { googleId: 'KnownPlaceId1' }), place('Bistro'), place('Namesake')] }, { env: { GOOGLE_MAPS_KEY: 'maps-key' }, path: '/hours' })
+  const { places } = await response.json()
+  expect(places.map((p) => [p.key, p.googleId, p.periods.length, p.closedForGood])).toEqual([['Cellar', 'KnownPlaceId1', 1, false], ['Bistro', 'FoundPlaceId22', 1, true], ['Namesake', '', 0, false]])
+  expect(places[0].text).toEqual(['Tuesday: 11:00 AM – 5:00 PM'])
+  expect(asked.every((a) => a.headers['X-Goog-Api-Key'] === 'maps-key' && a.headers['X-Goog-FieldMask'].includes('regularOpeningHours'))).toBe(true)
+  expect((await ask({ places: [place('x')] }, { env: {}, path: '/hours' })).status).toBe(503)
 })
 
 it('refuses bad points, unknown modes, strangers, and a Worker with no key, without asking for a route', async () => {

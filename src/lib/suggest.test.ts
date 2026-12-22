@@ -39,6 +39,30 @@ it('keeps only answers it can check', () => {
   expect(readPicks('nonsense', days, wanted)).toEqual([])
 })
 
+it('never suggests a time when the place is shut', () => {
+  const open = (day: number, from: number, to: number) => ({ open: { day, hour: from, minute: 0 }, close: { day, hour: to, minute: 0 } })
+  // 2030-01-01 is a Tuesday. The bistro serves dinner on Wednesday only; the cellar opens 10 to 12 on Tuesday only.
+  const hours = new Map([
+    ['bistro', { periods: [open(3, 17, 22)], text: [] }],
+    ['cellar', { periods: [open(2, 10, 12)], text: [] }],
+    ['bar', { periods: [], text: [], closedForGood: true }],
+  ])
+  const sent = suggestRequest(days, wanted, hours).places
+  expect(sent.map((p) => [p.name, p.minutes, p.open])).toEqual([
+    ['cellar', 120, { Tuesday: '10:00-12:00', Wednesday: 'closed' }], ['bistro', 90, { Tuesday: 'closed', Wednesday: '17:00-22:00' }], ['bar', 60, { Tuesday: 'closed', Wednesday: 'closed' }],
+  ])
+  const raw = [
+    { id: 'p2', date: '2030-01-01', time: '19:00', reason: 'shut on Tuesday' },
+    { id: 'p1', date: '2030-01-01', time: '11:00', reason: 'would run past closing' },
+    { id: 'p3', date: '2030-01-02', time: '18:00', reason: 'gone' },
+  ]
+  expect(readPicks(raw, days, wanted, hours)).toEqual([])
+  expect(readPicks([{ id: 'p2', date: '2030-01-02', time: '20:30', reason: 'ok' }], days, wanted, hours)).toHaveLength(1)
+  expect(fallbackPicks(days, wanted, hours).map((p) => [p.placeId, p.date, p.time])).toEqual([
+    ['cellar', '2030-01-01', '10:00'], ['bistro', '2030-01-02', '17:00'],
+  ])
+})
+
 it('falls back to the nearest day, at a time that suits the kind of place', () => {
   expect(fallbackPicks(days, wanted).map((p) => [p.placeId, p.date, p.time])).toEqual([
     ['bar', '2030-01-01', '17:30'], ['bistro', '2030-01-01', '19:00'], ['cellar', '2030-01-02', '13:00'],

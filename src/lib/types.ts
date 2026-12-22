@@ -10,6 +10,8 @@ export interface PlaceFields {
   category: Category
   url: string
   notes: string
+  /** Google's id for the place. It may be kept; what Google says about the place may not. */
+  googleId?: string
 }
 export interface Place extends PlaceFields {
   id: string
@@ -49,6 +51,8 @@ export interface ItemFields {
   roomType: string
   inclusions: string
   notes: string
+  /** For a winery or a restaurant: whether the table or tasting is booked. */
+  reserved?: boolean
   /** Choices for the ways to this plan, by `pairKey` of the two places. */
   travel?: Record<string, TravelChoice>
 }
