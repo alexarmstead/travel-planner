@@ -57,7 +57,7 @@
 
 @utility page {
   min-height: 100dvh;
-  max-width: 44rem;
+  max-width: var(--page-max, 44rem);
   margin-inline: auto;
   padding: calc(env(safe-area-inset-top) + 0.75rem) calc(env(safe-area-inset-right) + 1.25rem)
     calc(env(safe-area-inset-bottom) + 6rem) calc(env(safe-area-inset-left) + 1.25rem);
@@ -91,18 +91,22 @@
   border-radius: 1rem 1rem 0 0;
   background: var(--surface);
   color: var(--ink);
-  padding: 0 1.25rem calc(env(safe-area-inset-bottom) + 1.5rem);
+  padding: 0 calc(env(safe-area-inset-right) + 1.25rem) calc(env(safe-area-inset-bottom) + 1.5rem)
+    calc(env(safe-area-inset-left) + 1.25rem);
 }
 .sheet::backdrop {
   background: rgb(10 20 25 / 0.35);
 }
-@media (min-width: 48rem) {
+/* From the open iPhone Duo upward: a side panel, half the screen where that is narrow. */
+@media (min-width: 40rem) {
   .sheet {
     inset: 0 0 0 auto;
-    width: 26rem;
+    width: calc(clamp(20rem, 50vw, 26rem) + env(safe-area-inset-right));
     height: 100dvh;
     max-height: none;
     border-radius: 0;
+    padding-top: env(safe-area-inset-top);
+    padding-left: 1.25rem;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

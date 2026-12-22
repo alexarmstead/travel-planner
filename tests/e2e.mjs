@@ -67,7 +67,7 @@ try {
   await computer.getByRole('button', { name: 'Details' }).click()
   await computer.getByLabel('Notes').fill('From the computer')
   started = Date.now()
-  await iphone.locator('main > p', { hasText: 'From the computer' }).waitFor({ state: 'attached' })
+  await iphone.locator('main p', { hasText: 'From the computer' }).waitFor({ state: 'attached' })
   const toPhone = Date.now() - started
   assert.ok(toComputer < 2000 && toPhone < 2000, `sync took ${toComputer} and ${toPhone} ms`)
   step(`edits cross in ${toComputer} ms and ${toPhone} ms`)
@@ -78,9 +78,18 @@ try {
   ])
   for (const page of [iphone, computer]) {
     await page.locator('h1', { hasText: 'Both kept' }).waitFor({ state: 'attached' })
-    await page.locator('main > p', { hasText: 'Ada, Grace' }).waitFor({ state: 'attached' })
+    await page.locator('main p', { hasText: 'Ada, Grace' }).waitFor({ state: 'attached' })
   }
   step('simultaneous edits to different fields are both kept')
+
+  // iPhone Duo: outer display, outer landscape, inner portrait, inner landscape, split view.
+  for (const [width, height] of [[382, 580], [594, 368], [669, 867], [951, 585], [385, 571]]) {
+    await computer.setViewportSize({ width, height })
+    await noSidewaysScroll(computer)
+    assert.ok(await computer.getByLabel('Notes').isVisible())
+  }
+  await computer.setViewportSize({ width: 1280, height: 720 })
+  step('nothing scrolls sideways at any iPhone Duo size')
   assert.equal(await computer.getByRole('button', { name: 'Delete trip' }).count(), 0)
 
   const outsider = await open('outsider@example.com')
