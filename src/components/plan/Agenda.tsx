@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import type { Planner } from '../../hooks/usePlanner'
 import { daysBetween, formatDay } from '../../lib/dates'
 import { itemCategory, itemsOnDay } from '../../lib/items'
@@ -8,6 +9,7 @@ import { formatLength, lengthMinutes } from '../../lib/zones'
 import { Icon } from '../Icons'
 import { LockButton } from './LockButton'
 import { Toolbar } from './Toolbar'
+import { TravelRow } from './TravelRow'
 import { useScrollToSelected } from './useScrollToSelected'
 
 export function Agenda({ plan }: { plan: Planner }) {
@@ -30,7 +32,16 @@ export function Agenda({ plan }: { plan: Planner }) {
             </button>
           </div>
           <ul className="space-y-1.5 pb-2">
-            {itemsOnDay(plan.items, day).map((item) => <Row key={item.id} plan={plan} item={item} day={day} />)}
+            {itemsOnDay(plan.items, day).map((item) => {
+              const leg = plan.travel.legsOn(day).find((l) => l.item === item && l.edge !== 'back')
+              return (
+                <Fragment key={item.id}>
+                  {leg && <TravelRow plan={plan} leg={leg} />}
+                  <Row plan={plan} item={item} day={day} />
+                </Fragment>
+              )
+            })}
+            {plan.travel.legsOn(day).filter((l) => l.edge === 'back').map((leg) => <TravelRow key="back" plan={plan} leg={leg} />)}
           </ul>
         </section>
       ))}
@@ -42,7 +53,8 @@ function Row({ plan, item, day }: { plan: Planner; item: Item; day: string }) {
   const place = plan.placeMap.get(item.placeId)?.name
   const title = plan.titleOf(item)
   const numbers = itemNumbers(item, plan.pins)
-  const details = [timeText(item, day), item.type !== 'stay' && item.type !== 'flight' && place !== title && place].filter(Boolean)
+  const byRoad = item.type === 'transfer' && !item.end.time && plan.travel.transferText(item)
+  const details = [timeText(item, day), byRoad, item.type !== 'stay' && item.type !== 'flight' && place !== title && place].filter(Boolean)
   return (
     <li
       className="plan flex items-center rounded-xl"

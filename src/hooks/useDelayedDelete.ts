@@ -8,7 +8,10 @@ export interface Deletion {
   commit: () => Promise<unknown>
 }
 
-/** Hides a record at once and deletes it for real when the Undo time runs out. */
+/**
+ * Hides a record at once and deletes it for real when the Undo time runs out or the screen goes away.
+ * `onError` must keep its identity between renders.
+ */
 export function useDelayedDelete(onError: (error: unknown) => void) {
   const [pending, setPending] = useState<Deletion>()
   const current = useRef<{ deletion: Deletion; timer: number }>(undefined)
@@ -39,7 +42,10 @@ export function useDelayedDelete(onError: (error: unknown) => void) {
 
   useEffect(() => {
     addEventListener('pagehide', finish)
-    return () => removeEventListener('pagehide', finish)
+    return () => {
+      removeEventListener('pagehide', finish)
+      finish()
+    }
   }, [finish])
 
   return { pending, remove, undo }

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { chromium, devices } from 'playwright'
 import { build, preview } from 'vite'
+import { checkCosts, checkTravel } from './travelCosts.mjs'
 import { checkPlanning, stubServices, WORKER_URL } from './planning.mjs'
 
 process.env.VITE_EMULATOR = '1'
@@ -116,6 +117,8 @@ try {
 
   for (const page of [iphone, computer]) await page.getByRole('button', { name: 'Done' }).click()
   await checkPlanning({ iphone, computer, step, noSidewaysScroll })
+  await checkTravel({ iphone, computer, step, noSidewaysScroll })
+  await checkCosts({ iphone, computer, step, noSidewaysScroll })
 
   await iphone.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
   await iphone.context().setOffline(true)
@@ -126,10 +129,14 @@ try {
   await iphone.getByText('Offline', { exact: true }).waitFor()
   await iphone.locator('[data-day="2030-03-30"]').getByText('City Museum').waitFor()
   assert.ok(await iphone.getByLabel('Locked in, City Museum').isDisabled())
+  await iphone.getByText('5 min walk').waitFor()
+  await iphone.getByRole('button', { name: 'Costs', exact: true }).click()
+  await iphone.getByRole('button', { name: /Tour package/ }).first().waitFor()
+  await iphone.getByRole('button', { name: 'Plan', exact: true }).click()
   await iphone.getByRole('button', { name: 'Details' }).click()
   assert.ok(await iphone.getByLabel('Name').isDisabled())
   await iphone.getByRole('button', { name: 'Done' }).click()
-  step('offline, the app opens from scratch, shows every day and plan, and locks editing')
+  step('offline, the app opens from scratch, shows every day, plan, travel time and cost, and locks editing')
 
   await iphone.context().setOffline(false)
   await iphone.getByText('Offline', { exact: true }).waitFor({ state: 'detached', timeout: 60_000 })

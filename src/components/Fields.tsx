@@ -18,7 +18,7 @@ export function Labeled({ label, children }: { label: string; children: ReactNod
   )
 }
 
-export function TextField({ label, value, disabled, onSave, multiline }: Props & { multiline?: boolean }) {
+export function TextField({ label, value, disabled, onSave, multiline, inputMode }: Props & { multiline?: boolean; inputMode?: 'decimal' | 'numeric' }) {
   const { onChange, ...input } = useAutosave(value, onSave)
   const props = {
     ...input,
@@ -28,14 +28,15 @@ export function TextField({ label, value, disabled, onSave, multiline }: Props &
   }
   return (
     <Labeled label={label}>
-      {multiline ? <textarea rows={5} {...props} /> : <input type="text" autoComplete="off" {...props} />}
+      {multiline ? <textarea rows={5} {...props} /> : <input type="text" inputMode={inputMode} autoComplete="off" {...props} />}
     </Labeled>
   )
 }
 
-export function DateField({ label, value, disabled, onSave, min }: Props & { min?: string }) {
+export function DateField({ label, value, disabled, onSave, min, clearable }: Props & { min?: string; clearable?: boolean }) {
   const { onChange, ...input } = useAutosave(value, (next) => {
-    if (isTripDate(next) && (!min || next >= min)) onSave(next)
+    if (!next && clearable) onSave('')
+    else if (isTripDate(next) && (!min || next >= min)) onSave(next)
   })
   return (
     <Labeled label={label}>

@@ -3,6 +3,9 @@ const PROJECT = 'travel-planner-fd874'
 const ORIGIN = 'https://alexarmstead.github.io'
 const KEYS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'
 const MAX_HOPS = 6
+const ROUTES_URL = 'https://api.heigit.org/openrouteservice/v2/directions'
+// How far a road or path may be from each end, in meters. Airports and lodges sit well back from the road.
+const profiles = { drive: { name: 'driving-car', reach: 2000 }, walk: { name: 'foot-walking', reach: 500 } }
 
 const INBOX_LIMIT = 200
 
@@ -21,6 +24,7 @@ export default {
       const { url, error } = await resolve(body?.url)
       return url ? reply({ url }) : reply({ error }, 400)
     }
+    if (pathname === '/route') return route(body, env.ORS_KEY)
     if (pathname === '/key' || pathname === '/inbox') {
       if (!env.DB) return reply({ error: 'no database' }, 503)
       await prepare(env.DB)
@@ -117,6 +121,42 @@ async function resolve(link) {
     url = next
   }
   return { url: url.href }
+}
+
+const isPoint = (p) => Math.abs(p?.lat) <= 90 && Math.abs(p?.lng) <= 180 && [p.lat, p.lng].every((n) => typeof n === 'number')
+
+/** Time, distance and line between two points, from openrouteservice. The key stays here. */
+async function route(body, key) {
+  const { from, to, mode } = body ?? {}
+  if (!isPoint(from) || !isPoint(to) || !Object.hasOwn(profiles, mode)) return reply({ error: 'bad request' }, 400)
+  if (!key) return reply({ error: 'no key' }, 503)
+  const { name, reach } = profiles[mode]
+  const response = await fetch(`${ROUTES_URL}/${name}/json`, {
+    method: 'POST',
+    headers: { Authorization: key.trim(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      coordinates: [from, to].map((p) => [p.lng, p.lat]),
+      radiuses: [reach, reach],
+      instructions: false,
+      geometry_simplify: true,
+    }),
+  }).catch(() => null)
+  if (response?.status === 429) return reply({ error: 'busy' }, 429)
+  const answer = await response?.json().catch(() => null)
+  // Its codes from 2000 to 2099 are about the route itself, such as no road near a point.
+  const code = answer?.error?.code
+  if (code >= 2000 && code < 2100) return reply({ error: 'no route' }, 404)
+  const found = response?.ok && answer?.routes?.[0]
+  if (!found) {
+    console.error(`openrouteservice answered ${response?.status}`, JSON.stringify(answer?.error))
+    return reply({ error: 'routing failed' }, 502)
+  }
+  const { duration = 0, distance = 0 } = found.summary ?? {}
+  return reply({
+    minutes: Math.max(1, Math.round(duration / 60)),
+    km: Math.round(distance / 100) / 10,
+    geometry: found.geometry ?? '',
+  })
 }
 
 const decode = (part) => Uint8Array.from(atob(part.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))

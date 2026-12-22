@@ -1,7 +1,9 @@
 import type { Planner } from '../../hooks/usePlanner'
 import { TripDetails } from '../TripDetails'
+import { EditCost, NewCost } from './CostSheets'
 import { EditItem, NewItem } from './ItemSheets'
 import { EditPlace, NewPlace } from './PlaceSheets'
+import { TravelSheet } from './TravelSheet'
 
 interface Props {
   plan: Planner
@@ -22,6 +24,17 @@ export function Sheets({ plan, email, onDelete, onError }: Props) {
       return <NewItem plan={plan} start={sheet.draft} onClose={onClose} />
     case 'newPlace':
       return <NewPlace plan={plan} start={sheet.draft} onClose={onClose} />
+    case 'newCost':
+      return <NewCost plan={plan} onClose={onClose} />
+    case 'cost': {
+      const cost = plan.costs.find((c) => c.id === sheet.id)
+      return cost && <EditCost key={cost.id} plan={plan} cost={cost} onClose={onClose} />
+    }
+    case 'travel': {
+      const item = plan.itemMap.get(sheet.itemId)
+      const [from, to] = [plan.placeMap.get(sheet.fromId), plan.placeMap.get(sheet.toId)]
+      return item && from && to && <TravelSheet plan={plan} leg={{ item, from, to, gap: null }} onClose={onClose} />
+    }
     case 'item': {
       const item = plan.allItems.find((i) => i.id === sheet.id)
       return item && <EditItem key={item.id} plan={plan} item={item} onClose={onClose} />

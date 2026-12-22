@@ -12,8 +12,16 @@ offline reading, Undo on delete, update notice, iPhone Duo layout.
 Phase 2 (planning) is deployed: places, search, pasted links, plans, calendar views, map,
 status toggle. Short `maps.app.goo.gl` links go through the Cloudflare Worker, whose address
 is in `src/workerConfig.ts`. The owner deploys `worker/index.js` by pasting it into the
-Cloudflare editor, so tell them whenever it changes. Phase 3 adds `/route` to it, with
-the openrouteservice key as a Worker secret; never ask for that key in chat.
+Cloudflare editor, so tell them whenever it changes.
+
+Phase 3 (travel time and costs) is built. The Worker's `/route` asks openrouteservice at
+`api.heigit.org` (its old address is gone) with the secret `ORS_KEY`; never ask for that key in chat.
+- `src/lib/travel.ts` works out each day's ways. `useTravel` asks for the missing ones, one at a time,
+  and saves them in `legs` under an id made of both points and the mode.
+- A chosen mode or typed minutes sit on the plan the way leads to, in `travel["<from>_<to>"]`. This
+  replaces the spec's `travelMode` and `travelMinutesOverride`: one stay has a different way back each night.
+- A plan's price is the `costs` record with the plan's own id. `payments` is a map by id, not the spec's
+  list, so two people can edit different payments. Use `updateEntry` to change one entry of a map.
 
 Decided for phase 4, replacing the spec's one-way Google Calendar button: sync runs by itself,
 always. Trip plans go to their own Google calendar, and each person's Google events on the
@@ -26,8 +34,8 @@ Worker's `/save`. It waits in the Worker's D1 database (binding `DB`) until `use
 it. A place saves itself when it is near the trip or this is the only trip coming up.
 The owner has it working on an iPhone. Google offers no way to read saved Google Maps lists for accounts in the US.
 
-For phase 3: `deleteTrip` in `src/data/trips.ts` lists the collections it removes, so add
-`costs` and `legs` there. The phone's tab bar has only Plan and Places so far; Costs joins it.
+`deleteTrip` in `src/data/trips.ts` lists the collections it removes. The phone's tab bar has Plan,
+Places and Costs so far; Share joins it in phase 4.
 Offered but not built: a "Search here" button on the map, importing Google Takeout lists.
 
 ## Working here
@@ -39,7 +47,7 @@ Offered but not built: a "Search here" button on the map, importing Google Takeo
 - `firestore.rules` is published by hand: when it changes, the owner must paste it into
   Firebase console > Firestore > Rules. Records under a trip (`places`, `items`, `costs`,
   `legs`) are already covered, so most work needs no rules change.
-- `tests/planning.mjs` stubs map tiles, place search and the Worker. Test data is invented:
+- `tests/planning.mjs` stubs map tiles, place search and the Worker; `tests/travelCosts.mjs` builds on its trip. Test data is invented:
   nothing from the owner's real trip, including flight times, belongs in this repo.
 - To look at the interface without the emulators, build with a throwaway Vite config outside the
   repo that swaps `src/data/{records,trips,session}`, `src/firebase` and `useUser` for in-memory
@@ -59,6 +67,7 @@ Offered but not built: a "Search here" button on the map, importing Google Takeo
 - Text fields use `useAutosave`; there is no Save button, but new records are drafts until
   Add or Save. Editing is disabled offline.
 - Dates are `YYYY-MM-DD` strings handled in UTC (`src/lib/dates.ts`).
+- Money is whole cents in `src/lib/money.ts`; a price typed as $0 counts as priced.
 - Plan times are local wall-clock time plus a zone; real lengths come from `src/lib/zones.ts`.
 - `SIDE_BY_SIDE` in `useMedia.ts` picks calendar-beside-map or the phone's map and sheet;
   `index.css` repeats the same query.

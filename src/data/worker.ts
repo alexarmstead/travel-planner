@@ -1,4 +1,5 @@
 import { auth } from '../firebase'
+import type { LatLng, Mode, RouteFields } from '../lib/types'
 import { workerUrl } from '../workerConfig'
 
 async function ask<T>(path: string, body: object, signal?: AbortSignal): Promise<T> {
@@ -9,12 +10,21 @@ async function ask<T>(path: string, body: object, signal?: AbortSignal): Promise
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
-  if (!response.ok) throw new Error(`${path} answered ${response.status}`)
+  if (!response.ok) throw Object.assign(new Error(`${path} answered ${response.status}`), { status: response.status })
   return (await response.json()) as T
 }
 
 /** Where a short Google Maps link leads. */
 export const resolveLink = async (url: string, signal: AbortSignal) => (await ask<{ url: string }>('/resolve', { url }, signal)).url
+
+const ROUTE_WAIT_MS = 20_000
+
+export const askRoute = async (from: LatLng, to: LatLng, mode: Mode) =>
+  ask<Pick<RouteFields, 'minutes' | 'km' | 'geometry'>>(
+    '/route',
+    { from: { lat: from.lat, lng: from.lng }, to: { lat: to.lat, lng: to.lng }, mode },
+    AbortSignal.timeout(ROUTE_WAIT_MS),
+  )
 
 /** A place shared from Google Maps: the link as shared, and where it leads. */
 export interface SharedLink {

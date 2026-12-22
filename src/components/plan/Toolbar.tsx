@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { Planner } from '../../hooks/usePlanner'
+import type { Planner, Tab } from '../../hooks/usePlanner'
 import type { View } from '../../lib/grid'
 import type { StatusFilter } from '../../lib/types'
 
@@ -10,10 +10,14 @@ export function Toolbar({ plan }: { plan: Planner }) {
   return (
     <div className="flex shrink-0 gap-2 px-4 py-1">
       <Choice label="View" options={views} value={plan.view} onChange={plan.setView} />
-      <Choice label="Show" options={statuses} value={plan.status} onChange={plan.setStatus} />
+      <ShowChoice plan={plan} />
     </div>
   )
 }
+
+export const ShowChoice = ({ plan }: { plan: Planner }) => (
+  <Choice label="Show" options={statuses} value={plan.status} onChange={plan.setStatus} />
+)
 
 function Choice<T extends string>({ label, options, value, onChange }: {
   label: string
@@ -30,6 +34,8 @@ function Choice<T extends string>({ label, options, value, onChange }: {
   )
 }
 
+const tabs: Record<Tab, string> = { plan: 'Plan', places: 'Places', costs: 'Costs' }
+
 export function Tabs({ plan, className, onPick, children }: {
   plan: Planner
   className: string
@@ -38,7 +44,7 @@ export function Tabs({ plan, className, onPick, children }: {
 }) {
   return (
     <div className={className}>
-      {(['plan', 'places'] as const).map((tab) => (
+      {(Object.keys(tabs) as Tab[]).map((tab) => (
         <button
           key={tab}
           className="min-h-11 flex-1 border-b-2 border-transparent px-3 font-medium text-muted aria-pressed:border-accent aria-pressed:text-accent"
@@ -48,7 +54,7 @@ export function Tabs({ plan, className, onPick, children }: {
             onPick()
           }}
         >
-          {tab === 'plan' ? 'Plan' : 'Places'}
+          {tabs[tab]}
         </button>
       ))}
       {children}

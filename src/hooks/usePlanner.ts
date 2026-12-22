@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { items as itemStore, places as placeStore, updateOrder } from '../data/records'
+import { items as itemStore, places as placeStore, removeItem, updateOrder } from '../data/records'
 import type { Trip } from '../data/trips'
 import { todayIso } from '../lib/dates'
 import type { View } from '../lib/grid'
@@ -8,17 +8,24 @@ import { hasTwoPlaces, itemDays, itemsOnDay, itemTitle, matchesStatus, planDays,
 import { centerOf } from '../lib/near'
 import { findSaved } from '../lib/photon'
 import { numberedPins } from '../lib/pins'
-import type { Item, ItemFields, Place, PlaceFields, StatusFilter } from '../lib/types'
+import { pairKey, type Leg } from '../lib/travel'
+import type { CostFields, Item, ItemFields, Place, PlaceFields, StatusFilter, TravelChoice } from '../lib/types'
+import { useCosts } from './useCosts'
 import type { Deletion } from './useDelayedDelete'
 import { useMedia } from './useMedia'
 import { useRecords } from './useRecords'
+import { useTravel } from './useTravel'
 import { useTripArea } from './useTripArea'
 
 export type OpenSheet =
   | { kind: 'trip' }
-  | { kind: 'item' | 'place'; id: string }
+  | { kind: 'item' | 'place' | 'cost'; id: string }
+  | { kind: 'newCost' }
+  | { kind: 'travel'; itemId: string; fromId: string; toId: string }
   | { kind: 'newItem'; draft: ItemFields }
   | { kind: 'newPlace'; draft: PlaceFields }
+
+export type Tab = 'plan' | 'places' | 'costs'
 
 /** What is highlighted. `from` says where it was picked, so the other side can move to it. */
 export interface Selection {
@@ -48,7 +55,7 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove 
   const [lastDay, setLastDay] = useState(picked || trip.startDate)
   const [chosenView, setView] = useState<View>()
   const [status, setStatus] = useState<StatusFilter>('all')
-  const [tab, setTab] = useState<'plan' | 'places'>('plan')
+  const [tab, setTab] = useState<Tab>('plan')
   const [selection, setSelection] = useState<Selection>()
   const [sheet, setSheet] = useState<OpenSheet>()
   const [placing, setPlacing] = useState<string>()
@@ -58,6 +65,9 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove 
   const focusDay = day || (days.includes(lastDay) ? lastDay : days[0])
   const items = useMemo(() => records.items.filter((i) => matchesStatus(i, status)), [records.items, status])
   const pins = useMemo(() => numberedPins(items, day ? [day] : days, placeMap), [items, day, days, placeMap])
+
+  const travel = useTravel({ tripId: trip.id, items, days, day, placeMap, routes: records.routes, ready: records.routesReady && records.loaded, offline })
+  const pricing = useCosts({ trip, costs: records.costs, onError, onRemove })
 
   const tripCenter = useMemo(() => centerOf(records.places), [records.places])
   const area = useTripArea(trip.name, records.loaded && !tripCenter && !offline)
@@ -100,16 +110,20 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove 
 
   const updateItem = (id: string, changes: Partial<ItemFields>) => itemStore.update(trip.id, id, changes).catch(onError)
 
+  const newItem = (at: { date?: string; time?: string; place?: Place | (PlaceFields & { id: string }) } = {}) =>
+    setSheet({ kind: 'newItem', draft: blankItem({ date: focusDay, ...at }, records.items) })
+
   return {
-    ...records, trip, offline, days, day, focusDay, today, items, allItems: records.items, pins, area, near,
+    ...records, travel, pricing, trip, offline, days, day, focusDay, today, items, allItems: records.items, pins, area, near,
     status, setStatus, tab, setTab, selection, setSelection, sheet, setSheet, placing, setPlacing,
     view: chosenView ?? (isComputer ? 'week' : 'agenda'), setView, pickDay, selectItem, selectPlace, savePlace, addShared, updateItem,
     titleOf: (item: ItemFields) => itemTitle(item, placeMap),
 
     updatePlace: (id: string, changes: Partial<PlaceFields>) => placeStore.update(trip.id, id, changes).catch(onError),
-    addItem: (fields: ItemFields) => {
+    addItem: (fields: ItemFields, cost?: CostFields) => {
       const { id, saved } = itemStore.add(trip.id, fields)
       saved.catch(onError)
+      if (cost) pricing.addForItem(id, { ...cost, status: fields.status })
       setTab('plan')
       setLastDay(fields.start.date)
       if (day) setPicked(fields.start.date)
@@ -119,15 +133,20 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove 
       selectItem(item)
       setSheet({ kind: 'item', id: item.id })
     },
-    newItem: (at: { date?: string; time?: string; place?: Place | (PlaceFields & { id: string }) } = {}) =>
-      setSheet({ kind: 'newItem', draft: blankItem({ date: focusDay, ...at }, records.items) }),
+    newItem,
+    /** What the header's "new" button makes: a cost beside the costs, otherwise a plan. */
+    addNew: tab === 'costs' ? { label: 'New cost', open: () => setSheet({ kind: 'newCost' }) } : { label: 'New plan', open: () => newItem() },
+    openTravel: ({ item, from, to }: Leg) => setSheet({ kind: 'travel', itemId: item.id, fromId: from.id, toId: to.id }),
+    /** Remembers a mode or typed minutes for one way, and nothing else about the plan. */
+    chooseTravel: ({ item, from, to }: Leg, choice: TravelChoice) =>
+      itemStore.updateEntry(trip.id, item.id, `travel.${pairKey(from, to)}`, choice).catch(onError),
     toggleStatus: (item: Item) => updateItem(item.id, { status: item.status === 'locked' ? 'tentative' : 'locked' }),
     move: (item: Item, step: 1 | -1) => {
       const changes = reorder(itemsOnDay(records.items, item.start.date), item.id, step)
       if (changes.length) updateOrder(trip.id, changes).catch(onError)
     },
     removeItem: (item: Item) =>
-      onRemove({ id: item.id, label: itemTitle(item, placeMap), commit: () => itemStore.remove(trip.id, item.id) }),
+      onRemove({ id: item.id, label: itemTitle(item, placeMap), commit: () => removeItem(trip.id, item.id, records.costs.filter((c) => c.itemId === item.id).map((c) => c.id)) }),
     removePlace: (place: Place) =>
       onRemove({ id: place.id, label: place.name || 'place', commit: () => placeStore.remove(trip.id, place.id) }),
   }

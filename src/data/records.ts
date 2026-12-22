@@ -1,6 +1,6 @@
-import { collection, deleteDoc, doc, onSnapshot, setDoc, updateDoc, writeBatch } from 'firebase/firestore'
+import { collection, deleteDoc, deleteField, doc, onSnapshot, setDoc, updateDoc, writeBatch } from 'firebase/firestore'
 import { db } from '../firebase'
-import type { ItemFields, PlaceFields } from '../lib/types'
+import type { CostFields, ItemFields, PlaceFields, RouteFields } from '../lib/types'
 import { stamp } from './stamp'
 
 const recordsOf = (tripId: string, kind: string) => collection(db, 'trips', tripId, kind)
@@ -28,13 +28,29 @@ function store<Fields extends object>(kind: string) {
     /** Sends only the changed fields, so edits to different fields never overwrite each other. */
     update: (tripId: string, id: string, changes: Partial<Fields>) =>
       updateDoc(doc(recordsOf(tripId, kind), id), { ...changes, ...stamp() }),
+    /** Changes one entry inside a record, such as `payments.p1`, and leaves its neighbors alone. Null removes it. */
+    updateEntry: (tripId: string, id: string, path: string, changes: object | null) => {
+      const fields = changes
+        ? Object.fromEntries(Object.entries(changes).map(([key, value]) => [`${path}.${key}`, value]))
+        : { [path]: deleteField() }
+      return updateDoc(doc(recordsOf(tripId, kind), id), { ...fields, ...stamp() })
+    },
     remove: (tripId: string, id: string) => deleteDoc(doc(recordsOf(tripId, kind), id)),
   }
 }
 
 export const places = store<PlaceFields>('places')
 export const items = store<ItemFields>('items')
+export const costs = store<CostFields>('costs')
+export const legs = store<RouteFields>('legs')
 
+/** A plan's price goes with it. */
+export function removeItem(tripId: string, id: string, costIds: string[]) {
+  const batch = writeBatch(db)
+  batch.delete(doc(recordsOf(tripId, 'items'), id))
+  for (const costId of costIds) batch.delete(doc(recordsOf(tripId, 'costs'), costId))
+  return batch.commit()
+}
 
 export function updateOrder(tripId: string, changes: { id: string; sortOrder: number }[]) {
   const batch = writeBatch(db)

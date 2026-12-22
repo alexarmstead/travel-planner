@@ -51,14 +51,17 @@ export function WideLayout({ plan, map, finder, shared, searchInput }: LayoutPro
       </header>
       <div className="relative flex min-h-0 flex-1">
         <section className="flex min-w-0 flex-col pr-2 pl-[env(safe-area-inset-left)]" style={{ width: `${share * 100}%` }}>
-          <Tabs plan={plan} onPick={finder.close} className="flex shrink-0 items-center px-4">
-            <button className="btn btn-quiet ml-auto px-3" disabled={plan.offline} onClick={() => plan.newItem()}>New plan</button>
+          <Tabs plan={plan} onPick={finder.close} className="@container flex shrink-0 items-center px-4">
+            <button className="btn btn-quiet ml-auto min-w-11 px-2" aria-label={plan.addNew.label} disabled={plan.offline} onClick={plan.addNew.open}>
+              <span className="@min-[21rem]:hidden"><Icon name="plus" /></span>
+              <span className="hidden @min-[21rem]:inline">{plan.addNew.label}</span>
+            </button>
           </Tabs>
           {finder.active ? (
             <SearchResults plan={plan} finder={finder} />
           ) : (
             <>
-              <DayStrip plan={plan} />
+              {plan.tab !== 'costs' && <DayStrip plan={plan} />}
               <PlanPane plan={plan} finder={finder} shared={shared} />
             </>
           )}

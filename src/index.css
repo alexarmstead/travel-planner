@@ -25,6 +25,7 @@
   --on-accent: #ffffff;
   --danger: #98301f;
   --on-cat: #1f2a10;
+  --tight: #f0c36d;
   --stay: #dccbab;
   --food: #dba97e;
   --sight: #bcc48f;
@@ -45,6 +46,7 @@
     --on-accent: #1f2a10;
     --danger: #ef9681;
     --on-cat: #1f2a10;
+    --tight: #e0b25c;
     --stay: #cdbb99;
     --food: #cc9a6e;
     --sight: #adb67f;
@@ -193,6 +195,21 @@
   box-shadow:
     0 0 0 2px var(--ground),
     0 0 0 4.5px var(--ink);
+}
+.tight {
+  background: var(--tight);
+  color: var(--on-cat);
+}
+/* A short dotted stem ties a way to the plans above and below it. */
+.travel {
+  position: relative;
+}
+.travel::before {
+  content: '';
+  position: absolute;
+  inset-block: 0.25rem;
+  left: 0.8rem;
+  border-left: 2px dotted var(--muted);
 }
 .slots {
   background: repeating-linear-gradient(var(--line) 0 1px, transparent 1px 48px);

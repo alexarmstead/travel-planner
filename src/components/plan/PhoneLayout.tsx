@@ -62,7 +62,7 @@ export function PhoneLayout({ plan, map, finder, shared, searchInput }: LayoutPr
             <div className="flex items-center gap-1 pl-4">
               <h1 className="min-w-0 flex-1 truncate font-serif text-2xl">{plan.trip.name || 'Untitled trip'}</h1>
               <button className="btn btn-quiet px-3" onClick={() => plan.setSheet({ kind: 'trip' })}>Details</button>
-              <button className="btn btn-quiet mr-1.5 w-11 px-0" aria-label="New plan" disabled={plan.offline} onClick={() => plan.newItem()}><Icon name="plus" /></button>
+              <button className="btn btn-quiet mr-1.5 w-11 px-0" aria-label={plan.addNew.label} disabled={plan.offline} onClick={plan.addNew.open}><Icon name="plus" /></button>
             </div>
           }
         >
@@ -70,7 +70,7 @@ export function PhoneLayout({ plan, map, finder, shared, searchInput }: LayoutPr
             <SearchResults plan={plan} finder={finder} />
           ) : (
             <>
-              <DayStrip plan={plan} />
+              {plan.tab !== 'costs' && <DayStrip plan={plan} />}
               <PlanPane plan={plan} finder={finder} shared={shared} />
             </>
           )}

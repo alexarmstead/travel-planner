@@ -1,17 +1,20 @@
+import type { ReactNode } from 'react'
 import type { Planner } from '../../hooks/usePlanner'
 import { changePlace, changeType } from '../../lib/draft'
 import { hasTwoPlaces, typeNames } from '../../lib/items'
 import { itemTypes, type ItemFields, type ItemType } from '../../lib/types'
 import { formatLength, lengthMinutes } from '../../lib/zones'
 import { SelectField, TextField } from '../Fields'
-import { LockIcon } from '../Icons'
 import { PlaceField } from './PlaceField'
+import { StatusButton } from './StatusButton'
 import { WhenFields } from './WhenFields'
 
 interface Props {
   plan: Planner
   item: ItemFields
   save: (changes: Partial<ItemFields>) => void
+  /** The price fields, which work on a record of their own. */
+  children: ReactNode
 }
 type TextKey = 'flightNumber' | 'provider' | 'confirmation' | 'roomType' | 'inclusions'
 
@@ -29,11 +32,10 @@ const ends: Partial<Record<ItemType, [string, string]>> = {
   stay: ['Check-in', 'Check-out'],
 }
 
-export function ItemForm({ plan, item, save }: Props) {
+export function ItemForm({ plan, item, save, children }: Props) {
   const { offline } = plan
   const [startLabel, endLabel] = ends[item.type] ?? ['Start', 'End']
   const twoPlaces = hasTwoPlaces(item.type)
-  const locked = item.status === 'locked'
   const length = item.type === 'stay' ? null : lengthMinutes(item.start, item.end)
   return (
     <div className="space-y-4">
@@ -46,16 +48,7 @@ export function ItemForm({ plan, item, save }: Props) {
           disabled={offline}
           onSave={(type) => save(changeType(item, type))}
         />
-        <button
-          type="button"
-          className={`btn gap-2 border-[1.5px] px-2 ${locked ? 'border-accent bg-accent text-on-accent' : 'border-dashed border-muted'}`}
-          aria-pressed={locked}
-          disabled={offline}
-          onClick={() => save({ status: locked ? 'tentative' : 'locked' })}
-        >
-          <LockIcon locked={locked} />
-          {locked ? 'Locked in' : 'Tentative'}
-        </button>
+        <StatusButton status={item.status} offline={offline} onChange={(status) => save({ status })} />
       </div>
       <PlaceField
         key={`${item.type}-from`}
@@ -73,6 +66,7 @@ export function ItemForm({ plan, item, save }: Props) {
       {extras[item.type].map(([key, label]) => (
         <TextField key={key} label={label} value={item[key]} disabled={offline} onSave={(value) => save({ [key]: value })} />
       ))}
+      {item.type !== 'note' && children}
       <TextField label="Notes" multiline value={item.notes} disabled={offline} onSave={(notes) => save({ notes })} />
     </div>
   )

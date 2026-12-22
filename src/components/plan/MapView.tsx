@@ -84,8 +84,9 @@ export default function MapView({ plan, finder, padding, onReady }: Props) {
 
   const { pins, places, allItems, items, placeMap, status, selection, day } = plan
   const lines = flightLines(day ? items.filter((i) => i.start.date === day) : items, placeMap)
+  const roads = plan.travel.lines
   const lineKey = JSON.stringify(lines.map((l) => [l[0], l.at(-1)]))
-  useEffect(() => (map ? setLines(map, lines, dark) : undefined), [map, lineKey, dark])
+  useEffect(() => (map ? setLines(map, { ...roads, flight: lines }, dark) : undefined), [map, lineKey, roads, dark])
 
   const results = finder.active ? finder.results : []
   const isResult = (id: string) => results.some((r) => r.savedId === id)

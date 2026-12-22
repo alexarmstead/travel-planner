@@ -4,6 +4,7 @@ import { dayNumber, formatDay, formatShortWeekday } from '../../lib/dates'
 import { isBar, layoutBars, layoutBlocks, visibleDays } from '../../lib/grid'
 import { formatTime, toTime } from '../../lib/times'
 import { GridItem } from './GridItem'
+import { TravelTag } from './TravelTag'
 import { HOUR_PX, LABEL_PX, useGridDrag } from './useGridDrag'
 
 /** The Day, 3-day and Week views. */
@@ -78,6 +79,10 @@ export function TimeGrid({ plan }: { plan: Planner }) {
           </div>
           {days.map((day, i) => (
             <div key={day} data-slots={day} className="slots relative min-w-0 border-l border-line" onClick={(e) => addAt(e, day)}>
+              {plan.travel.legsOn(day).map((leg) => {
+                const block = leg.edge !== 'back' && blocks[i].find((b) => b.item === leg.item)
+                return block && <TravelTag key={leg.item.id} plan={plan} leg={leg} block={block} />
+              })}
               {blocks[i].map(({ item, top, height, column, columns: count }) => (
                 <div
                   key={item.id}

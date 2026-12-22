@@ -26,6 +26,13 @@ export interface When {
   tz: string
 }
 
+export type Mode = 'drive' | 'walk'
+/** What someone chose for the way to a plan. `minutes` is their own number, which always wins. */
+export interface TravelChoice {
+  mode?: Mode
+  minutes?: number | null
+}
+
 export interface ItemFields {
   type: ItemType
   title: string
@@ -41,6 +48,8 @@ export interface ItemFields {
   roomType: string
   inclusions: string
   notes: string
+  /** Choices for the ways to this plan, by `pairKey` of the two places. */
+  travel?: Record<string, TravelChoice>
 }
 export interface Item extends ItemFields {
   id: string
@@ -49,4 +58,40 @@ export interface Item extends ItemFields {
 export interface LatLng {
   lat: number
   lng: number
+}
+
+/** A calculated route, kept so that it is asked for only once. */
+export interface RouteFields {
+  from: LatLng
+  to: LatLng
+  mode: Mode
+  minutes: number
+  km: number
+  /** The line as an encoded polyline, because Firestore cannot hold lists of lists. */
+  geometry: string
+}
+
+/** Always for the whole party. Money is in whole cents. */
+export interface Payment {
+  label: string
+  amount: number | null
+  dueDate: string
+  paidDate: string
+}
+
+export type Basis = 'perPerson' | 'total'
+export interface CostFields {
+  label: string
+  /** The plan it pays for, whose status it takes. Empty for a cost on its own. */
+  itemId: string
+  /** As typed: per person or in total, whichever `basis` says. Null means no price yet. */
+  amount: number | null
+  basis: Basis
+  people: number
+  status: Status
+  /** Kept by id, so two people can edit different payments at once. */
+  payments: Record<string, Payment>
+}
+export interface Cost extends CostFields {
+  id: string
 }

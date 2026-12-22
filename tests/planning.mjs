@@ -23,6 +23,8 @@ const links = {
   'https://maps.app.goo.gl/business': 'https://maps.google.com/?q=Corner+Bakery,+5+Test+St,+Testville,+TS+12345&ftid=0x1:0x2',
 }
 
+const ROUTES = { drive: { minutes: 25, km: 14 }, walk: { minutes: 140, km: 11 } }
+
 /** What each person has shared from Google Maps and not yet collected, by browser. */
 const inboxes = new Map()
 
@@ -46,6 +48,10 @@ export async function stubServices(context) {
       const inbox = inboxes.get(context) ?? []
       inboxes.set(context, inbox.filter((i) => !done.includes(i.id)))
       return route.fulfill({ json: { items: inboxes.get(context) } })
+    }
+    if (pathname === '/route') {
+      const { mode } = route.request().postDataJSON()
+      return route.fulfill({ json: { ...ROUTES[mode], geometry: '_p~iF~ps|U_ulLnnqC' } })
     }
     const url = links[route.request().postDataJSON()?.url?.split('?')[0]]
     return route.fulfill(url ? { json: { url } } : { status: 400, json: {} })

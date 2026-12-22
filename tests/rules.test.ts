@@ -130,6 +130,28 @@ describe('records under a trip', () => {
   })
 })
 
+describe('costs and routes', () => {
+  const cost = (email: string) => ({ label: 'Package', amount: 100, payments: {}, ...stamp(email) })
+  it('are kept from everyone but the members', async () => {
+    for (const path of ['trips/t1/costs/c1', 'trips/t1/legs/drive_1_2_3_4']) {
+      await assertSucceeds(setDoc(doc(as(OWNER), path), cost(OWNER)))
+      await assertSucceeds(getDoc(doc(as(PARTNER), path)))
+      for (const db of [as(OUTSIDER), as(PARTNER, false), nobody()]) {
+        await assertFails(getDoc(doc(db, path)))
+        await assertFails(setDoc(doc(db, path), cost(OUTSIDER)))
+        await assertFails(deleteDoc(doc(db, path)))
+      }
+    }
+  })
+  it('take a change to one payment, signed by whoever makes it', async () => {
+    await assertSucceeds(setDoc(doc(as(OWNER), 'trips/t1/costs/c1'), cost(OWNER)))
+    const change = { 'payments.p1.amount': 50 }
+    await assertSucceeds(updateDoc(doc(as(PARTNER), 'trips/t1/costs/c1'), { ...change, ...stamp(PARTNER) }))
+    await assertFails(updateDoc(doc(as(PARTNER), 'trips/t1/costs/c1'), change))
+    await assertFails(updateDoc(doc(as(PARTNER), 'trips/t1/costs/c1'), { ...change, ...stamp(OWNER) }))
+  })
+})
+
 describe('deleting a trip', () => {
   const withRecords = (email: string) => {
     const db = as(email)

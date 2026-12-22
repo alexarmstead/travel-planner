@@ -1,31 +1,47 @@
 import { useEffect, useMemo, useState } from 'react'
-import { items as itemStore, places as placeStore } from '../data/records'
-import type { Item, Place } from '../lib/types'
+import { costs as costStore, items as itemStore, legs as legStore, places as placeStore } from '../data/records'
+import type { Cost, Item, Place, RouteFields } from '../lib/types'
 
 interface Loaded<T> {
   records: T[]
   fromCache: boolean
 }
+type Watch<T> = (tripId: string, onData: (records: T[], fromCache: boolean) => void, onError: () => void) => () => void
+
+function useWatched<T>(watch: Watch<T>, tripId: string, onLost: () => void) {
+  const [loaded, setLoaded] = useState<Loaded<T>>()
+  useEffect(() => watch(tripId, (records, fromCache) => setLoaded({ records, fromCache }), onLost), [watch, tripId, onLost])
+  return loaded
+}
 
 /**
- * Every place and plan of a trip, live. Loading them all is what makes each day readable offline.
+ * Every record of a trip, live. Loading them all is what makes each day readable offline.
  * `onLost` runs when this account can no longer read them: the trip was deleted or is no longer shared.
  */
 export function useRecords(tripId: string, hiddenId: string | undefined, onLost: () => void) {
-  const [places, setPlaces] = useState<Loaded<Place>>()
-  const [items, setItems] = useState<Loaded<Item>>()
-  useEffect(() => placeStore.watch(tripId, (records, fromCache) => setPlaces({ records, fromCache }), onLost), [tripId, onLost])
-  useEffect(() => itemStore.watch(tripId, (records, fromCache) => setItems({ records, fromCache }), onLost), [tripId, onLost])
-  return useMemo(() => {
+  const places = useWatched<Place>(placeStore.watch, tripId, onLost)
+  const items = useWatched<Item>(itemStore.watch, tripId, onLost)
+  const costs = useWatched<Cost>(costStore.watch, tripId, onLost)
+  const legs = useWatched<RouteFields & { id: string }>(legStore.watch, tripId, onLost)
+  const plan = useMemo(() => {
     const shown = <T extends { id: string }>(loaded?: Loaded<T>) => loaded?.records.filter((r) => r.id !== hiddenId) ?? []
     const list = shown(places)
+    const itemList = shown(items)
     return {
       places: list,
       placeMap: new Map(list.map((p) => [p.id, p])),
-      items: shown(items),
+      items: itemList,
+      itemMap: new Map(itemList.map((i) => [i.id, i])),
       loaded: Boolean(places && items),
       // An empty cache says nothing about the server.
       unknown: Boolean(items?.fromCache && items.records.length === 0),
     }
   }, [places, items, hiddenId])
+  // A deleted plan takes its price along, and Undo brings both back.
+  const costList = useMemo(
+    () => (items && costs?.records.filter((c) => c.id !== hiddenId && (!c.itemId || c.itemId !== hiddenId))) || [],
+    [items, costs, hiddenId],
+  )
+  const routes = useMemo(() => new Map(legs?.records.map((r) => [r.id, r])), [legs])
+  return { ...plan, costs: costList, costsLoaded: Boolean(items && costs), routes, routesReady: Boolean(legs && !legs.fromCache) }
 }

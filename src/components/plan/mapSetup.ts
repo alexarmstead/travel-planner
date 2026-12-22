@@ -32,25 +32,39 @@ export function createMap(container: HTMLElement, dark: boolean): MapLibreMap {
   return map
 }
 
-const LINES = 'flights'
+export type LineKind = 'drive' | 'walk' | 'flight'
+const LINES = 'lines'
+/** Roads are solid, walks dotted, flights dashed. */
+const looks: Record<LineKind, { width: number; dashes?: [number, number]; cap: 'round' | 'butt' }> = {
+  drive: { width: 3, cap: 'round' },
+  walk: { width: 4, dashes: [0, 1.6], cap: 'round' },
+  flight: { width: 2, dashes: [2, 2], cap: 'butt' },
+}
 
-/** Draws flight lines, and again whenever a new style wipes the map. */
-export function setLines(map: MapLibreMap, lines: [number, number][][], dark: boolean) {
+/** Draws the ways between plans, and again whenever a new style wipes the map. */
+export function setLines(map: MapLibreMap, lines: Record<LineKind, [number, number][][]>, dark: boolean) {
   const draw = () => {
     const data = {
-      type: 'Feature' as const,
-      properties: {},
-      geometry: { type: 'MultiLineString' as const, coordinates: lines },
+      type: 'FeatureCollection' as const,
+      features: (Object.keys(looks) as LineKind[]).map((kind) => ({
+        type: 'Feature' as const,
+        properties: { kind },
+        geometry: { type: 'MultiLineString' as const, coordinates: lines[kind] },
+      })),
     }
     const source = map.getSource<GeoJSONSource>(LINES)
     if (source) return void source.setData(data)
     map.addSource(LINES, { type: 'geojson', data })
-    map.addLayer({
-      id: LINES,
-      type: 'line',
-      source: LINES,
-      paint: { 'line-color': dark ? '#a8ac9c' : '#3f4d20', 'line-width': 2, 'line-dasharray': [2, 2] },
-    })
+    for (const [kind, { width, dashes, cap }] of Object.entries(looks)) {
+      map.addLayer({
+        id: `${LINES}-${kind}`,
+        type: 'line',
+        source: LINES,
+        filter: ['==', ['get', 'kind'], kind],
+        layout: { 'line-cap': cap, 'line-join': 'round' },
+        paint: { 'line-color': dark ? '#a8ac9c' : '#3f4d20', 'line-width': width, ...(dashes && { 'line-dasharray': dashes }) },
+      })
+    }
   }
   if (map.isStyleLoaded()) draw()
   map.on('style.load', draw)

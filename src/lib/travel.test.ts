@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest'
+import { testItem, testPlace, when } from './testItems'
+import { dayLegs, isTight, kmBetween, modeOf, parseOwnMinutes, routeId, transferRoutes, travelText } from './travel'
+import type { Item } from './types'
+
+// About 1.1 km apart for each 0.01 of latitude.
+const places = new Map(
+  [testPlace('hotel', 1), testPlace('inn', 2), testPlace('cafe', 1.01), testPlace('museum', 1.05), testPlace('port', 1.2), testPlace('far', 9)].map((p) => [p.id, p]),
+)
+const ways = (items: Item[], day: string) => dayLegs(items, day, places).map((l) => `${l.from.id}>${l.to.id}`)
+const at = (placeId: string, toPlaceId = '') => ({ placeId, toPlaceId })
+const hotel = testItem('hotel', 'stay', '2030-01-01', '2030-01-03', at('hotel'))
+const inn = testItem('inn', 'stay', '2030-01-03', '2030-01-04', at('inn'))
+
+describe('the ways to travel on a day', () => {
+  it('start at last night’s stay and end at tonight’s', () => {
+    const items = [hotel, inn, testItem('a', 'food', '2030-01-02', undefined, at('cafe')), testItem('b', 'activity', '2030-01-03', undefined, at('museum'))]
+    expect(ways(items, '2030-01-01')).toEqual([])
+    expect(ways(items, '2030-01-02')).toEqual(['hotel>cafe', 'cafe>hotel'])
+    expect(ways(items, '2030-01-03')).toEqual(['hotel>museum', 'museum>inn'])
+    expect(dayLegs(items, '2030-01-03', places).map((l) => l.edge)).toEqual(['out', undefined])
+    expect(ways(items, '2030-01-04')).toEqual([])
+  })
+  it('stop at a timed check-in and come back at night', () => {
+    const items = [
+      testItem('a', 'activity', '2030-01-01 10:00', undefined, at('museum')),
+      { ...hotel, start: when('2030-01-01 15:00') },
+      testItem('b', 'food', '2030-01-01 19:00', undefined, at('cafe')),
+    ]
+    expect(ways(items, '2030-01-01')).toEqual(['museum>hotel', 'hotel>cafe', 'cafe>hotel'])
+    expect(dayLegs(items, '2030-01-01', places).map((l) => l.edge)).toEqual([undefined, undefined, 'back'])
+  })
+  it('go on from the arrival place, and never into a landing flight or out of one in the air', () => {
+    const flight = testItem('f', 'flight', '2030-01-03 22:00', '2030-01-04 08:00', at('port', 'far'))
+    const items = [hotel, flight, testItem('m', 'activity', '2030-01-04 12:00', undefined, at('museum'))]
+    expect(ways(items, '2030-01-03')).toEqual(['hotel>port'])
+    expect(ways(items, '2030-01-04')).toEqual(['far>museum'])
+  })
+  it('do not guess where a flight with no arrival place ends', () => {
+    const flight = testItem('f', 'flight', '2030-01-02 09:00', '2030-01-02 11:00', at('port'))
+    expect(ways([flight, testItem('m', 'activity', '2030-01-02 12:00', undefined, at('museum'))], '2030-01-02')).toEqual([])
+  })
+  it('skip plans without a place and stops at the same spot', () => {
+    const items = [testItem('a', 'food', '2030-01-02', undefined, at('cafe')), testItem('n', 'note', '2030-01-02'), testItem('b', 'food', '2030-01-02', undefined, at('cafe')), testItem('c', 'food', '2030-01-02', undefined, at('museum'))]
+    expect(ways(items, '2030-01-02')).toEqual(['cafe>museum'])
+  })
+  it('go to each of two possible stays, not from one to the other', () => {
+    const other = testItem('other', 'stay', '2030-01-01', '2030-01-02', at('inn'))
+    expect(ways([hotel, other, testItem('a', 'food', '2030-01-01', undefined, at('cafe'))], '2030-01-01')).toEqual(['cafe>hotel', 'cafe>inn'])
+  })
+})
+
+describe('Tight', () => {
+  const gaps = (...items: Item[]) => dayLegs(items, '2030-01-02', places).map((l) => l.gap)
+  const first = testItem('a', 'food', '2030-01-02 09:00', undefined, { ...at('cafe'), end: when('2030-01-02 10:00') })
+  const second = testItem('b', 'activity', '2030-01-02 10:20', undefined, at('museum'))
+  it('compares the gap between two timed plans with the travel time', () => {
+    const [leg] = dayLegs([first, second], '2030-01-02', places)
+    expect(leg.gap).toBe(20)
+    expect([isTight(leg, 21), isTight(leg, 20), isTight(leg, undefined)]).toEqual([true, false, false])
+  })
+  it('needs both times, and counts from the start of a plan with no end', () => {
+    expect(gaps(first, { ...second, start: when('2030-01-02') })).toEqual([null])
+    expect(gaps({ ...first, end: when('2030-01-02') }, second)).toEqual([80])
+  })
+  it('counts time taken by a plan with no place, but not across an untimed stop', () => {
+    const call = testItem('c', 'note', '2030-01-02 10:05', undefined, { end: when('2030-01-02 10:15') })
+    expect(gaps(first, call, second)).toEqual([5])
+  })
+  it('never judges a check-in', () => {
+    const stay = testItem('s', 'stay', '2030-01-02 10:05', '2030-01-03', at('inn'))
+    expect(gaps(first, stay)).toEqual([null])
+  })
+  it('uses real time when a flight changes zones', () => {
+    const flight = testItem('f', 'flight', '2030-01-02 09:00', undefined, { ...at('port', 'far'), end: when('2030-01-02 09:30', 'America/New_York') })
+    const next = testItem('b', 'activity', '2030-01-02 10:20', undefined, { ...at('museum'), start: when('2030-01-02 10:20', 'America/New_York') })
+    expect(gaps(flight, next)).toEqual([50])
+  })
+})
+
+it('walks under 1.5 km unless told otherwise', () => {
+  const [leg] = dayLegs([hotel, testItem('a', 'food', '2030-01-02', undefined, at('cafe'))], '2030-01-02', places)
+  expect(kmBetween(leg.from, leg.to)).toBeCloseTo(1.11, 1)
+  expect(modeOf(leg)).toBe('walk')
+  expect(modeOf({ ...leg, item: { ...leg.item, travel: { hotel_cafe: { mode: 'drive' } } } })).toBe('drive')
+  expect(modeOf({ ...leg, to: places.get('museum')! })).toBe('drive')
+})
+
+it('draws transfers by road, but not flights', () => {
+  const items = [testItem('t', 'transfer', '2030-01-02', undefined, at('port', 'inn')), testItem('f', 'flight', '2030-01-02', undefined, at('inn', 'far'))]
+  expect(transferRoutes(items, places).map((r) => r.to.id)).toEqual(['inn'])
+})
+
+it('gives a route a new id when a place or the mode changes', () => {
+  const id = routeId({ lat: 1, lng: 2 }, { lat: 3, lng: 4 }, 'drive')
+  expect(id).toBe('drive_1.00000_2.00000_3.00000_4.00000')
+  expect(routeId({ lat: 1, lng: 2.001 }, { lat: 3, lng: 4 }, 'drive')).not.toBe(id)
+})
+
+it('writes travel time', () => {
+  expect(travelText('drive', null, { minutes: 25, km: 14 })).toBe('~25 min drive · 14 km')
+  expect(travelText('walk', undefined, { minutes: 65, km: 4.32 })).toBe('~1h 5m walk · 4.3 km')
+  expect(travelText('drive', 40, { minutes: 25, km: 14 })).toBe('40 min drive')
+  expect(travelText('drive', null, undefined)).toBe('')
+})
+
+it('reads typed minutes', () => {
+  expect(['', '45', '0', '-5', '1.5', 'x', '1441'].map(parseOwnMinutes)).toEqual([null, 45, undefined, undefined, undefined, undefined, undefined])
+})
