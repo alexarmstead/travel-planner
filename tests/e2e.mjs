@@ -131,7 +131,7 @@ try {
   assert.equal(await iphone.locator('[data-day]').count(), 18)
   await iphone.getByText('Offline', { exact: true }).waitFor()
   await iphone.locator('[data-day="2030-03-30"]').getByText('City Museum').waitFor()
-  assert.ok(await iphone.getByLabel('Locked in, City Museum').isDisabled())
+  assert.ok(await iphone.getByLabel('Locked in, Museum visit').isDisabled())
   await iphone.getByText('5 min walk').waitFor()
   await iphone.getByRole('button', { name: 'Costs', exact: true }).click()
   await iphone.getByRole('button', { name: /Tour package/ }).first().waitFor()
