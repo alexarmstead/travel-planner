@@ -319,5 +319,6 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   const kept = (await stored()) + (await computer.evaluate(() => JSON.stringify(localStorage)))
   assert.ok(kept.includes('TestPlaceId02'), 'the place’s Google id is kept')
   for (const text of ['Invented', 'Test Author', '555 0100', 'photo-one']) assert.ok(!kept.includes(text), `${text} is not stored`)
+  await tab(computer, 'Plan')
   step('a place shows what Google Maps says about it, without the other map, and only its id is stored')
 }
