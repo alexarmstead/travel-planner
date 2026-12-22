@@ -56,7 +56,7 @@ export function PlacePage({ plan, place, onClose }: { plan: Planner; place: Plac
         ) : !plan.offline && (
           <section aria-label="Add to the plan" className="space-y-3 border-t border-line pt-5">
             <h3 className="font-serif text-xl">Add to the plan</h3>
-            <SlotPicker plan={plan} place={place} onDone={onClose} />
+            <SlotPicker plan={plan} place={place} hours={info.hours} onDone={onClose} />
           </section>
         )}
         <TextField label="Notes" multiline rows={2} value={place.notes} disabled={plan.offline} onSave={(notes) => save({ notes })} />
