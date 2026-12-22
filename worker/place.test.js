@@ -27,7 +27,7 @@ const full = {
   websiteUri: 'http://cellar.example/', nationalPhoneNumber: '(555) 010-0000', editorialSummary: { text: 'A quiet cellar.' },
   generativeSummary: { overview: { text: 'long '.repeat(400), languageCode: 'en' }, overviewFlagContentUri: 'https://maps.example/flag', disclosureText: { text: 'Summarized with Gemini' } },
   reviewSummary: { text: { text: 'People like it.' }, flagContentUri: 'https://maps.example/flag2', disclosureText: { text: 'Summarized with Gemini' }, reviewsUri: 'https://maps.example/reviews' },
-  photos: Array.from({ length: 9 }, (_, i) => ({ name: `places/FoundPlaceId22/photos/ph_${i}`, widthPx: 400, heightPx: 300, authorAttributions: [{ displayName: 'Ada', uri: '//maps.google.com/ada' }] })),
+  photos: Array.from({ length: 9 }, (_, i) => ({ name: `places/FoundPlaceId22/photos/ph_${i}`, widthPx: 400, heightPx: 300, googleMapsUri: 'https://maps.google.com/photo', authorAttributions: [{ displayName: 'Ada', uri: '//maps.google.com/ada' }] })),
   reservable: true, outdoorSeating: true, allowsDogs: false, servesWine: true, accessibilityOptions: { wheelchairAccessibleEntrance: true },
   parkingOptions: { freeParkingLot: true, paidStreetParking: true },
 }
@@ -74,7 +74,7 @@ it('finds a place by name with a free search, then says what to expect there', a
   expect(place.periods).toEqual([{ open: { day: 2, hour: 11, minute: 0 }, close: { day: 2, hour: 17, minute: 0 } }])
   expect(place.ai.text).toBe(full.generativeSummary.overview.text)
   expect(place.photos).toHaveLength(6)
-  expect(place.photos[0]).toEqual({ name: 'places/FoundPlaceId22/photos/ph_0', width: 400, height: 300, by: [{ name: 'Ada', url: 'https://maps.google.com/ada' }] })
+  expect(place.photos[0]).toEqual({ name: 'places/FoundPlaceId22/photos/ph_0', width: 400, height: 300, by: [{ name: 'Ada', url: 'https://maps.google.com/ada' }], mapsUrl: 'https://maps.google.com/photo' })
 })
 
 it('uses a stored id without searching, and searches when the id has gone stale', async () => {

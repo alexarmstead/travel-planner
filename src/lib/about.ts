@@ -16,6 +16,8 @@ export interface PhotoRef {
   height: number
   /** Whoever took it, who must be named wherever it shows. */
   by: { name: string; url: string }[]
+  /** The photo on Google Maps, which every photo must link to. */
+  mapsUrl?: string
 }
 
 /** What Google Maps says about a place. Shown beside the words "Google Maps", and never saved. */

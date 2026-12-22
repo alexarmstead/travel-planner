@@ -41,7 +41,8 @@ const INBOX_LIMIT = 200
 // Anything shorter is a slip of the finger, not a place name.
 const MIN_WORDS = 8
 
-const PAGE_BYTES = 600_000
+const PAGE_BYTES = 300_000
+const LONG_WORDS = 200
 const PAGE_MS = 8000
 const PAGE_HOPS = 5
 
@@ -108,8 +109,12 @@ async function inbox(uid, done, db) {
   return reply({ items: results })
 }
 
-/** What was shared: a Google Maps link first, else any other link, else the words themselves. */
+/**
+ * What was shared: a Google Maps link first, else any other link, else the words themselves.
+ * A confirmation email holds links too, but there the words are what matters.
+ */
 function sharedIn(text) {
+  if (text.replace(/https?:\/\/\S+/g, '').trim().length > LONG_WORDS) return { link: '', url: `text:${text.trim()}` }
   const maps = text.match(/https:\/\/\S+/g)?.find((l) => URL.canParse(l) && isMapsUrl(new URL(l)))
   if (maps) return { maps: true, link: maps }
   for (const found of text.match(/https?:\/\/[^\s<>"]+/g) ?? []) {
@@ -915,6 +920,7 @@ const photoRefs = (list) =>
     width: Number(photo.widthPx) || 0,
     height: Number(photo.heightPx) || 0,
     by: listOf(photo.authorAttributions, 5).map((a) => ({ name: short(a?.displayName, 120), url: webUrl(a?.uri) })).filter((a) => a.name),
+    mapsUrl: webUrl(photo.googleMapsUri),
   }))
 
 /** What Google Maps says about one place. Nothing here is kept. */

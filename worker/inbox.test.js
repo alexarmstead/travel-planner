@@ -103,3 +103,10 @@ it('refuses empty and very short shares, a missing text, and a missing database'
   expect((await shortcut({ key, text }, {})).status).toBe(503)
   expect(await waiting()).toEqual([])
 })
+
+it('keeps the words of a shared confirmation, whatever links it holds', async () => {
+  const { key } = await app('/key', 'ada')
+  const email = `Your table is booked. ${'We look forward to seeing you. '.repeat(8)} Map: https://maps.app.goo.gl/abc`
+  await shortcut({ key, text: email })
+  expect((await app('/inbox', 'ada')).items.map((i) => [i.link, i.url])).toEqual([['', `text:${email}`]])
+})
