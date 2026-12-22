@@ -4,6 +4,7 @@ import type { AssistantMemory } from '../lib/memory'
 import type { BusyFields } from '../lib/gcal'
 import type { Cost, Item, Place, RouteFields } from '../lib/types'
 
+const noSessions: (AssistantMemory & { id: string })[] = []
 const noBusy: (BusyFields & { id: string })[] = []
 
 interface Loaded<T> {
@@ -49,5 +50,5 @@ export function useRecords(tripId: string, hiddenId: string | undefined, onLost:
     [items, costs, hiddenId],
   )
   const routes = useMemo(() => new Map(legs?.records.map((r) => [r.id, r])), [legs])
-  return { ...plan, costs: costList, costsLoaded: Boolean(items && costs), busy: busy?.records ?? noBusy, memory: kept?.records.find((r) => r.id === 'memory'), routes, routesReady: Boolean(legs && !legs.fromCache) }
+  return { ...plan, costs: costList, costsLoaded: Boolean(items && costs), busy: busy?.records ?? noBusy, memory: kept?.records.find((r) => r.id === 'memory'), sessions: kept?.records ?? noSessions, routes, routesReady: Boolean(legs && !legs.fromCache) }
 }

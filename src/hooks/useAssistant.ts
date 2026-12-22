@@ -1,13 +1,11 @@
 import { useRef, useState } from 'react'
 import { askSuggestion } from '../data/worker'
-import { addNotes, recentChat, type AssistantMemory } from '../lib/memory'
+import { addNotes, listSessions, newSessionId, recentChat, sessionToSave, type ChatLine } from '../lib/memory'
 import { changeStart } from '../lib/items'
 import { candidates, currentPicks, dayInfos, fallbackPicks, movable, readMoves, readPicks, suggestRequest, type HoursMap, type Move, type Pick } from '../lib/suggest'
 import type { Place } from '../lib/types'
 import { loadHours } from './useHours'
 import type { Planner } from './usePlanner'
-
-type ChatLine = AssistantMemory['chat'][number]
 
 /**
  * The assistant for one trip: it proposes days and times for saved places, takes feedback, and remembers.
@@ -25,9 +23,22 @@ export function useAssistant(plan: Planner) {
   /** Lines said since the trip was opened and not saved yet, after the saved ones. */
   const [said, setSaid] = useState<ChatLine[]>()
   const run = useRef(0)
+  /** The chat that is open: a past one that was picked, or one begun since. Otherwise the latest. */
+  const [picked, setPicked] = useState<string>()
 
   const notes = plan.memory?.notes ?? []
-  const chat = said ?? plan.memory?.chat ?? []
+  const sessions = listSessions(plan.sessions)
+  const sessionId = picked ?? sessions[0]?.id
+  const session = sessions.find((s) => s.id === sessionId)
+  const chat = said ?? session?.chat ?? []
+  const open = (id: string | undefined) => {
+    run.current++
+    setPicked(id)
+    setSaid(id ? undefined : [])
+    setPicks(undefined)
+    setMoves([])
+    setBusy(false)
+  }
   const scope = plan.day ? [plan.day] : plan.days
   const places = candidates(plan.places, plan.allItems)
   const movers = movable(plan.allItems, scope)
@@ -56,7 +67,13 @@ export function useAssistant(plan: Planner) {
       setSkipped(new Set())
       setSaid(next)
       setBusy(false)
-      if (feedback) void plan.saveMemory({ notes: addNotes(notes, learned), chat: recentChat(next) })
+      if (!feedback) return
+      // The chat is saved under its own id; a first message begins one.
+      const id = sessionId && sessionId !== 'memory' ? sessionId : newSessionId()
+      setPicked(id)
+      void plan.saveSession(id, sessionToSave(session?.id === id ? session : undefined, next))
+      const kept = addNotes(notes, learned)
+      if (kept.length !== notes.length) void plan.saveMemory({ notes: kept, chat: plan.memory?.chat ?? [] })
     }
     try {
       const answer = await askSuggestion(feedback ? { ...request, current: currentPicks(picks ?? [], places), chat: recentChat(talk) } : request)
@@ -85,7 +102,16 @@ export function useAssistant(plan: Planner) {
     suggest: () => ask(),
     revise: (text: string) => ask(text),
     toggle: (id: string) => setSkipped((old) => new Set(old.has(id) ? [...old].filter((x) => x !== id) : [...old, id])),
-    forget: (note: string) => plan.saveMemory({ notes: notes.filter((n) => n !== note), chat: recentChat(chat) }),
+    forget: (note: string) => plan.saveMemory({ notes: notes.filter((n) => n !== note), chat: plan.memory?.chat ?? [] }),
+    sessions,
+    /** The open chat's id; empty for one that has not been saved yet. */
+    sessionId: sessions.some((s) => s.id === sessionId) ? sessionId! : '',
+    openSession: (id: string) => open(id),
+    /** Begins a chat with nothing said. It is saved with its first message. */
+    newSession: () => {
+      open(undefined)
+      setPicked(newSessionId())
+    },
     /** Puts the ticked suggestions on the calendar, and makes the ticked moves. */
     add: () => {
       for (const pick of chosen) plan.dropPlace(plan.placeMap.get(pick.placeId)!, pick.date, pick.time)

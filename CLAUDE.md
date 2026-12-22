@@ -39,7 +39,8 @@ Phase 4 is built, changed from the spec at the owner's word:
   It may also move plans already on the calendar (`movable`: not locked in, not reserved), as `moves`, so
   the talk keeps working once everything is planned. The Worker retries a failed answer in a looser format.
   Its memory is the record `assistant/memory`: lasting preferences (`notes`, sent with every request and
-  listed with a Forget button) and the latest chat. It is per trip and shared by everyone on it.
+  listed with a Forget button). Every other record under `assistant` is one chat session, with an id that
+  sorts by when it began; the tab can start a new one or reopen a past one. All per trip, shared by everyone on it.
 - Opening hours come from Google Places through the Worker's `/hours` (secret `GOOGLE_MAPS_KEY`; never ask
   for it in chat). Google allows keeping a place's id (`googleId`) but not its hours, so hours live only in
   memory (`useHours`) and show beside the words "Google Maps". `readPicks` and `fallbackPicks` both refuse

@@ -1,8 +1,38 @@
-/** What the assistant keeps for a trip: lasting preferences, and the latest of the talk. Both travelers share it. */
-export interface AssistantMemory {
-  notes: string[]
-  chat: { role: 'user' | 'assistant'; text: string }[]
+export interface ChatLine {
+  role: 'user' | 'assistant'
+  text: string
 }
+/**
+ * What the assistant keeps for a trip, shared by both travelers. The record `memory` holds the lasting
+ * preferences; every other record is one chat, under an id that sorts by when it began.
+ */
+export interface AssistantMemory {
+  notes?: string[]
+  title?: string
+  chat: ChatLine[]
+}
+export type Session = AssistantMemory & { id: string }
+
+const KEPT_LINES = 60
+export const newSessionId = (now = Date.now()) => `s${now.toString(36).padStart(9, '0')}`
+const began = (id: string) => (id.startsWith('s') ? parseInt(id.slice(1), 36) : NaN)
+const day = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
+
+/** Chats with something in them, newest first. The chat kept before there were sessions comes last. */
+export const listSessions = (records: Session[]) =>
+  records.filter((r) => r.chat?.length).sort((a, b) => Number(b.id !== 'memory') - Number(a.id !== 'memory') || b.id.localeCompare(a.id))
+
+/** "Dec 21 · Make dinner later" */
+export function sessionLabel({ id, title, chat }: Session): string {
+  const name = title || chat.find((line) => line.role === 'user')?.text || 'Chat'
+  return [Number.isNaN(began(id)) ? 'Earlier' : day.format(began(id)), name.slice(0, 48)].join(' · ')
+}
+
+/** A chat as it is saved: named after the first thing asked, and not growing without end. */
+export const sessionToSave = (old: Session | undefined, chat: ChatLine[]): AssistantMemory => ({
+  title: old?.title || chat.find((line) => line.role === 'user')?.text.slice(0, 60) || '',
+  chat: chat.slice(-KEPT_LINES),
+})
 
 export const NOTE_LIMIT = 20
 const CHAT_LIMIT = 12
@@ -18,4 +48,5 @@ export function addNotes(notes: string[], learned: unknown): string[] {
   return next.slice(-NOTE_LIMIT)
 }
 
-export const recentChat = (chat: AssistantMemory['chat']) => chat.slice(-CHAT_LIMIT)
+/** The part of a chat the assistant is sent. */
+export const recentChat = (chat: ChatLine[]) => chat.slice(-CHAT_LIMIT)

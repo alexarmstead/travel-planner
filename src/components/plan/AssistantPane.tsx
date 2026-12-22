@@ -2,6 +2,7 @@ import type { Assistant } from '../../hooks/useAssistant'
 import type { Planner } from '../../hooks/usePlanner'
 import { formatDay } from '../../lib/dates'
 import { hoursLine, knowsHours } from '../../lib/hours'
+import { sessionLabel } from '../../lib/memory'
 import { kindNames } from '../../lib/kinds'
 import { formatTime } from '../../lib/times'
 import { FromGoogle } from './PlaceHours'
@@ -16,6 +17,13 @@ export function AssistantPane({ plan, assistant }: { plan: Planner; assistant: A
   const off = plain === 503
   return (
     <section aria-label="Assistant" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8">
+      <div className="flex items-center gap-2 pt-2">
+        <select className="field select min-w-0 flex-1" aria-label="Chat" value={assistant.sessionId} disabled={busy} onChange={(e) => e.target.value && assistant.openSession(e.target.value)}>
+          {!assistant.sessionId && <option value="">New chat</option>}
+          {assistant.sessions.map((s) => <option key={s.id} value={s.id}>{sessionLabel(s)}</option>)}
+        </select>
+        <button className="btn btn-quiet shrink-0 px-3" disabled={busy || !assistant.sessionId} onClick={assistant.newSession}>New chat</button>
+      </div>
       <p className="pt-2 text-muted">{assistant.scope ? `For ${formatDay(assistant.scope)}` : 'For the whole trip'}</p>
       {!assistant.hasWork && <p className="py-4 text-muted">Save some places first.</p>}
       {off && <p className="py-2 text-sm text-muted">The assistant is not set up in Cloudflare yet (a Workers AI binding named AI). This goes by distance, kind and opening hours.</p>}

@@ -157,6 +157,8 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove 
     openTravel: ({ item, from, to }: Leg) => setSheet({ kind: 'travel', itemId: item.id, fromId: from.id, toId: to.id }),
     /** Replaces what the assistant keeps for this trip. */
     saveMemory: (memory: AssistantMemory) => assistantStore.put(trip.id, 'memory', memory).catch(onError),
+    /** Saves one chat with the assistant. */
+    saveSession: (id: string, session: AssistantMemory) => assistantStore.put(trip.id, id, session).catch(onError),
     /** Remembers a mode or typed minutes for one way, and nothing else about the plan. */
     chooseTravel: ({ item, from, to }: Leg, choice: TravelChoice) =>
       itemStore.updateEntry(trip.id, item.id, `travel.${pairKey(from, to)}`, choice).catch(onError),
