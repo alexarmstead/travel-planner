@@ -21,7 +21,7 @@ function savedShare() {
 }
 
 /** Plan on the left, map on the right. The divider starts in the middle, on the fold of an open iPhone Duo. */
-export function WideLayout({ plan, map, finder, shared, searchInput }: LayoutProps) {
+export function WideLayout({ plan, map, finder, shared, assistant, searchInput }: LayoutProps) {
   const [share, setShare] = useState(savedShare)
   const move = (next: number) => {
     setShare(clamp(next))
@@ -52,7 +52,7 @@ export function WideLayout({ plan, map, finder, shared, searchInput }: LayoutPro
       </header>
       <div className="relative flex min-h-0 flex-1">
         <section className="flex min-w-0 flex-col pr-2 pl-[env(safe-area-inset-left)]" style={{ width: `${share * 100}%` }}>
-          <Tabs plan={plan} onPick={finder.close} className="@container flex shrink-0 items-center px-4">
+          <Tabs plan={plan} onPick={finder.close} className="@container flex shrink-0 items-center overflow-x-auto px-4 [scrollbar-width:none]">
             <button className="btn btn-quiet ml-auto min-w-11 px-2" aria-label={plan.addNew.label} disabled={plan.offline} onClick={plan.addNew.open}>
               <span className="@min-[26rem]:hidden"><Icon name="plus" /></span>
               <span className="hidden @min-[26rem]:inline">{plan.addNew.label}</span>
@@ -64,7 +64,7 @@ export function WideLayout({ plan, map, finder, shared, searchInput }: LayoutPro
             <>
               {(plan.tab === 'plan' || plan.tab === 'places') && <DayStrip plan={plan} />}
               {plan.tab === 'plan' && <PlaceTray plan={plan} />}
-              <PlanPane plan={plan} finder={finder} shared={shared} />
+              <PlanPane plan={plan} finder={finder} shared={shared} assistant={assistant} />
             </>
           )}
         </section>

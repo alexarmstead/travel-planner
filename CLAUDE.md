@@ -32,10 +32,10 @@ Phase 4 is built, changed from the spec at the owner's word:
   the strip, the agenda or the time grid adds it at once (`useTrayDrag`; a finger must rest first).
 - A plan with a start time gets the usual length for its kind (`defaultMinutes`): 90 minutes for a
   restaurant, 2 hours for a winery, otherwise an hour. An edited length is kept.
-- "Suggest" asks the Worker's `/suggest`, which uses Workers AI (binding `AI`, free allowance, no key).
-  `src/lib/suggest.ts` checks every answer and has a plain fallback by distance and kind.
-  The Suggest sheet has a chat (`SuggestChat`): feedback goes back with the plan as it stands, and the
-  revised plan is checked the same way.
+- The Assistant tab (`AssistantPane`, state in `useAssistant` so it survives changing tabs) proposes days and
+  times for saved places, for the picked day or the whole trip. It asks the Worker's `/suggest`, which uses
+  Workers AI (binding `AI`, free allowance, no key). `src/lib/suggest.ts` checks every answer and has a plain
+  fallback by distance, kind and hours. Feedback typed in its chat goes back with the plan as it stands.
   Its memory is the record `assistant/memory`: lasting preferences (`notes`, sent with every request and
   listed with a Forget button) and the latest chat. It is per trip and shared by everyone on it.
 - Opening hours come from Google Places through the Worker's `/hours` (secret `GOOGLE_MAPS_KEY`; never ask

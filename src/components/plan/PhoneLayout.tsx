@@ -12,7 +12,7 @@ import { Tabs } from './Toolbar'
 const PEEK_PX = 124
 const HALF_MIN_PX = 320
 
-export function PhoneLayout({ plan, map, finder, shared, searchInput }: LayoutProps) {
+export function PhoneLayout({ plan, map, finder, shared, assistant, searchInput }: LayoutProps) {
   const area = useRef<HTMLDivElement>(null)
   const top = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ area: 600, top: 60, right: 0 })
@@ -77,7 +77,7 @@ export function PhoneLayout({ plan, map, finder, shared, searchInput }: LayoutPr
             <>
               {(plan.tab === 'plan' || plan.tab === 'places') && <DayStrip plan={plan} />}
               {plan.tab === 'plan' && <PlaceTray plan={plan} />}
-              <PlanPane plan={plan} finder={finder} shared={shared} />
+              <PlanPane plan={plan} finder={finder} shared={shared} assistant={assistant} />
             </>
           )}
         </PhoneSheet>

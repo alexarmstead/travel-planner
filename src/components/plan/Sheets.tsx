@@ -3,7 +3,6 @@ import { TripDetails } from '../TripDetails'
 import { EditCost, NewCost } from './CostSheets'
 import { EditItem, NewItem } from './ItemSheets'
 import { EditPlace, NewPlace } from './PlaceSheets'
-import { SuggestSheet } from './SuggestSheet'
 import { TableSheet } from './TableSheet'
 import { TravelSheet } from './TravelSheet'
 
@@ -26,8 +25,6 @@ export function Sheets({ plan, email, onDelete, onError }: Props) {
       return <NewItem plan={plan} start={sheet.draft} onAdd={sheet.onAdd} onClose={onClose} />
     case 'newPlace':
       return <NewPlace plan={plan} start={sheet.draft} onClose={onClose} />
-    case 'suggest':
-      return <SuggestSheet plan={plan} onClose={onClose} />
     case 'table':
       return <TableSheet plan={plan} kind={sheet.table} onClose={onClose} />
     case 'newCost':

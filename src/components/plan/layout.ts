@@ -1,4 +1,5 @@
 import type { ReactNode, RefObject } from 'react'
+import type { Assistant } from '../../hooks/useAssistant'
 import type { PlaceFinder } from '../../hooks/usePlaceFinder'
 import type { Shared } from '../../hooks/useShared'
 import type { Planner } from '../../hooks/usePlanner'
@@ -15,5 +16,6 @@ export interface LayoutProps {
   map: (padding: MapPadding) => ReactNode
   finder: PlaceFinder
   shared: Shared
+  assistant: Assistant
   searchInput: RefObject<HTMLInputElement | null>
 }

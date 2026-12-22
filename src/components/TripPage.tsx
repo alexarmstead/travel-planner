@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useRef } from 'react'
 import type { Trip } from '../data/trips'
 import type { Deletion } from '../hooks/useDelayedDelete'
 import { SIDE_BY_SIDE, useMedia } from '../hooks/useMedia'
+import { useAssistant } from '../hooks/useAssistant'
 import { usePlaceFinder } from '../hooks/usePlaceFinder'
 import { usePlanner } from '../hooks/usePlanner'
 import { useShared } from '../hooks/useShared'
@@ -41,6 +42,7 @@ export function TripPage({ email, onlyTrip, onDelete, ...options }: Props) {
 
   const finder = usePlaceFinder(plan, () => center.current?.() ?? plan.near)
 
+  const assistant = useAssistant(plan)
   const shared = useShared(plan, onlyTrip, !plan.sheet && !finder.text)
 
   const step = (by: number) => {
@@ -67,6 +69,7 @@ export function TripPage({ email, onlyTrip, onDelete, ...options }: Props) {
         searchInput={searchInput}
         finder={finder}
         shared={shared}
+        assistant={assistant}
         map={(padding) => (
           <Suspense fallback={null}>
             <MapView plan={plan} finder={finder} padding={padding} onReady={onReady} />

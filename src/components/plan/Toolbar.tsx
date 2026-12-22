@@ -11,7 +11,6 @@ export function Toolbar({ plan }: { plan: Planner }) {
     <div className="flex shrink-0 flex-wrap gap-2 px-4 py-1">
       <Choice label="View" options={views} value={plan.view} onChange={plan.setView} />
       <ShowChoice plan={plan} />
-      <button className="btn btn-quiet ml-auto px-3" aria-label="Suggest a plan" disabled={plan.offline} onClick={() => plan.setSheet({ kind: 'suggest' })}>Suggest</button>
     </div>
   )
 }
@@ -35,7 +34,7 @@ function Choice<T extends string>({ label, options, value, onChange }: {
   )
 }
 
-const tabs: Record<Tab, string> = { plan: 'Plan', places: 'Places', costs: 'Costs', overview: 'Overview' }
+const tabs: Record<Tab, string> = { plan: 'Plan', places: 'Places', costs: 'Costs', overview: 'Overview', assistant: 'Assistant' }
 
 export function Tabs({ plan, className, onPick, children }: {
   plan: Planner
@@ -48,7 +47,7 @@ export function Tabs({ plan, className, onPick, children }: {
       {(Object.keys(tabs) as Tab[]).map((tab) => (
         <button
           key={tab}
-          className="min-h-11 flex-1 border-b-2 border-transparent px-1 font-medium text-muted aria-pressed:border-accent aria-pressed:text-accent"
+          className="min-h-11 flex-1 shrink-0 border-b-2 border-transparent px-1 font-medium @max-[26rem]:px-2 @max-[26rem]:text-sm text-muted aria-pressed:border-accent aria-pressed:text-accent"
           aria-pressed={plan.tab === tab}
           onClick={() => {
             plan.setTab(tab)
