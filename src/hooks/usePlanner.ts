@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { assistant as assistantStore, items as itemStore, places as placeStore, removeItem, updateOrder } from '../data/records'
 import type { Trip } from '../data/trips'
 import { addDays, formatDay, todayIso } from '../lib/dates'
@@ -63,6 +63,9 @@ const withoutId = ({ id: _, ...fields }: Place): PlaceFields => fields
 export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove, onDone }: Options) {
   const records = useRecords(trip.id, hiddenId, onLost)
   const { placeMap } = records
+  /** The records as they are now, for an Undo that comes later. */
+  const live = useRef(records)
+  live.current = records
   const days = useMemo(() => planDays(trip.startDate, trip.endDate, records.items), [trip, records.items])
   const today = todayIso()
   const isComputer = useMedia('(min-width: 64rem)')
@@ -144,12 +147,21 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove,
     return id
   }
   /** Puts plans on the calendar at once and offers Undo. The names are for the message. */
+  /** Removes plans just added, with any price given to them since. */
+  const takeBack = (ids: string[]) => {
+    for (const id of ids) removeItem(trip.id, id, live.current.costs.filter((c) => c.itemId === id).map((c) => c.id)).catch(onError)
+  }
+  /** Puts a moved plan back, unless someone has moved it again since. */
+  const moveBack = (id: string, from: Pick<Item, 'start' | 'end'>, to: { date: string; time: string }) => {
+    const start = live.current.itemMap.get(id)?.start
+    if (start?.date === to.date && start.time === to.time) void updateItem(id, from)
+  }
   const addPlans = (plans: { fields: ItemFields; name: string }[]) => {
     const ids = plans.map(({ fields }, i) => addItem({ ...fields, sortOrder: fields.sortOrder + i }))
     const [{ fields, name }] = plans
     const when = [formatDay(fields.start.date), fields.start.time && formatTime(fields.start.time)].filter(Boolean).join(', ')
     onDone(plans.length > 1 ? `${plans.length} plans added` : `${name} added to ${when}`, () => {
-      for (const id of ids) itemStore.remove(trip.id, id).catch(onError)
+      takeBack(ids)
     })
     return ids
   }
@@ -161,8 +173,8 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove,
     return addPlans([{ name: saved.name, fields: { ...blankItem({ date, time, place: saved }, records.items), ...more } }])[0]
   }
   /** Books nights at a hotel, from a check-in day on. */
-  const scheduleStay = (place: Place, date: string, nights: number, more: Partial<ItemFields> = {}) =>
-    schedulePlace(place, date, '', { ...more, end: { date: addDays(date, nights), time: '', tz: zoneAt(place) } })
+  const scheduleStay = (place: Place, date: string, nights: number, more: Partial<ItemFields> = {}, time = '') =>
+    schedulePlace(place, date, time, { ...more, end: { date: addDays(date, nights), time: '', tz: zoneAt(place) } })
   /** What there is to know when looking for a good time. */
   const slotContext: SlotContext = { items: records.items, days, placeMap, today, now: clockNow(new Date()), busyOn }
 
@@ -186,6 +198,8 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove,
     schedulePlace,
     scheduleStay,
     addPlans,
+    takeBack,
+    moveBack,
     withId,
     slotContext,
     /** Asks when to go, with suggested times. A saved airport or station goes straight to the form, which has both ends. */

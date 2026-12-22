@@ -14,7 +14,7 @@ export function PlaceActions({ place, about }: { place: Place; about?: About }) 
     <nav aria-label="Actions" className="actions">
       <Action icon="route" label="Directions" href={directionsUrl(place)} main />
       <Action icon="pin" label="Google Maps" href={about?.mapsUrl || googleMapsUrl(place)} />
-      {about?.phone && <Action icon="phone" label="Call" href={`tel:${about.phone.replace(/[^\d+]/g, '')}`} />}
+      {about?.phone && <Action icon="phone" label="Call" href={`tel:${(about.dial || about.phone).replace(/[^\d+]/g, '')}`} />}
       {website && <Action icon="globe" label="Website" href={website} />}
       <Action icon="walk" label="Street View" href={streetViewUrl(place)} />
     </nav>

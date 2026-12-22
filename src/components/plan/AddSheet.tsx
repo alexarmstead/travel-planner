@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Planner } from '../../hooks/usePlanner'
 import { usePlanReader } from '../../hooks/usePlanReader'
 import { useSearch } from '../../hooks/useSearch'
+import { formatDay } from '../../lib/dates'
 import { blankItem } from '../../lib/draft'
 import { partyNote } from '../../lib/foundPlans'
 import { changeEndTime, itemCategory, takesReservation, typeForCategory, typeNames } from '../../lib/items'
@@ -63,7 +64,7 @@ export function AddSheet({ plan, date: startDate = '', time: startTime = '', tex
     ...place,
     id: savedId,
     // "Tasting at Long Table" says what the map does not.
-    category: place.category === 'other' && quick.kind ? itemCategory(quick.kind) : place.category,
+    category: quick.kind && (place.category === 'other' || quick.kind === 'stay') ? itemCategory(quick.kind) : place.category,
   }
   const top = results[0] && placeOf(results[0])
   const place = chosen ?? (link && !browsing ? top : undefined)
@@ -73,7 +74,10 @@ export function AddSheet({ plan, date: startDate = '', time: startTime = '', tex
     const { confirmation = '' } = quick
     return { confirmation, notes: partyNote(quick), ...(confirmation && takesReservation(type) && { reserved: true }) }
   }
-  const endOf = (fields: ItemFields) => (time && quick.endTime ? changeEndTime(fields, quick.endTime) : fields.end)
+  const endOf = (fields: ItemFields) => {
+    if (fields.type === 'stay') return quick.endDate && quick.endDate > fields.start.date ? { ...fields.end, date: quick.endDate } : fields.end
+    return time && quick.endTime ? changeEndTime(fields, quick.endTime) : fields.end
+  }
   const done = () => {
     onAdd?.()
     onClose()
@@ -228,9 +232,9 @@ export function AddSheet({ plan, date: startDate = '', time: startTime = '', tex
               )}
               {reading && <p role="status" className="py-3 text-muted">Searching…</p>}
               {nothing && (message || long) && <p role="status" className="py-2 text-muted">{message || 'No plans found in that text.'}</p>}
-              {name && nothing && !flight && <WithoutPlace plan={plan} name={name} date={date} time={time} onAdd={addBare} />}
+              {name && nothing && !flight && <WithoutPlace plan={plan} name={name} date={date} time={time} until={quick.kind === 'stay' ? quick.endDate : undefined} onAdd={addBare} />}
               {name && !nothing && !reading && (bare
-                ? <WithoutPlace plan={plan} name={name} date={date} time={time} onAdd={addBare} />
+                ? <WithoutPlace plan={plan} name={name} date={date} time={time} until={quick.kind === 'stay' ? quick.endDate : undefined} onAdd={addBare} />
                 : <button className="btn btn-quiet mt-1 -ml-4 py-1 text-left" onClick={() => setBare(true)}>Add “{name}” without a place</button>)}
             </>
           ) : (
@@ -243,14 +247,14 @@ export function AddSheet({ plan, date: startDate = '', time: startTime = '', tex
 }
 
 /** Something known by its words only. It still needs a day. */
-function WithoutPlace({ plan, name, date, time, onAdd }: { plan: Planner; name: string; date: string; time: string; onAdd: (day: string) => void }) {
+function WithoutPlace({ plan, name, date, time, until, onAdd }: { plan: Planner; name: string; date: string; time: string; until?: string; onAdd: (day: string) => void }) {
   const [picked, setPicked] = useState(plan.focusDay)
   const day = date || picked
   return (
     <div className="pt-2">
       {!date && <DayChips label="Day" days={plan.days} value={day} onChange={setPicked} />}
       <button className="btn btn-primary mt-2 w-full py-2" disabled={plan.offline} onClick={() => onAdd(day)}>
-        <span className="min-w-0 break-words">Add “{name}” without a place, {whenText(day, time)}</span>
+        <span className="min-w-0 break-words">Add “{name}” without a place, {whenText(day, time)}{until && until > day ? ` to ${formatDay(until)}` : ''}</span>
       </button>
     </div>
   )

@@ -171,3 +171,7 @@ it('gives addresses for photos, only for real photo names, and leaves out failur
   expect((await ask('/photos', {}))[0]).toBe(400)
   expect((await ask('/photos', { names }, {}))[0]).toBe(503)
 })
+
+it('does not take the shop next door for the place that was asked about', async () => {
+  expect(await ask('/place', { place: { name: 'Hilltop Bakery', address: '', lat: 38.6, lng: -122.8 } })).toEqual([200, { place: null }])
+})

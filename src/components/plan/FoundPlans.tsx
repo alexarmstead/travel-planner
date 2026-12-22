@@ -9,11 +9,13 @@ import { KindIcon } from '../Icons'
 
 const nameOf = (f: FoundPlan) => planName(f) || typeNames[f.type]
 
-/** Plans read out of a text, to be added together. Only one without a day needs a choice. */
+/** Plans read out of a text, to be added together. One without a day, or on a day outside the trip, asks for it. */
 export function FoundPlans({ plan, found, date, onDone }: { plan: Planner; found: FoundPlan[]; date?: string; onDone: () => void }) {
   const [days, setDays] = useState(() => found.map((f) => f.date || date || ''))
   const [off, setOff] = useState<number[]>([])
   const rows = found.map((f, i) => ({ f, day: days[i], on: Boolean(days[i]) && !off.includes(i) }))
+  /** Days outside the trip are said with their year, as a wrong one is easy to miss. */
+  const dayText = (day: string) => (plan.days.includes(day) ? formatDay(day) : `${formatDay(day)}, ${day.slice(0, 4)}`)
   const wanted = rows.filter((r) => r.on)
 
   const add = () => {
@@ -43,12 +45,12 @@ export function FoundPlans({ plan, found, date, onDone }: { plan: Planner; found
               <span className="kind" data-cat={itemCategory(f.type)}><KindIcon kind={itemCategory(f.type)} /></span>
               <span className="min-w-0 flex-1">
                 <span className="block font-medium break-words">{nameOf(f)}</span>
-                {lines(f, day).map((line) => <span key={line} className="block text-sm break-words text-muted">{line}</span>)}
+                {lines(f, day, dayText).map((line) => <span key={line} className="block text-sm break-words text-muted">{line}</span>)}
               </span>
             </label>
-            {!f.date && (
+            {!plan.days.includes(f.date) && (
               <select className="field select mb-2" aria-label={`Day for ${nameOf(f)}`} value={day} onChange={(e) => setDays(days.map((d, n) => (n === i ? e.target.value : d)))}>
-                <option value="">Choose a day</option>
+                {f.date ? <option value={f.date}>{dayText(f.date)}</option> : <option value="">Choose a day</option>}
                 {plan.days.map((d) => <option key={d} value={d}>{formatDay(d)}</option>)}
               </select>
             )}
@@ -56,16 +58,16 @@ export function FoundPlans({ plan, found, date, onDone }: { plan: Planner; found
         ))}
       </ul>
       <button className="btn btn-primary mt-3 w-full py-2" disabled={plan.offline || !wanted.length} onClick={add}>
-        {rows.length === 1 && rows[0].day ? `Add ${nameOf(found[0])} to ${formatDay(rows[0].day)}` : `Add ${wanted.length} to plan`}
+        {rows.length === 1 && rows[0].day ? `Add ${nameOf(found[0])} to ${dayText(rows[0].day)}` : `Add ${wanted.length} to plan`}
       </button>
     </>
   )
 }
 
-function lines(f: FoundPlan, day: string): string[] {
+function lines(f: FoundPlan, day: string, dayText: (day: string) => string): string[] {
   const last = f.endDate && f.endDate > day ? formatDay(f.endDate) : ''
   const ends = [last, f.endTime && formatTime(f.endTime)].filter(Boolean).join(', ')
-  const when = [day && [formatDay(day), f.time && formatTime(f.time)].filter(Boolean).join(', '), ends].filter(Boolean).join(' – ')
+  const when = [day && [dayText(day), f.time && formatTime(f.time)].filter(Boolean).join(', '), ends].filter(Boolean).join(' – ')
   const way = [f.atPlace?.name ?? f.from, f.toPlace?.name ?? f.to].filter(Boolean).join(' to ')
   const where = hasTwoPlaces(f.type) ? way : f.atPlace ? f.atPlace.address : f.place && `${f.place} (no place found)`
   return [when, where, f.confirmation && `Confirmation ${f.confirmation}`].filter((line): line is string => Boolean(line))

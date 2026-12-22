@@ -1,6 +1,7 @@
 import { askHours } from '../data/worker'
 import type { Hours } from '../lib/hours'
 import type { HoursMap } from '../lib/suggest'
+import { isNamed } from '../lib/results'
 import type { Place } from '../lib/types'
 
 /** Hours already asked for since the app was opened. Google does not allow keeping them longer. */
@@ -22,7 +23,7 @@ export const keepHours = (placeId: string, { periods, text, closedForGood }: Hou
  * `remember` is told each place's Google id the first time it is learned.
  */
 export async function loadHours(places: Place[], remember: (id: string, googleId: string) => void): Promise<HoursMap> {
-  const missing = places.filter((p) => !seen.has(p.id) && !unknown.has(p.id))
+  const missing = places.filter((p) => !seen.has(p.id) && !unknown.has(p.id) && isNamed(p))
   for (let i = 0; i < missing.length; i += BATCH) {
     const batch = missing.slice(i, i + BATCH)
     const found = await askHours(batch.map(({ id, name, address, lat, lng, googleId }) => ({ key: id, name, address, lat, lng, googleId })))

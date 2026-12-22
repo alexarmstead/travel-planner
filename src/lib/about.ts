@@ -38,6 +38,8 @@ export interface About extends Hours {
   /** Short facts, such as "Outdoor seating" or "Takes reservations". */
   traits: string[]
   phone: string
+  /** The number with its country code, for calling from abroad. */
+  dial?: string
   website: string
   photos: PhotoRef[]
   /** A browser key for Google's own map of the place, when one is set up. */

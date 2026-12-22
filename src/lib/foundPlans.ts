@@ -15,8 +15,12 @@ export interface FoundPlan extends Omit<ReadPlan, 'type'> {
 
 const texts = ['title', 'place', 'address', 'date', 'time', 'endDate', 'endTime', 'confirmation', 'flightNumber', 'from', 'to', 'notes', 'type'] as const
 /** Fills in whatever the Worker left out, so that a half answer is still of use. */
-export const wholePlan = (raw: Partial<ReadPlan>): ReadPlan =>
-  Object.fromEntries(texts.map((key) => [key, typeof raw[key] === 'string' ? raw[key].trim() : ''])) as unknown as ReadPlan
+export function wholePlan(raw: Partial<ReadPlan>): ReadPlan {
+  const plan = Object.fromEntries(texts.map((key) => [key, typeof raw[key] === 'string' ? raw[key].trim() : ''])) as unknown as ReadPlan
+  // A date that does not exist is no date.
+  for (const key of ['date', 'endDate'] as const) if (!isTripDate(plan[key])) plan[key] = ''
+  return plan
+}
 
 const isTime = (text: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(text)
 const others: [RegExp, ItemType][] = [

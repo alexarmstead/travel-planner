@@ -40,7 +40,7 @@ export function SlotPicker(props: Props) {
   return (
     <div>
       {place.category === 'transport' ? (
-        <button className="btn btn-primary w-full" disabled={plan.offline} onClick={() => plan.newItem({ place: plan.withId(place), date: props.date, time: props.time })}>
+        <button className="btn btn-primary w-full" disabled={plan.offline} onClick={() => plan.newItem({ place: plan.withId(place), date: props.date, time: props.time, onAdd: onDone })}>
           Add a flight or transfer
         </button>
       ) : place.category === 'stay' ? <Nights {...props} /> : <Times {...props} />}
@@ -128,14 +128,14 @@ function OtherTime({ plan, place, date, time = '', hours, onAdd }: { plan: Plann
 }
 
 /** Check-in and nights for a hotel. */
-function Nights({ plan, place, date, endDate, more, onDone }: Props) {
+function Nights({ plan, place, date, time, endDate, more, onDone }: Props) {
   const nightsFrom = (day?: string) => openNights({ ...plan.slotContext, date: day })
   const [chosen, setChosen] = useState(() => (date && endDate && endDate > date ? { date, nights: daysBetween(date, endDate) } : nightsFrom(date)))
   const { date: from, nights } = chosen
   const until = addDays(from, nights)
   const step = (by: number) => setChosen({ date: from, nights: Math.max(1, nights + by) })
   const add = () => {
-    plan.scheduleStay(place, from, nights, more)
+    plan.scheduleStay(place, from, nights, more, time)
     onDone()
   }
   return (

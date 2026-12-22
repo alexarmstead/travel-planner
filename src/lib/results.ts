@@ -40,23 +40,28 @@ const SEARCH = 'https://www.google.com/maps/search/?'
  * address, or by its coordinates for a pin that Google would not know by name.
  */
 export function googleMapsUrl({ name, address, url, lat, lng, googleId }: PlaceFields): string {
-  if (googleId) return `${SEARCH}${new URLSearchParams({ api: '1', query: name || `${lat},${lng}`, query_place_id: googleId })}`
   const link = findMapsLink(url)
   if (link) return link
+  if (googleId && isNamed({ name, address })) return `${SEARCH}${new URLSearchParams({ api: '1', query: name || `${lat},${lng}`, query_place_id: googleId })}`
   const query = address ? [name, address].filter(Boolean).join(', ') : `${lat},${lng}`
   return `${SEARCH}${new URLSearchParams({ api: '1', query })}`
 }
 
 type Stop = Pick<PlaceFields, 'name' | 'address' | 'lat' | 'lng' | 'googleId'>
-const stopText = ({ name, address, lat, lng, googleId }: Stop) => (address || googleId ? [name, address].filter(Boolean).join(', ') : `${lat},${lng}`)
+/** A pin dropped by hand has no name that Google could know, so an id found for it is some other place's. */
+export const isNamed = ({ name, address }: Pick<PlaceFields, 'name' | 'address'>) => Boolean(name && (address || name !== 'Pinned place'))
+const idOf = (stop: Stop) => (isNamed(stop) && stop.googleId) || ''
+
+/** A name alone could be anywhere, so without an address the spot itself is given. */
+const stopText = ({ name, address, lat, lng }: Stop) => (address ? [name, address].filter(Boolean).join(', ') : `${lat},${lng}`)
 
 /** Directions in Google Maps: from where the phone is, or from another place. */
 export function directionsUrl(to: Stop, { from, mode }: { from?: Stop; mode?: Mode } = {}): string {
   return `https://www.google.com/maps/dir/?${new URLSearchParams({
     api: '1',
-    ...(from && { origin: stopText(from), ...(from.googleId && { origin_place_id: from.googleId }) }),
+    ...(from && { origin: stopText(from), ...(idOf(from) && { origin_place_id: idOf(from) }) }),
     destination: stopText(to),
-    ...(to.googleId && { destination_place_id: to.googleId }),
+    ...(idOf(to) && { destination_place_id: idOf(to) }),
     ...(mode && { travelmode: mode === 'walk' ? 'walking' : 'driving' }),
   })}`
 }

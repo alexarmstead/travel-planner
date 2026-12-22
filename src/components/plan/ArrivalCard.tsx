@@ -20,7 +20,7 @@ export function ArrivalCard({ plan, shared }: { plan: Planner; shared: Shared })
     card.current?.closest('.overflow-y-auto')?.scrollTo({ top: 0 })
   }, [arrival?.key])
   if (!arrival || plan.offline) return null
-  const { key, place, when } = arrival
+  const { key, place, when, read } = arrival
   const more = shared.arrivals.length - 1
   return (
     <section ref={card} aria-label={`Just shared: ${place.name}`} className="arrival" data-cat={place.category}>
@@ -43,8 +43,8 @@ export function ArrivalCard({ plan, shared }: { plan: Planner; shared: Shared })
             <span className="font-medium tabular-nums">{bottom}</span>
           </button>
         ))}
-        <button className="arrival-slot bg-transparent!" onClick={() => plan.schedule(place, { ...when, onAdd: () => shared.planned(key) })}>
-          {place.category === 'transport' ? 'Add to a day' : place.category === 'stay' ? 'Other nights' : 'Other time'}
+        <button className="arrival-slot bg-transparent!" onClick={read ?? (() => plan.schedule(place, { ...when, onAdd: () => shared.planned(key) }))}>
+          {read ? 'Add booking' : place.category === 'transport' ? 'Add to a day' : place.category === 'stay' ? 'Other nights' : 'Other time'}
         </button>
       </div>
     </section>
@@ -52,8 +52,8 @@ export function ArrivalCard({ plan, shared }: { plan: Planner; shared: Shared })
 }
 
 /** The best times, one tap each. A time given by the shared page itself stands alone. */
-function offers(plan: Planner, { place, when }: Arrival) {
-  if (place.category === 'transport') return []
+function offers(plan: Planner, { place, when, read }: Arrival) {
+  if (read || place.category === 'transport') return []
   if (place.category === 'stay') {
     const { date, nights } = openNights({ ...plan.slotContext, date: when?.date })
     const [top, bottom] = [formatDay(date), nightsText(nights)]

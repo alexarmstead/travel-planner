@@ -29,6 +29,8 @@ export interface Arrival {
   key: string
   place: Place
   when?: When
+  /** Set for a booking: opens it to be read in full. */
+  read?: () => void
 }
 
 /** A shared email or note arrives as an address of this made-up kind. */
@@ -120,7 +122,7 @@ export function useShared(plan: Planner, onlyTrip: boolean, idle: boolean) {
       const text = textOf(shared)
       const days = latest.current.plan.days
       if (text || !findMapsLink(shared.url)) {
-        const result = text ? await fromText(text, days, near, abort.signal) : await placesFromPage(shared.url, near, abort.signal)
+        const result = text ? await fromText(text, days, latest.current.plan.today, near, abort.signal) : await placesFromPage(shared.url, near, abort.signal)
         // A page is read once, unless it told nothing.
         if (result.found.length) known.current.set(shared.id, result)
         return result
@@ -161,7 +163,10 @@ export function useShared(plan: Planner, onlyTrip: boolean, idle: boolean) {
   const arrivals: Arrival[] = [
     ...arrived.flatMap(({ id, when }) => (wanted.has(id) ? [{ key: id, place: wanted.get(id)!, when }] : [])),
     // Not surely the right place, but close enough to the trip to ask about.
-    ...waiting.flatMap(({ id, place, when }) => (place && isNear(place, plan.near) ? [{ key: id, place: { ...place, id: '' }, when }] : [])),
+    ...waiting.flatMap((item) => (item.place && isNear(item.place, plan.near)
+      // A booking holds more than a place and a time, so it is read in full before anything is added.
+      ? [{ key: item.id, place: { ...item.place, id: '' }, when: item.when, ...(textOf(item) && { read: () => addToDay(item) }) }]
+      : [])),
   ].filter((a) => !passed.includes(a.key))
   /** Puts an arrival aside. A saved place stays saved, and one still waiting stays in the Places list. */
   const pass = (key: string) => setPassed((keys) => [...keys, key])
@@ -175,8 +180,8 @@ export function useShared(plan: Planner, onlyTrip: boolean, idle: boolean) {
 }
 
 /** A booking or a note usually names its place. The rest of it is read once it is added. */
-async function fromText(text: string, days: string[], near: Near | undefined, signal: AbortSignal): Promise<LinkPlaces> {
-  const { query, date, time } = readQuick(text, days, days[0])
+async function fromText(text: string, days: string[], today: string, near: Near | undefined, signal: AbortSignal): Promise<LinkPlaces> {
+  const { query, date, time } = readQuick(text, days, today)
   const found = query.length > 2 && query.length < 80 ? await searchPlaces(query, near, signal) : []
   return { text: query.length < 80 ? query : '', found, exact: false, when: date ? { date, time } : undefined }
 }

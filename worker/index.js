@@ -19,7 +19,7 @@ const HOURS_FIELDS = ['id', 'location', 'businessStatus', 'regularOpeningHours.p
 // Everything a person may want to know before going. One call, at Google's highest price for a place, so only when a person opens it.
 const ABOUT_FIELDS = [
   ...HOURS_FIELDS, 'displayName', 'primaryTypeDisplayName', 'googleMapsUri', 'rating', 'userRatingCount', 'priceLevel', 'priceRange',
-  'websiteUri', 'nationalPhoneNumber', 'editorialSummary', 'generativeSummary', 'reviewSummary', 'photos',
+  'websiteUri', 'nationalPhoneNumber', 'internationalPhoneNumber', 'editorialSummary', 'generativeSummary', 'reviewSummary', 'photos',
   'reservable', 'outdoorSeating', 'liveMusic', 'goodForGroups', 'goodForChildren', 'allowsDogs', 'servesWine', 'servesCocktails',
   'servesVegetarianFood', 'servesBrunch', 'accessibilityOptions', 'parkingOptions',
 ]
@@ -507,8 +507,11 @@ async function readPlans(given, tripDays, ai) {
   }
   const day = (value) => {
     if (!isRealDay(value)) return ''
-    // With no year in the text, the trip says which one is meant.
-    return text.includes(value.slice(0, 4)) ? value : days.find((d) => d.slice(5) === value.slice(5)) ?? (days[0] ?? value).slice(0, 4) + value.slice(4)
+    // A day of the trip is what is meant, whatever year stands at the foot of the email.
+    const onTrip = days.includes(value) ? value : days.find((d) => d.slice(5) === value.slice(5))
+    if (onTrip || text.includes(value.slice(0, 4))) return onTrip ?? value
+    const likely = (days[0] ?? value).slice(0, 4) + value.slice(4)
+    return isRealDay(likely) ? likely : ''
   }
   const plans = listOf(answer.plans, 8).map((p) => {
     const [place, flightNumber] = [short(p?.place, 120).trim(), quoted(p?.flightNumber, 12)]
@@ -821,6 +824,16 @@ const nameSearch = (p) => JSON.stringify({
 /** A namesake in another town is not this place. */
 const isHere = (found, p) =>
   Math.hypot((found?.location?.latitude - p.lat) * 111, (found?.location?.longitude - p.lng) * 111 * Math.cos((p.lat * Math.PI) / 180)) < 1.5
+/** Words that say what a place is, not which one. */
+const COMMON = /^(the|and|of|at|in|bar|cafe|restaurant|winery|wines?|vineyards?|cellars?|estate|hotel|inn|house|tasting|room|kitchen)$/
+/** Whether two names share a word that means something. Google's best guess can be the shop next door. */
+function alike(found, asked) {
+  const words = (name) => short(name, 120).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+  const [a, b] = [words(found), words(asked)]
+  if (!a.length) return true
+  const telling = b.filter((w) => !COMMON.test(w))
+  return (telling.length ? telling : b).some((w) => a.includes(w)) || a.join('') === b.join('')
+}
 const readPeriods = (hours) =>
   listOf(hours?.periods, 30).map((period) => ({ open: clockPoint(period?.open), close: clockPoint(period?.close) ?? undefined })).filter((period) => period.open)
 const readWeek = (hours) => listOf(hours?.weekdayDescriptions, 7).map((line) => short(line, 120))
@@ -945,7 +958,7 @@ async function about(asked, key, embedKey) {
     id = short(search.data.places?.[0]?.id, 200)
     if (!isPlaceId(id)) return reply({ place: null })
     found = await details(id)
-    if (found.data && !isHere(found.data, asked)) return reply({ place: null })
+    if (found.data && !(isHere(found.data, asked) && alike(found.data.displayName?.text, asked.name))) return reply({ place: null })
   }
   const p = found.data
   // 400 and 404 are how Google says it does not know an id. The app takes a 404 from here to mean an old Worker.
@@ -967,6 +980,7 @@ async function about(asked, key, embedKey) {
       reviews: reviews && reviewsUrl ? { ...reviews, url: reviewsUrl } : undefined,
       traits: traitsOf(p),
       phone: short(p.nationalPhoneNumber, 40),
+      dial: short(p.internationalPhoneNumber, 40) || undefined,
       website: webUrl(p.websiteUri, { insecure: true }),
       photos: photoRefs(p.photos),
       periods: readPeriods(p.regularOpeningHours),

@@ -169,6 +169,14 @@ describe('pasted text', () => {
     expect(JSON.parse(AI.run.mock.calls[0][1].messages[1].content)).toEqual({ tripDays: ['2030-01-01', '2030-01-02'], text: email })
   })
 
+  it('takes the day of the trip over a year in the small print, and drops a day that year does not have', async () => {
+    const days = ['2027-04-08', '2027-04-09']
+    const dates = async (date, text) => (await read({ text, days }, saying({ plans: [{ ...plan, date, endDate: '' }] })))[1].plans[0].date
+    expect(await dates('2026-04-09', 'April 9 at 7:30 PM. Copyright 2026')).toBe('2027-04-09')
+    expect(await dates('2026-05-01', 'May 1, 2026')).toBe('2026-05-01')
+    expect(await dates('2028-02-29', 'February 29')).toBe('')
+  })
+
   it('checks every field, and drops numbers the text does not hold', async () => {
     const wild = { type: 'party', title: 'x'.repeat(500), place: 7, date: '2030-02-30', time: '25:00', endTime: 'late', confirmation: 'ZZZ999', flightNumber: 'QQ9', notes: { a: 1 }, extra: 1 }
     const { plans } = (await read({ text: email, days: [] }, saying({ plans: [wild, {}, null, ...Array(20).fill(plan)] })))[1]

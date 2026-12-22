@@ -23,7 +23,10 @@ it('links to Google Maps by name, by coordinates, or by the shared link', () => 
 
 it('opens a known place by its Google id, and routes a day in Google Maps without dropping stops', () => {
   const at = (name: string, more = {}) => ({ name, address: `${name} St`, lat: 1, lng: 2, category: 'food' as const, url: '', notes: '', ...more })
-  expect(new URL(googleMapsUrl(at('Cafe', { googleId: 'abc', url: 'https://maps.app.goo.gl/x' }))).searchParams.get('query_place_id')).toBe('abc')
+  expect(new URL(googleMapsUrl(at('Cafe', { googleId: 'abc' }))).searchParams.get('query_place_id')).toBe('abc')
+  expect(googleMapsUrl(at('Cafe', { googleId: 'abc', url: 'https://maps.app.goo.gl/x' }))).toBe('https://maps.app.goo.gl/x')
+  expect(new URL(dayRouteUrls([at('Pin', { address: '', googleId: 'abc' }), at('B')])[0]).searchParams.get('origin')).toBe('1,2')
+  expect(directionsUrl(at('Pinned place', { address: '', googleId: 'abc' }))).not.toContain('abc')
   const way = new URL(directionsUrl(at('Cafe', { googleId: 'abc' }), { from: at('Inn'), mode: 'walk' })).searchParams
   expect([way.get('origin'), way.get('destination_place_id'), way.get('travelmode')]).toEqual(['Inn, Inn St', 'abc', 'walking'])
   expect(dayRouteUrls([at('A')])).toEqual([])

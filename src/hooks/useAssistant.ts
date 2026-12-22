@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import { items as itemStore } from '../data/records'
 import { searchPlaces } from '../data/search'
 import { askSuggestion, type RawIdea } from '../data/worker'
 import { checkLines, tripChecks, type TightWay } from '../lib/checks'
@@ -274,12 +273,12 @@ export function useAssistant(plan: Planner) {
         const item = plan.itemMap.get(move.itemId)
         if (!item) return []
         void plan.updateItem(item.id, changeStart(item, { ...item.start, date: move.date, time: move.time }))
-        return [{ id: item.id, start: item.start, end: item.end }]
+        return [{ id: item.id, from: { start: item.start, end: item.end }, to: move }]
       })
       const { line } = proposal
       const undo = () => {
-        for (const id of added) void itemStore.remove(plan.trip.id, id).catch(() => undefined)
-        for (const { id, ...times } of before) void plan.updateItem(id, times)
+        plan.takeBack(added)
+        for (const { id, from, to } of before) plan.moveBack(id, from, to)
         setProposal((p) => (p?.picks === proposal.picks ? { ...p, undo: undefined } : p))
         if (now.current.sessionId === sessionId) markDone(now.current.chat, line, false)
       }

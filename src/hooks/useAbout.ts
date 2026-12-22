@@ -4,6 +4,7 @@ import { loadWiki, knownWiki } from '../data/wiki'
 import type { About, PhotoRef } from '../lib/about'
 import type { Hours } from '../lib/hours'
 import type { Place, PlaceFields } from '../lib/types'
+import { isNamed } from '../lib/results'
 import type { WikiPage } from '../lib/wiki'
 import { keepHours, loadHours } from './useHours'
 
@@ -26,6 +27,8 @@ let old = false
 function loadAbout(place: Place, remember: Remember): Promise<About | null> {
   const known = seen.get(place.id)
   if (known !== undefined) return Promise.resolve(known)
+  if (!isNamed(place)) seen.set(place.id, null)
+  if (!isNamed(place)) return Promise.resolve(null)
   const asked = busy.get(place.id) ?? askAbout(place).then((about) => {
     seen.set(place.id, about)
     if (!about) return about
