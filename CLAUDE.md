@@ -43,7 +43,7 @@ Phase 4 is built, changed from the spec at the owner's word:
   (`withoutClashes`). An idea shows only when the map search finds that very place near the trip (`src/lib/ideas.ts`).
   Without an answer, `localReply` says what it can: an arrangement by `fallbackPicks`, free time, or the checks.
   Its memory is the record `assistant/memory`: lasting preferences (`notes`, sent with every request, listed under
-  the bookmark with a Forget button; "Remember: …" adds one). Every other record under `assistant` is one chat
+  the note button with a Forget button; "Remember: …" adds one). Every other record under `assistant` is one chat
   session, with an id that sorts by when it began. A line may hold its proposal in words (`plan`), never opening
   hours, because Google does not allow keeping them. All per trip, shared by everyone on it.
 - Opening hours come from Google Places through the Worker's `/hours` (secret `GOOGLE_MAPS_KEY`; never ask

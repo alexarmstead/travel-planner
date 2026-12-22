@@ -56,7 +56,7 @@ export function AssistantPane({ plan, assistant }: { plan: Planner; assistant: A
 
   const chips = assistant.untouched && !phase && asks.length > 0 && !text && (
     <div role="group" aria-label="Ideas to ask" className={`flex shrink-0 gap-1.5 overflow-x-auto pt-1.5 [scrollbar-width:none] ${short ? '-mx-4 px-4' : 'px-3'}`}>
-      {asks.map((ask) => <button key={ask} className="chip max-w-none font-medium text-accent" disabled={plan.offline} onClick={() => send(ask)}>{ask}</button>)}
+      {asks.map((ask) => <button key={ask} className="ask" disabled={plan.offline} onClick={() => send(ask)}>{ask}</button>)}
     </div>
   )
 
@@ -71,7 +71,7 @@ export function AssistantPane({ plan, assistant }: { plan: Planner; assistant: A
           <option value="">Whole trip</option>
           {plan.days.map((d) => <option key={d} value={d}>{formatDay(d)}</option>)}
         </select>
-        <button className="btn btn-quiet w-11 shrink-0 px-0" aria-label="Remembered" title="Remembered" aria-expanded={showNotes} onClick={() => setShowNotes(!showNotes)}><Icon name="bookmark" className="size-5" /></button>
+        <button className="btn btn-quiet w-11 shrink-0 px-0" aria-label="Remembered" title="Remembered" aria-expanded={showNotes} onClick={() => setShowNotes(!showNotes)}><Icon name="note" className="size-5" /></button>
         <button className="btn btn-quiet w-11 shrink-0 px-0" aria-label="New chat" title="New chat" disabled={Boolean(phase) || !assistant.sessionId} onClick={() => { assistant.newSession(); setShowNotes(false) }}><Icon name="edit" className="size-5" /></button>
       </header>
 
@@ -107,7 +107,7 @@ export function AssistantPane({ plan, assistant }: { plan: Planner; assistant: A
                   <span className="sr-only">{line.role === 'user' ? 'You: ' : 'Assistant: '}</span>
                   {line.role === 'user' ? <p className="said ml-auto w-fit max-w-[85%] rounded-2xl px-3.5 py-2 whitespace-pre-line">{line.text}</p> : <p className="whitespace-pre-line">{line.text}</p>}
                   {proposal?.line === i ? <ProposalCard plan={plan} assistant={assistant} proposal={proposal} latest={i === chat.length - 1} sticky={!short} /> : <Proposed line={line} />}
-                  {line.kept && <p className="flex items-start gap-1.5 pt-1.5 text-sm text-muted"><Icon name="bookmark" className="mt-0.5 size-4" /><span className="min-w-0 break-words">{line.kept.join(' · ')}</span></p>}
+                  {line.kept && <p className="flex items-start gap-1.5 pt-1.5 text-sm text-muted"><Icon name="note" className="mt-0.5 size-4" /><span className="min-w-0 break-words">{line.kept.join(' · ')}</span></p>}
                 </li>
               ))}
             </ul>

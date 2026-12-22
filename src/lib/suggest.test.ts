@@ -147,7 +147,7 @@ it('tells a newer Worker more, but no prices, emails, confirmation numbers or Go
   const bistro = { ...map.get('bistro')!, address: '1 Example St', notes: 'Patio. Booking ref: XY9876', googleId: 'secret-id' }
   const walk = items[2]
   const sent = suggestRequest(days, [bistro], undefined, [walk], {
-    trip: { name: 'Test', travelerNames: ['Ada'], notes: 'Paid 300 USD' }, items: new Map(items.map((i) => [i.id, i])), places: map, gaps: [], checks: ['x'],
+    trip: { name: 'Test', travelerNames: ['Ada'], notes: 'Paid 300 USD' }, items: new Map(items.map((i) => [i.id, i])), places: map, gaps: [], checks: ['x'], ideas: true,
   })
   expect(sent.places[0]).toMatchObject({ address: '1 Example St', notes: 'Patio.' })
   expect(sent.days[1].plans).toEqual([{ time: '19:00', title: 'walk', id: 'm1', minutes: 60, kind: 'Activity', status: 'tentative' }])

@@ -12,6 +12,10 @@ import type { Place } from './types'
 export const toRemember = (text: string) =>
   text.match(/^\s*remember(?:\s+that)?\s*[:–—-]\s*(\S[\s\S]*)$/i)?.[1].trim().replace(/^\p{Ll}/u, (letter) => letter.toUpperCase())
 
+/** Whether a message asks for something that is not saved yet. With nothing saved, everything does. */
+export const wantsIdeas = (text: string, places: Place[]) =>
+  !places.length || /\b(ideas?|find|new|recommend\w*|somewhere|something|anything|else|where|what (should|could|can))\b/i.test(text)
+
 /** "Saturday", or "Sat, Apr 10" on a trip long enough to have two. */
 export const dayName = (date: string, days: string[]) => (days.length <= 7 ? weekdayName(date) : formatDay(date))
 

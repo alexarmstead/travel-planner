@@ -8,7 +8,6 @@ import { CostsPane } from './CostsPane'
 import { Overview } from './Overview'
 import { PlacesList } from './PlacesList'
 import { TimeGrid } from './TimeGrid'
-import { Toolbar } from './Toolbar'
 
 /** The calendar, the places or the costs, whichever tab is open. */
 export function PlanPane({ plan, finder, shared, assistant }: { plan: Planner; finder: PlaceFinder; shared: Shared; assistant: Assistant }) {
@@ -16,12 +15,5 @@ export function PlanPane({ plan, finder, shared, assistant }: { plan: Planner; f
   if (plan.tab === 'costs') return <CostsPane plan={plan} />
   if (plan.tab === 'assistant') return <AssistantPane plan={plan} assistant={assistant} />
   if (plan.tab === 'overview') return <Overview plan={plan} />
-  // The agenda scrolls its toolbar away, which leaves small screens more room.
-  if (plan.view === 'agenda') return <Agenda plan={plan} />
-  return (
-    <>
-      <Toolbar plan={plan} />
-      <TimeGrid plan={plan} />
-    </>
-  )
+  return plan.view === 'agenda' ? <Agenda plan={plan} /> : <TimeGrid plan={plan} />
 }

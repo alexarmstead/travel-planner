@@ -1,6 +1,7 @@
 import { LngLat, Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl, type GeoJSONSource, type PaddingOptions } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
+import { kindSvg } from '../Icons'
 import type { Pin } from '../../lib/pins'
 import type { Result } from '../../lib/results'
 import type { LatLng, Place, PlaceFields } from '../../lib/types'
@@ -9,10 +10,31 @@ setWorkerUrl(workerUrl)
 
 export const styleFor = (dark: boolean) => `https://tiles.openfreemap.org/styles/${dark ? 'dark' : 'positron'}`
 
+/** The map in the app's own colors: paper, sage and a gray-green sea, so the plan's pins stand out. */
+const tints = {
+  light: { background: '#f5f6f1', water: '#cdd9d3', waterway: '#cdd9d3', park: '#dfe5cd', landcover: '#e6ebd9', landuse: '#f0f2ea' },
+  dark: { background: '#1b1f16', water: '#10160f', waterway: '#10160f', park: '#27301b', landcover: '#222a19', landuse: '#1f2419' },
+}
+export function setLook(map: MapLibreMap, dark: boolean) {
+  const tint: Record<string, string> = tints[dark ? 'dark' : 'light']
+  map.setStyle(styleFor(dark), {
+    diff: false,
+    transformStyle: (_, style) => ({
+      ...style,
+      layers: style.layers.map((layer) => {
+        const color = tint[layer.type === 'background' ? 'background' : (('source-layer' in layer && layer['source-layer']) || '')]
+        if (!color) return layer
+        if (layer.type === 'background') return { ...layer, paint: { ...layer.paint, 'background-color': color } }
+        if (layer.type === 'fill') return { ...layer, paint: { ...layer.paint, 'fill-color': color } }
+        return layer.type === 'line' ? { ...layer, paint: { ...layer.paint, 'line-color': color } } : layer
+      }),
+    }),
+  })
+}
+
 export function createMap(container: HTMLElement, dark: boolean): MapLibreMap {
   const map = new MapLibreMap({
     container,
-    style: styleFor(dark),
     center: [0, 20],
     zoom: 1,
     minZoom: -1,
@@ -25,6 +47,7 @@ export function createMap(container: HTMLElement, dark: boolean): MapLibreMap {
     pitchWithRotate: false,
     attributionControl: { compact: false },
   })
+  setLook(map, dark)
   map.touchZoomRotate.disableRotation()
   if (matchMedia('(pointer: fine)').matches) map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
   // Without a connection the tiles fail one by one; the pins still work.
@@ -89,7 +112,9 @@ function addPin(map: MapLibreMap, place: PlaceFields, { text, label, kind, selec
   element.dataset.cat = place.category
   element.dataset.kind = kind
   if (selected) element.dataset.selected = ''
-  element.appendChild(document.createElement('span')).textContent = text
+  const face = element.appendChild(document.createElement('span'))
+  if (text) face.textContent = text
+  else face.innerHTML = kindSvg(place.category)
   element.addEventListener('click', (e) => {
     e.stopPropagation()
     onPick()

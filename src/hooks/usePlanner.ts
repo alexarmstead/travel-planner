@@ -179,7 +179,7 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove,
     openAdd: (at: { date?: string; time?: string } = {}) => setSheet({ kind: 'add', ...at }),
     newItemFrom,
     /** What the header's "new" button makes: a cost beside the costs, otherwise a plan. */
-    addNew: tab === 'costs' ? { label: 'New cost', open: () => setSheet({ kind: 'newCost' }) } : { label: 'Add', open: () => setSheet({ kind: 'add', date: day || undefined }) },
+    addNew: tab === 'costs' ? { label: 'New cost', open: () => setSheet({ kind: 'newCost' }) } : { label: 'Add to the plan', open: () => setSheet({ kind: 'add', date: day || undefined }) },
     openTravel: ({ item, from, to }: Leg) => setSheet({ kind: 'travel', itemId: item.id, fromId: from.id, toId: to.id }),
     /** Replaces what the assistant keeps for this trip. */
     saveMemory: (memory: AssistantMemory) => assistantStore.put(trip.id, 'memory', memory).catch(onError),

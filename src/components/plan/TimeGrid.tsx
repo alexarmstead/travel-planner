@@ -36,7 +36,8 @@ export function TimeGrid({ plan }: { plan: Planner }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col select-none">
       <div className="grid max-h-1/2 shrink-0 gap-y-0.5 overflow-y-auto border-b border-line pr-2 [scrollbar-gutter:stable]" style={columns}>
-        {days.map((day, i) => (
+        {/* One day alone is already named in the row of days above. */}
+        {days.length > 1 && days.map((day, i) => (
           <button
             key={day}
             className={`row-start-1 flex min-h-11 flex-col items-center justify-center rounded-lg leading-tight ${day === plan.day ? 'bg-line/60 font-semibold' : ''} ${day === plan.today ? 'text-accent' : ''}`}

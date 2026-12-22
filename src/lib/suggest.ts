@@ -78,6 +78,8 @@ export interface RequestExtras {
   places: Map<string, Place>
   gaps: Gap[]
   checks: string[]
+  /** Whether places that are not saved yet are welcome. */
+  ideas?: boolean
 }
 
 /** Takes out what is nobody's business but the travelers': emails, prices and confirmation numbers. */
@@ -147,7 +149,7 @@ export function suggestRequest(days: DayInfo[], places: Place[], hours: HoursMap
       trip: { name: extras.trip.name, travelers: extras.trip.travelerNames, notes: clean(extras.trip.notes).slice(0, 400) },
       gaps: extras.gaps.slice(0, 30),
       checks: extras.checks.slice(0, 15),
-      ideas: true,
+      ...(extras.ideas && { ideas: true }),
     }),
   }
 }

@@ -10,7 +10,7 @@ import { kindFrom, pickIdea } from '../lib/ideas'
 import { changeStart } from '../lib/items'
 import { addNotes, chatToSend, listSessions, newSessionId, sessionToSave, type ChatLine } from '../lib/memory'
 import { findSaved } from '../lib/photon'
-import { localReply, toRemember } from '../lib/reply'
+import { localReply, toRemember, wantsIdeas } from '../lib/reply'
 import {
   candidates, clean, currentPicks, dayInfos, fallbackPicks, movable, readMoves, readPicks, suggestRequest, withoutClashes, type HoursMap, type Move, type Pick,
 } from '../lib/suggest'
@@ -173,7 +173,7 @@ export function useAssistant(plan: Planner) {
 
     try {
       const request = suggestRequest(days, places, known, movers, {
-        trip: plan.trip, items: plan.itemMap, places: plan.placeMap, gaps, checks: checkLines(checks).map(clean),
+        trip: plan.trip, items: plan.itemMap, places: plan.placeMap, gaps, checks: checkLines(checks).map(clean), ideas: wantsIdeas(text, places),
       })
       const bare = text === FIRST && talk.length === 1
       const answer = await askSuggestion({

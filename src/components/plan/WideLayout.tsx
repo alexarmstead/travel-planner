@@ -1,13 +1,14 @@
 import { useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { formatRange } from '../../lib/dates'
+import { countdown } from '../../lib/next'
 import { Icon } from '../Icons'
 import { DayStrip } from './DayStrip'
 import type { LayoutProps } from './layout'
-import { PlaceTray } from './PlaceTray'
+import { NextUp } from './NextUp'
 import { PlanPane } from './PlanPane'
 import { SearchBox } from './SearchBox'
 import { SearchResults } from './SearchResults'
-import { Tabs } from './Toolbar'
+import { PlanBar, Tabs } from './Toolbar'
 
 const SAVED = 'divider'
 const clamp = (share: number) => Math.min(0.75, Math.max(0.3, share))
@@ -39,13 +40,14 @@ export function WideLayout({ plan, map, finder, shared, assistant, searchInput }
     if (e.key === 'ArrowRight') move(share + 0.05)
   }
 
+  const soon = countdown(plan.trip.startDate, plan.trip.endDate, plan.today)
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="z-20 flex shrink-0 items-center gap-2 border-b border-line bg-ground pt-[calc(var(--safe-top)+0.375rem)] pr-[calc(env(safe-area-inset-right)+0.5rem)] pb-1.5 pl-[calc(env(safe-area-inset-left)+0.25rem)]">
         <a href="#/trips" aria-label="All trips" className="btn btn-quiet w-11 px-0"><Icon name="back" /></a>
         <div className="min-w-0 flex-1">
           <h1 className="truncate font-serif text-2xl leading-tight">{plan.trip.name || 'Untitled trip'}</h1>
-          <p className="truncate text-sm text-muted">{formatRange(plan.trip.startDate, plan.trip.endDate)}</p>
+          <p className="truncate text-sm text-muted">{[soon, formatRange(plan.trip.startDate, plan.trip.endDate)].filter(Boolean).join(', ')}</p>
         </div>
         <div className="flex w-1/2 max-w-xl"><SearchBox finder={finder} offline={plan.offline} input={searchInput} /></div>
         <button className="btn btn-quiet px-3" onClick={() => plan.setSheet({ kind: 'trip' })}>Details</button>
@@ -53,9 +55,9 @@ export function WideLayout({ plan, map, finder, shared, assistant, searchInput }
       <div className="relative flex min-h-0 flex-1">
         <section className="flex min-w-0 flex-col pr-2 pl-[env(safe-area-inset-left)]" style={{ width: `${share * 100}%` }}>
           <Tabs plan={plan} onPick={finder.close} className="@container flex shrink-0 items-center overflow-x-auto px-4 [scrollbar-width:none]">
-            <button className="btn btn-quiet ml-auto min-w-11 px-2" aria-label={plan.addNew.label} disabled={plan.offline} onClick={plan.addNew.open}>
+            <button className="btn btn-primary my-1 ml-auto min-w-11 rounded-full px-3" aria-label={plan.addNew.label} disabled={plan.offline} onClick={plan.addNew.open}>
               <span className="@min-[26rem]:hidden"><Icon name="plus" /></span>
-              <span className="hidden @min-[26rem]:inline">{plan.addNew.label}</span>
+              <span className="hidden @min-[26rem]:inline">Add</span>
             </button>
           </Tabs>
           {finder.active ? (
@@ -63,7 +65,8 @@ export function WideLayout({ plan, map, finder, shared, assistant, searchInput }
           ) : (
             <>
               {(plan.tab === 'plan' || plan.tab === 'places') && <DayStrip plan={plan} />}
-              {plan.tab === 'plan' && <PlaceTray plan={plan} />}
+              {plan.tab === 'plan' && <NextUp plan={plan} />}
+              {plan.tab === 'plan' && <PlanBar plan={plan} />}
               <PlanPane plan={plan} finder={finder} shared={shared} assistant={assistant} />
             </>
           )}
