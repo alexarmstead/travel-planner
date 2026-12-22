@@ -14,6 +14,12 @@ status toggle. Short `maps.app.goo.gl` links go through the Cloudflare Worker, w
 is in `src/workerConfig.ts`. The owner deploys `worker/index.js` by pasting it into the
 Cloudflare editor, so tell them whenever it changes. Phase 3 adds `/route` to it.
 
+Decided for phase 4, replacing the spec's one-way Google Calendar button: sync runs by itself,
+always. Trip plans go to their own Google calendar, and each person's Google events on the
+trip dates show in the trip, read-only, to everyone on it. Prices still never leave the app.
+A browser-only sign-in lapses after about an hour, so this needs the Worker to hold each
+person's Google permission, and the Google consent screen set to "In production".
+
 ## Working here
 
 - `npm test` runs unit tests. `npm run test:emulator` runs the rules tests and the
