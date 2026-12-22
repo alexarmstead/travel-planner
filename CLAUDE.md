@@ -60,6 +60,29 @@ The owner has it working on an iPhone. Google offers no way to read saved Google
 `deleteTrip` in `src/data/trips.ts` lists the collections it removes.
 Offered but not built: a "Search here" button on the map, importing Google Takeout lists.
 
+## Overnight brief (from the owner, Dec 2026)
+
+The owner asked for an unattended run to improve the app, with no questions asked of them. Their words:
+"it feels generic and basic. I want it to be an intuitive utility where I have to enter less information and
+simply share a resource and add it to my calendar more seamlessly. Less manual input fields and more
+information about the places that can describe what we can expect for each place."
+
+- Focus: look and feel; the assistant's quality; Google Maps woven in, so its links do not read like any
+  other link and a place shows what to expect there.
+- Freedom: free to redesign screens and flows. Keep white and dark olive, the token colors, both iPhones,
+  every iPhone Duo size, and the no-explainer-text rule. Do not remove a feature the owner asked for.
+- Deploying: push to `main` whenever all tests pass. Small commits, so a bad one is easy to revert.
+- The owner pastes Worker code by hand and will not be there. Every app change must keep working with the
+  Worker as deployed at the start of the run (compare `git log -- worker/index.js`). New Worker features
+  must fail soft in the app. Hand over one final `worker/index.js` at the end, with any new secret or binding.
+- The run cannot reach Cloudflare, Google, openrouteservice or a real iPhone. Say plainly what was only
+  tested against stand-ins.
+- Google Places content may be shown only with "Google Maps" beside it and may not be stored, except place
+  ids. Check Google's current policy before showing photos, ratings or summaries. The project is on Google's
+  free trial, so keep lookups few: ask only when a person opens something.
+- End with: what changed, what the owner must do in Cloudflare or Google, and what to try on the iPhone.
+  Update this file's State section, and delete this brief when the work is done.
+
 ## Working here
 
 - `npm test` runs unit tests. `npm run test:emulator` runs the rules tests and the
