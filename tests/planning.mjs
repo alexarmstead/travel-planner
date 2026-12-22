@@ -110,7 +110,7 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   await noSidewaysScroll(iphone)
   await sheet(iphone).getByRole('button', { name: 'Add', exact: true }).click()
   await onDay(iphone, '2030-03-30', 'City Museum').waitFor()
-  await computer.getByRole('button', { name: 'City Museum', exact: true }).waitFor()
+  await computer.locator('.plan').getByRole('button', { name: 'City Museum', exact: true }).waitFor()
   for (const page of [iphone, computer]) await page.getByRole('button', { name: '1. City Museum' }).waitFor()
   step('a searched place added to a day shows in both calendars and on both maps')
 
@@ -177,7 +177,7 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
 
   await tab(iphone, 'Plan')
   await tab(computer, 'Plan')
-  const block = computer.getByRole('button', { name: 'City Museum', exact: true })
+  const block = computer.locator('.plan').getByRole('button', { name: 'City Museum', exact: true })
   const [from, slots] = [await block.boundingBox(), await computer.locator('[data-slots="2030-03-31"]').boundingBox()]
   await computer.mouse.move(from.x + 10, from.y + 10)
   await computer.mouse.down()
@@ -190,7 +190,7 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   step('dragging a plan on the computer changes its day and time on the phone')
 
   await onDay(iphone, '2030-03-31', 'City Museum').click()
-  await computer.getByRole('button', { name: 'City Museum', exact: true }).click()
+  await computer.locator('.plan').getByRole('button', { name: 'City Museum', exact: true }).click()
   await Promise.all([
     sheet(iphone).getByLabel('Company').fill('Phone edit'),
     sheet(computer).getByLabel('Confirmation').fill('Computer edit'),
