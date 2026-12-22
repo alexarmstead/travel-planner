@@ -52,7 +52,7 @@ export function TripPage({ email, onlyTrip, onDelete, ...options }: Props) {
   }
   useShortcuts({
     '/': () => searchInput.current?.focus(),
-    n: () => plan.offline || plan.newItem(),
+    n: () => plan.offline || plan.openAdd({ date: plan.day || undefined }),
     t: () => plan.pickDay(plan.days.includes(plan.today) ? plan.today : plan.trip.startDate),
     ArrowLeft: () => step(-1),
     ArrowRight: () => step(1),

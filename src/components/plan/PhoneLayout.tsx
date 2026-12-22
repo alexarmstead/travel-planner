@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { countdown } from '../../lib/next'
 import { Icon } from '../Icons'
 import { DayStrip } from './DayStrip'
 import type { LayoutProps } from './layout'
+import { NextUp } from './NextUp'
 import { PhoneSheet, type Snap } from './PhoneSheet'
-import { PlaceTray } from './PlaceTray'
 import { PlanPane } from './PlanPane'
 import { SearchBox } from './SearchBox'
 import { SearchResults } from './SearchResults'
-import { Tabs } from './Toolbar'
+import { PlanBar, Tabs } from './Toolbar'
 
 const PEEK_PX = 124
 const HALF_MIN_PX = 320
@@ -50,6 +51,7 @@ export function PhoneLayout({ plan, map, finder, shared, assistant, searchInput 
     if (plan.placing !== undefined) setSnap(0)
   }, [plan.placing])
 
+  const soon = countdown(plan.trip.startDate, plan.trip.endDate, plan.today)
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div ref={area} className="relative min-h-0 flex-1 overflow-hidden">
@@ -64,10 +66,13 @@ export function PhoneLayout({ plan, map, finder, shared, assistant, searchInput 
           snap={snap}
           onSnap={setSnap}
           header={
-            <div className="flex items-center gap-1 pl-4">
-              <h1 className="min-w-0 flex-1 truncate font-serif text-2xl">{plan.trip.name || 'Untitled trip'}</h1>
-              <button className="btn btn-quiet px-3" onClick={() => plan.setSheet({ kind: 'trip' })}>Details</button>
-              <button className="btn btn-quiet mr-1.5 w-11 px-0" aria-label={plan.addNew.label} disabled={plan.offline} onClick={plan.addNew.open}><Icon name="plus" /></button>
+            <div className="flex items-center gap-2 pr-3 pb-1.5 pl-4">
+              <div className="min-w-0 flex-1">
+                <h1 className="truncate font-serif text-2xl leading-tight">{plan.trip.name || 'Untitled trip'}</h1>
+                {soon && <p className="text-sm leading-tight text-muted">{soon}</p>}
+              </div>
+              <button className="btn btn-quiet w-11 px-0" aria-label="Details" onClick={() => plan.setSheet({ kind: 'trip' })}><Icon name="more" /></button>
+              <button className="btn btn-primary w-11 rounded-full px-0" aria-label={plan.addNew.label} disabled={plan.offline} onClick={plan.addNew.open}><Icon name="plus" /></button>
             </div>
           }
         >
@@ -76,13 +81,14 @@ export function PhoneLayout({ plan, map, finder, shared, assistant, searchInput 
           ) : (
             <>
               {(plan.tab === 'plan' || plan.tab === 'places') && <DayStrip plan={plan} />}
-              {plan.tab === 'plan' && <PlaceTray plan={plan} />}
+              {plan.tab === 'plan' && <NextUp plan={plan} />}
+              {plan.tab === 'plan' && <PlanBar plan={plan} />}
               <PlanPane plan={plan} finder={finder} shared={shared} assistant={assistant} />
             </>
           )}
         </PhoneSheet>
       </div>
-      <Tabs plan={plan} onPick={finder.close} className="z-10 flex shrink-0 border-t border-line bg-surface pb-[max(0px,calc(env(safe-area-inset-bottom)-0.75rem))]" />
+      <Tabs plan={plan} icons onPick={finder.close} className="tabs z-10 flex shrink-0 border-t border-line bg-surface pb-[max(0px,calc(env(safe-area-inset-bottom)-0.5rem))]" />
     </div>
   )
 }

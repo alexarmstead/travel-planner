@@ -229,7 +229,7 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   await computer.mouse.move(slots.x + 10, computer.viewportSize().height - 100, { steps: 4 })
   await computer.mouse.up()
   await onDay(iphone, '2030-03-31', 'City Museum').waitFor()
-  await iphone.locator('[data-day="2030-03-31"]').getByText(/^\d+:\d\d [AP]M – \d+:\d\d [AP]M$/).waitFor()
+  await iphone.locator('[data-day="2030-03-31"]').getByText(/^Until \d+:\d\d [AP]M$/).waitFor()
   assert.equal(await sheet(computer).count(), 0)
   step('dragging a plan on the computer changes its day and time on the phone')
 
@@ -253,6 +253,7 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   step('simultaneous edits to different fields of one plan are both kept')
 
   await iphone.getByRole('button', { name: 'Add to Fri, Mar 29' }).click()
+  await sheet(iphone).getByRole('button', { name: 'Blank plan' }).click()
   await sheet(iphone).getByLabel('Type').selectOption('flight')
   await sheet(iphone).getByLabel('Flight number').fill('XX 1')
   for (const [label, text] of [['From', 'Los Angeles'], ['To', 'New York']]) {
@@ -263,7 +264,7 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   await sheet(iphone).getByLabel('Arrival time', { exact: true }).fill('17:15')
   await sheet(iphone).getByText('5h 15m').waitFor()
   await sheet(iphone).getByRole('button', { name: 'Add', exact: true }).click()
-  await onDay(iphone, '2030-03-29', /9:00 AM – 5:15 PM · 5h 15m/).waitFor()
+  await onDay(iphone, '2030-03-29', /Until 5:15 PM · 5h 15m/).waitFor()
   await computer.getByRole('button', { name: '1. Los Angeles Airport' }).waitFor()
   step('flight length comes from the time zones of both airports')
 
