@@ -381,7 +381,7 @@ body:has(dialog[data-google][open]) [data-testid='map'] * {
   height: 4.25rem;
   margin-inline: calc(-1.25rem - env(safe-area-inset-left)) calc(-1.25rem - env(safe-area-inset-right));
   overflow: hidden;
-  background: color-mix(in srgb, var(--cat) 55%, var(--surface));
+  background: color-mix(in srgb, var(--cat) 40%, var(--surface));
   color: color-mix(in srgb, var(--cat) 30%, var(--ink));
 }
 .hero[data-cat='other'] {
