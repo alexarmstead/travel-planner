@@ -12,9 +12,18 @@ const CALENDAR = 'https://www.googleapis.com/calendar/v3'
 const APP = `${ORIGIN}/travel-planner/`
 // Cloudflare's free plan allows 50 outside requests per call, so a big first sync takes several.
 const SYNC_WRITES = 36
-const PLACES = 'https://places.googleapis.com/v1/places'
+const GOOGLE_PLACES = 'https://places.googleapis.com/v1'
+const PLACES = `${GOOGLE_PLACES}/places`
 // Google allows keeping a place's id, but not its hours, so those are asked for each time.
 const HOURS_FIELDS = ['id', 'location', 'businessStatus', 'regularOpeningHours.periods', 'regularOpeningHours.weekdayDescriptions']
+// Everything a person may want to know before going. One call, at Google's highest price for a place, so only when a person opens it.
+const ABOUT_FIELDS = [
+  ...HOURS_FIELDS, 'displayName', 'primaryTypeDisplayName', 'googleMapsUri', 'rating', 'userRatingCount', 'priceLevel', 'priceRange',
+  'websiteUri', 'nationalPhoneNumber', 'editorialSummary', 'generativeSummary', 'reviewSummary', 'photos',
+  'reservable', 'outdoorSeating', 'liveMusic', 'goodForGroups', 'goodForChildren', 'allowsDogs', 'servesWine', 'servesCocktails',
+  'servesVegetarianFood', 'servesBrunch', 'accessibilityOptions', 'parkingOptions',
+]
+const PHOTO_LIMIT = 6
 const AI_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
 
 const INBOX_LIMIT = 200
@@ -37,6 +46,8 @@ export default {
       return url ? reply({ url }) : reply({ error }, 400)
     }
     if (pathname === '/hours') return hours(body, env.GOOGLE_MAPS_KEY)
+    if (pathname === '/place') return about(body?.place, env.GOOGLE_MAPS_KEY, env.GOOGLE_EMBED_KEY)
+    if (pathname === '/photos') return photos(body, env.GOOGLE_MAPS_KEY)
     if (pathname === '/suggest') return suggest(body, env.AI)
     if (pathname === '/route') return route(body, env.ORS_KEY)
     if (pathname.startsWith('/google/')) {
@@ -382,6 +393,19 @@ async function googleSync(body, calendars, api, saveCalendars) {
   return reply({ busy, more: writes.length > SYNC_WRITES })
 }
 
+const isPlaceId = (id) => /^[\w-]{10,}$/.test(id)
+/** Asks for a place by name, close to where it is thought to be. */
+const nameSearch = (p) => JSON.stringify({
+  textQuery: [short(p.name, 120), short(p.address, 200)].filter(Boolean).join(', '), pageSize: 1, languageCode: 'en',
+  locationBias: { circle: { center: { latitude: p.lat, longitude: p.lng }, radius: 500 } },
+})
+/** A namesake in another town is not this place. */
+const isHere = (found, p) =>
+  Math.hypot((found?.location?.latitude - p.lat) * 111, (found?.location?.longitude - p.lng) * 111 * Math.cos((p.lat * Math.PI) / 180)) < 1.5
+const readPeriods = (hours) =>
+  listOf(hours?.periods, 30).map((period) => ({ open: clockPoint(period?.open), close: clockPoint(period?.close) ?? undefined })).filter((period) => period.open)
+const readWeek = (hours) => listOf(hours?.weekdayDescriptions, 7).map((line) => short(line, 120))
+
 const clockPoint = (p) => (Number.isInteger(p?.day) && Number.isInteger(p?.hour) ? { day: p.day, hour: p.hour, minute: Number(p.minute) || 0 } : null)
 
 /** Opening hours from Google Maps. A place is found by its Google id, or by name close to where it is. */
@@ -393,31 +417,164 @@ async function hours(body, key) {
   const json = (response) => (response.ok ? response.json() : null)
   const places = await Promise.all(asked.map(async (p) => {
     const id = short(p?.googleId, 200)
-    let found = /^[\w-]{10,}$/.test(id)
+    let found = isPlaceId(id)
       ? await fetch(`${PLACES}/${id}?languageCode=en`, { headers: { ...headers, 'X-Goog-FieldMask': HOURS_FIELDS.join() } }).then(json).catch(() => null)
       : null
     if (!found?.id && isPoint(p) && short(p.name)) {
       const search = await fetch(`${PLACES}:searchText`, {
         method: 'POST',
         headers: { ...headers, 'X-Goog-FieldMask': HOURS_FIELDS.map((field) => `places.${field}`).join() },
-        body: JSON.stringify({
-          textQuery: [short(p.name, 120), short(p.address, 200)].filter(Boolean).join(', '), pageSize: 1, languageCode: 'en',
-          locationBias: { circle: { center: { latitude: p.lat, longitude: p.lng }, radius: 500 } },
-        }),
+        body: nameSearch(p),
       }).then(json).catch(() => null)
       found = search?.places?.[0]
-      // A namesake in another town is not this place.
-      const far = Math.hypot((found?.location?.latitude - p.lat) * 111, (found?.location?.longitude - p.lng) * 111 * Math.cos((p.lat * Math.PI) / 180))
-      if (!(far < 1.5)) found = null
+      if (!isHere(found, p)) found = null
     }
-    const periods = listOf(found?.regularOpeningHours?.periods, 30).map((period) => ({ open: clockPoint(period?.open), close: clockPoint(period?.close) ?? undefined })).filter((period) => period.open)
     return {
-      key: short(p?.key, 64), googleId: short(found?.id, 200), periods,
-      text: listOf(found?.regularOpeningHours?.weekdayDescriptions, 7).map((line) => short(line, 120)),
+      key: short(p?.key, 64), googleId: short(found?.id, 200), periods: readPeriods(found?.regularOpeningHours),
+      text: readWeek(found?.regularOpeningHours),
       closedForGood: found?.businessStatus === 'CLOSED_PERMANENTLY',
     }
   }))
   return reply({ places })
+}
+
+/** An address as given, if it is a web address. Google leaves the "https:" off some. */
+function webUrl(value, { insecure = false } = {}) {
+  const url = typeof value === 'string' ? parse(value.startsWith('//') ? `https:${value}` : value) : null
+  return url?.protocol === 'https:' || (insecure && url?.protocol === 'http:') ? url.href : ''
+}
+
+/** "$30-50", "$100+", or how many dollar signs Google gives it. */
+function priceOf({ priceRange, priceLevel }) {
+  const { startPrice: from, endPrice: to } = priceRange ?? {}
+  const [low, high] = [Number(from?.units ?? 0), Number(to?.units ?? 0)]
+  try {
+    const style = { style: 'currency', currency: (from ?? to).currencyCode, maximumFractionDigits: 0 }
+    const money = (n) => new Intl.NumberFormat('en-US', style).format(n)
+    if (low > 0 && high > low) return `${money(low)}-${high.toLocaleString('en-US')}`
+    if (low > 0) return high ? money(low) : `${money(low)}+`
+    if (high > 0) return `Up to ${money(high)}`
+  } catch {
+    // No range, or a currency nobody knows: the level says enough.
+  }
+  const levels = { FREE: 'Free', INEXPENSIVE: '$', MODERATE: '$$', EXPENSIVE: '$$$', VERY_EXPENSIVE: '$$$$' }
+  return levels[String(priceLevel).replace('PRICE_LEVEL_', '')] ?? ''
+}
+
+// The most useful to know before going come first, because only a few are shown.
+const TRAIT_LIMIT = 8
+const traitsOf = (p) => {
+  const parking = p.parkingOptions ?? {}
+  const facts = [
+    [p.reservable, 'Takes reservations'],
+    [p.outdoorSeating, 'Outdoor seating'],
+    [p.allowsDogs, 'Dogs allowed'],
+    [p.goodForGroups, 'Good for groups'],
+    [p.servesVegetarianFood, 'Vegetarian options'],
+    [p.accessibilityOptions?.wheelchairAccessibleEntrance, 'Wheelchair accessible entrance'],
+    [parking.freeParkingLot, 'Free parking lot'],
+    [parking.freeGarageParking, 'Free parking garage'],
+    [parking.freeStreetParking, 'Free street parking'],
+    [parking.valetParking, 'Valet parking'],
+    [parking.paidParkingLot || parking.paidGarageParking || parking.paidStreetParking, 'Paid parking'],
+    [p.liveMusic, 'Live music'],
+    [p.goodForChildren, 'Good for children'],
+    [p.servesBrunch, 'Serves brunch'],
+    [p.servesCocktails, 'Serves cocktails'],
+    [p.servesWine, 'Serves wine'],
+  ]
+  // One line about parking is enough.
+  const firstParking = facts.find(([yes, label]) => yes === true && /parking/i.test(label))
+  return facts.filter((fact) => fact[0] === true && (fact === firstParking || !/parking/i.test(fact[1]))).map(([, label]) => label).slice(0, TRAIT_LIMIT)
+}
+
+/** Google's rules: an AI summary is shown whole, with its disclosure and a link to report it, or not at all. */
+function aiSummary(text, disclosure, flag) {
+  const flagUrl = webUrl(flag)
+  return typeof text === 'string' && text && typeof disclosure === 'string' && disclosure && flagUrl ? { text, disclosure, flagUrl } : undefined
+}
+
+const PHOTO_NAME = /^places\/[\w-]+\/photos\/[\w-]+$/
+const photoRefs = (list) =>
+  listOf(list, 30).filter((photo) => PHOTO_NAME.test(photo?.name)).slice(0, PHOTO_LIMIT).map((photo) => ({
+    name: photo.name,
+    width: Number(photo.widthPx) || 0,
+    height: Number(photo.heightPx) || 0,
+    by: listOf(photo.authorAttributions, 5).map((a) => ({ name: short(a?.displayName, 120), url: webUrl(a?.uri) })).filter((a) => a.name),
+  }))
+
+/** What Google Maps says about one place. Nothing here is kept. */
+async function about(asked, key, embedKey) {
+  const byName = isPoint(asked) && Boolean(short(asked.name).trim())
+  let id = short(asked?.googleId, 200)
+  if (!isPlaceId(id)) id = ''
+  if (!id && !byName) return reply({ error: 'bad request' }, 400)
+  if (!key) return reply({ error: 'no key' }, 503)
+  const headers = { 'X-Goog-Api-Key': key.trim(), 'Content-Type': 'application/json' }
+  const get = async (url, fields, options) => {
+    const response = await fetch(url, { ...options, headers: { ...headers, 'X-Goog-FieldMask': fields } }).catch(() => null)
+    return { status: response?.status ?? 0, data: response?.ok ? await response.json().catch(() => null) : null }
+  }
+  const details = (id) => get(`${PLACES}/${id}?languageCode=en`, ABOUT_FIELDS.join())
+  let found = id ? await details(id) : null
+  // Google retires ids now and then, so a stored one may lead nowhere.
+  if (!found?.data?.id && byName) {
+    // Asking for nothing but the id keeps this search free.
+    const search = await get(`${PLACES}:searchText`, 'places.id', { method: 'POST', body: nameSearch(asked) })
+    if (!search.data) return googleFailed(search.status)
+    id = short(search.data.places?.[0]?.id, 200)
+    if (!isPlaceId(id)) return reply({ place: null })
+    found = await details(id)
+    if (found.data && !isHere(found.data, asked)) return reply({ place: null })
+  }
+  const p = found.data
+  // 400 and 404 are how Google says it does not know an id. The app takes a 404 from here to mean an old Worker.
+  if (!p?.id) return [400, 404].includes(found.status) ? reply({ place: null }) : googleFailed(found.status)
+  const { generativeSummary: ai, reviewSummary: said } = p
+  const reviews = aiSummary(said?.text?.text, (said?.disclosureText ?? said?.disclaimerText)?.text, said?.flagContentUri)
+  const reviewsUrl = webUrl(said?.reviewsUri)
+  const name = short(p.displayName?.text || asked.name, 120)
+  return reply({
+    place: {
+      googleId: short(p.id, 200),
+      mapsUrl: webUrl(p.googleMapsUri) || `https://www.google.com/maps/search/?${new URLSearchParams({ api: '1', query: name || 'place', query_place_id: p.id })}`,
+      kind: short(p.primaryTypeDisplayName?.text, 60),
+      rating: typeof p.rating === 'number' ? p.rating : undefined,
+      ratings: typeof p.userRatingCount === 'number' ? p.userRatingCount : undefined,
+      price: priceOf(p),
+      summary: short(p.editorialSummary?.text, 1000),
+      ai: aiSummary(ai?.overview?.text, (ai?.disclosureText ?? ai?.disclaimerText)?.text, ai?.overviewFlagContentUri),
+      reviews: reviews && reviewsUrl ? { ...reviews, url: reviewsUrl } : undefined,
+      traits: traitsOf(p),
+      phone: short(p.nationalPhoneNumber, 40),
+      website: webUrl(p.websiteUri, { insecure: true }),
+      photos: photoRefs(p.photos),
+      periods: readPeriods(p.regularOpeningHours),
+      text: readWeek(p.regularOpeningHours),
+      closedForGood: p.businessStatus === 'CLOSED_PERMANENTLY',
+      // This key is made for web pages and only opens Google's embedded map. The other one never leaves here.
+      embedKey: short(embedKey, 200).trim() || undefined,
+    },
+  })
+}
+
+function googleFailed(status) {
+  console.error(`Google Places answered ${status}`)
+  return reply({ error: 'google failed' }, 502)
+}
+
+/** Addresses for photos of a place. They stop working after a while, so they are asked for when shown. */
+async function photos(body, key) {
+  const names = [...new Set(listOf(body?.names, PHOTO_LIMIT))].filter((name) => typeof name === 'string' && PHOTO_NAME.test(name))
+  if (!names.length) return reply({ error: 'bad request' }, 400)
+  if (!key) return reply({ error: 'no key' }, 503)
+  const width = Math.round(Math.min(1600, Math.max(200, Number(body.width) || 800)))
+  const found = await Promise.all(names.map(async (name) => {
+    const answer = await fetch(`${GOOGLE_PLACES}/${name}/media?maxWidthPx=${width}&skipHttpRedirect=true`, { headers: { 'X-Goog-Api-Key': key.trim() } })
+      .then((response) => (response.ok ? response.json() : null)).catch(() => null)
+    return { name, url: webUrl(answer?.photoUri) }
+  }))
+  return reply({ photos: found.filter((photo) => photo.url) })
 }
 
 const isPoint = (p) => Math.abs(p?.lat) <= 90 && Math.abs(p?.lng) <= 180 && [p.lat, p.lng].every((n) => typeof n === 'number')
