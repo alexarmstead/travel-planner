@@ -85,7 +85,7 @@ export const clean = (text: string) =>
   text
     .replace(/\S+@\S+\.\S+/g, '')
     .replace(/(?:US)?[$€£¥]\s?\d[\d.,]*|\b\d[\d.,]*\s?(?:USD|EUR|GBP|dollars|euros)\b/gi, '')
-    .replace(/\b(?:conf(?:irmation)?|booking|reservation|reference|ref|record locator|pnr)\b[\s.:#-]*(?:(?:number|no|code|id|is)\b[\s.:#-]*)*(?=[a-z0-9-]*\d)[a-z0-9-]{4,}/gi, '')
+    .replace(/(?:\b(?:conf(?:irmation)?|booking|reservation|reference|ref|record locator|pnr)\b[\s.:#-]*)+(?:(?:number|no|code|id|is)\b[\s.:#-]*)*(?=[a-z0-9-]*\d)[a-z0-9-]{4,}/gi, '')
     .replace(/[ \t]{2,}/g, ' ')
     .trim()
 
