@@ -38,6 +38,16 @@ export const synced = new Map()
 
 /** Browsers whose Worker already reads web pages and texts. */
 const readers = new Set()
+/** Browsers whose Worker is new enough to describe a place. */
+const newer = new Set()
+const ABOUT = {
+  googleId: 'TestPlaceId02', mapsUrl: 'https://maps.google.com/?cid=2', kind: 'Bakery', rating: 4.4, ratings: 321, price: '$',
+  summary: 'Invented words about warm bread.', traits: ['Outdoor seating'], phone: '+1 555 0100', website: 'https://example.com/',
+  reviews: { text: 'Invented reviews like the rye.', disclosure: 'Summarized with Gemini', flagUrl: 'https://example.com/flag', url: 'https://example.com/reviews' },
+  photos: [{ name: 'photo-one', width: 4, height: 3, by: [{ name: 'Test Author', url: 'https://example.com/author' }], mapsUrl: 'https://example.com/photo' }],
+  periods: [{ open: { day: 5, hour: 18, minute: 0 }, close: { day: 5, hour: 21, minute: 0 } }], text: ['Friday: 6:00 – 9:00 PM'], closedForGood: false,
+}
+const PHOTO = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="3"/>')}`
 
 /** What each person has shared from Google Maps and not yet collected, by browser. */
 const inboxes = new Map()
@@ -101,6 +111,8 @@ export async function stubServices(context) {
       const page = { url, title: 'Spring dinner', description: '', site: '', kind: 'Restaurant', address: '', lat: 48.862, lng: 2.342, phone: '', date: '2030-04-04', time: '18:30' }
       return route.fulfill({ json: url ? { page } : { plans: [plan, { ...plan, type: 'activity', title: 'Garden tour', place: '', time: '10:00', confirmation: '' }] } })
     }
+    if (newer.has(context) && pathname === '/place') return route.fulfill({ json: { place: ABOUT } })
+    if (newer.has(context) && pathname === '/photos') return route.fulfill({ json: { photos: [{ name: 'photo-one', url: PHOTO }] } })
     // The Worker as first deployed does not know these.
     if (['/place', '/photos', '/read'].includes(pathname)) return route.fulfill({ status: 404, json: { error: 'not found' } })
     if (pathname === '/route') {
@@ -245,6 +257,7 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
 
   await onDay(iphone, '2030-03-31', 'City Museum').click()
   await computer.locator('.plan').getByRole('button', { name: 'City Museum', exact: true }).click()
+  for (const page of [iphone, computer]) await sheet(page).getByText('More details').click()
   await Promise.all([
     sheet(iphone).getByLabel('Company').fill('Phone edit'),
     sheet(computer).getByLabel('Confirmation').fill('Computer edit'),
@@ -339,4 +352,31 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   await computer.getByRole('button', { name: 'Undo' }).click()
   await computer.locator('.plan', { hasText: 'XX 1' }).waitFor()
   step('a deleted plan can be brought back')
+
+  newer.add(computer.context())
+  await computer.reload()
+  await tab(computer, 'Places')
+  await row(computer, 'Corner Bakery').click()
+  for (const text of ['Invented words about warm bread.', 'Invented reviews like the rye.', 'Summarized with Gemini', 'Test Author']) await sheet(computer).getByText(text).waitFor()
+  await sheet(computer).getByText('Google Maps', { exact: true }).first().waitFor()
+  const mapShows = () => computer.getByTestId('map').evaluate((map) => getComputedStyle(map).visibility)
+  assert.equal(await mapShows(), 'hidden', 'no other map beside Google content')
+  await sheet(computer).getByRole('button', { name: 'Done' }).click()
+  await sheet(computer).waitFor({ state: 'detached' })
+  assert.equal(await mapShows(), 'visible')
+  newer.delete(computer.context())
+  const stored = async () => {
+    const answer = await fetch('http://127.0.0.1:8080/v1/projects/demo-trips/databases/(default)/documents:runQuery', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'places', allDescendants: true }] } }),
+    })
+    return answer.text()
+  }
+  for (const end = Date.now() + 10_000; !(await stored()).includes('TestPlaceId02') && Date.now() < end; ) await computer.waitForTimeout(100)
+  const kept = (await stored()) + (await computer.evaluate(() => JSON.stringify(localStorage)))
+  assert.ok(kept.includes('TestPlaceId02'), 'the place’s Google id is kept')
+  for (const text of ['Invented', 'Test Author', '555 0100', 'photo-one']) assert.ok(!kept.includes(text), `${text} is not stored`)
+  await tab(computer, 'Plan')
+  step('a place shows what Google Maps says about it, without the other map, and only its id is stored')
 }

@@ -12,9 +12,11 @@ export function PriceFields({ editor, offline }: { editor: CostEditor; offline: 
   const { cost, save } = editor
   const { total, each } = costSum(cost)
   const paid = paidOn(cost)
+  // Who a price is for only matters once there is one.
+  const blank = cost.amount === null && Object.keys(cost.payments).length === 0
   return (
     <section className="space-y-3" aria-label="Price">
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 items-end gap-3">
         <TextField
           label="Price (USD)"
           inputMode="decimal"
@@ -25,15 +27,17 @@ export function PriceFields({ editor, offline }: { editor: CostEditor; offline: 
             if (amount !== undefined) save({ amount })
           }}
         />
-        <TextField
-          label="People"
-          inputMode="numeric"
-          value={String(cost.people)}
-          disabled={offline}
-          onSave={(text) => /^[1-9]\d?$/.test(text.trim()) && save({ people: Number(text) })}
-        />
+        {blank ? <Payments editor={editor} offline={offline} /> : (
+          <TextField
+            label="People"
+            inputMode="numeric"
+            value={String(cost.people)}
+            disabled={offline}
+            onSave={(text) => /^[1-9]\d?$/.test(text.trim()) && save({ people: Number(text) })}
+          />
+        )}
       </div>
-      <div role="group" aria-label="Price is" className="grid grid-cols-2 overflow-hidden rounded-lg border border-line">
+      {!blank && <div role="group" aria-label="Price is" className="grid grid-cols-2 overflow-hidden rounded-lg border border-line">
         {bases.map(([basis, label]) => (
           <button
             key={basis}
@@ -46,9 +50,9 @@ export function PriceFields({ editor, offline }: { editor: CostEditor; offline: 
             {label}
           </button>
         ))}
-      </div>
+      </div>}
       {cost.amount !== null && <p>{formatMoney(each)} per person · {formatMoney(total)} total</p>}
-      <Payments editor={editor} offline={offline} />
+      {!blank && <Payments editor={editor} offline={offline} />}
       {cost.amount !== null && Object.keys(cost.payments).length > 0 && (
         <p>{formatMoney(paid)} paid · {formatMoney(balanceOf(cost))} balance due</p>
       )}

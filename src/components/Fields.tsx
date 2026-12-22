@@ -18,7 +18,7 @@ export function Labeled({ label, children }: { label: string; children: ReactNod
   )
 }
 
-export function TextField({ label, value, disabled, onSave, multiline, inputMode }: Props & { multiline?: boolean; inputMode?: 'decimal' | 'numeric' }) {
+export function TextField({ label, value, disabled, onSave, multiline, rows = 5, inputMode }: Props & { multiline?: boolean; rows?: number; inputMode?: 'decimal' | 'numeric' }) {
   const { onChange, ...input } = useAutosave(value, onSave)
   const props = {
     ...input,
@@ -28,7 +28,7 @@ export function TextField({ label, value, disabled, onSave, multiline, inputMode
   }
   return (
     <Labeled label={label}>
-      {multiline ? <textarea rows={5} {...props} /> : <input type="text" inputMode={inputMode} autoComplete="off" {...props} />}
+      {multiline ? <textarea rows={rows} {...props} className="field min-h-17 resize-none field-sizing-content" /> : <input type="text" inputMode={inputMode} autoComplete="off" {...props} />}
     </Labeled>
   )
 }

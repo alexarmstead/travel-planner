@@ -3,6 +3,7 @@ import { knownHours } from '../../hooks/useHours'
 import type { Planner } from '../../hooks/usePlanner'
 import { addDays, daysBetween, formatDay } from '../../lib/dates'
 import { blankItem } from '../../lib/draft'
+import type { Hours } from '../../lib/hours'
 import { changeEndTime } from '../../lib/items'
 import { nearestTimes, openNights, suggestSlots } from '../../lib/slots'
 import { formatTime, toMinutes } from '../../lib/times'
@@ -18,6 +19,8 @@ interface Props {
   time?: string
   /** After the place is on the calendar. */
   onDone: () => void
+  /** Opening hours, where the page around this has them. */
+  hours?: Hours
   /** What a booking said about the end, which goes with the chosen time or first night only. */
   endTime?: string
   endDate?: string
@@ -57,8 +60,8 @@ export function SlotPicker(props: Props) {
   )
 }
 
-function Times({ plan, place, date, time, endTime, more, onDone }: Props) {
-  const context = { ...plan.slotContext, hours: knownHours(place.id) }
+function Times({ plan, place, date, time, endTime, more, hours = knownHours(place.id), onDone }: Props) {
+  const context = { ...plan.slotContext, hours }
   const preset = date && time ? { date, time } : undefined
   const slots = suggestSlots(place, { ...context, date, time: date ? undefined : time }).filter((s) => !preset || Math.abs(toMinutes(s.time) - toMinutes(preset.time)) >= APART)
   const [other, setOther] = useState(false)
@@ -93,7 +96,7 @@ function Times({ plan, place, date, time, endTime, more, onDone }: Props) {
         </ul>
       )}
       {open ? (
-        <OtherTime plan={plan} place={place} date={date ?? slots[0]?.date} time={time} onAdd={add} />
+        <OtherTime plan={plan} place={place} date={date ?? slots[0]?.date} time={time} hours={hours} onAdd={add} />
       ) : (
         <button className="btn btn-quiet mt-1 w-full" onClick={() => setOther(true)}>Another time</button>
       )}
@@ -101,7 +104,7 @@ function Times({ plan, place, date, time, endTime, more, onDone }: Props) {
   )
 }
 
-function OtherTime({ plan, place, date, time = '', onAdd }: { plan: Planner; place: Place; date?: string; time?: string; onAdd: (date: string, time: string) => void }) {
+function OtherTime({ plan, place, date, time = '', hours, onAdd }: { plan: Planner; place: Place; date?: string; time?: string; hours?: Hours; onAdd: (date: string, time: string) => void }) {
   const [day, setDay] = useState(date ?? plan.focusDay)
   const [at, setAt] = useState(time)
   const box = useRef<HTMLElement>(null)
@@ -109,7 +112,7 @@ function OtherTime({ plan, place, date, time = '', onAdd }: { plan: Planner; pla
     // Newer browsers answer with a promise, which an effect must not return.
     box.current?.scrollIntoView({ block: 'nearest' })
   }, [])
-  const times = nearestTimes(place, day, { ...plan.slotContext, hours: knownHours(place.id) })
+  const times = nearestTimes(place, day, { ...plan.slotContext, hours })
   return (
     <section ref={box} aria-label="Another time" className="mt-3 scroll-mb-4">
       <DayChips label="Day" days={plan.days} value={day} onChange={setDay} />

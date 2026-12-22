@@ -549,3 +549,97 @@
     animation: sheet-in 0.3s ease-out;
   }
 }
+
+/* ---- Place and plan pages ---- */
+
+/* Google content may not share the screen with another company's map. */
+body:has(dialog[data-google][open]) [data-testid='map'],
+body:has(dialog[data-google][open]) [data-testid='map'] * {
+  visibility: hidden !important;
+}
+/* Google asks for its name in Roboto or a plain sans, in one of these colors, on one line. */
+.gmaps {
+  color: #5e5e5e;
+  font-family: Roboto, Arial, sans-serif;
+  font-size: 0.875rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  white-space: nowrap;
+}
+@media (prefers-color-scheme: dark) {
+  .gmaps {
+    color: #ffffff;
+  }
+}
+/* A photo across the top of a page, or a low band in the place's color when there is none. */
+.hero {
+  position: relative;
+  height: 4.25rem;
+  margin-inline: calc(-1.25rem - env(safe-area-inset-left)) calc(-1.25rem - env(safe-area-inset-right));
+  overflow: hidden;
+  background: color-mix(in srgb, var(--cat) 40%, var(--surface));
+  color: color-mix(in srgb, var(--cat) 30%, var(--ink));
+}
+.hero[data-cat='other'] {
+  background: var(--line);
+}
+.hero[data-tall] {
+  height: clamp(6.5rem, 30dvh, 16rem);
+}
+.hero img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@media (min-width: 40rem) {
+  .hero {
+    margin-left: -1.25rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero {
+    transition: height 0.25s ease-out;
+  }
+  .hero img {
+    animation: photo-in 0.3s ease-out;
+  }
+  @keyframes photo-in {
+    from {
+      opacity: 0;
+    }
+  }
+}
+/* A section that opens with a tap, between thin lines. */
+.fold {
+  border-top: 1px solid var(--line);
+}
+.fold > summary {
+  display: flex;
+  min-height: 3.25rem;
+  align-items: center;
+  gap: 0.75rem;
+  cursor: pointer;
+  list-style: none;
+}
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+.fold > summary > svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+  transition: rotate 0.15s;
+}
+.fold[open] > summary > svg:last-child {
+  rotate: 90deg;
+}
+/* A row of buttons that runs on to the side when it does not fit. */
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-inline: -1.25rem;
+  padding-inline: 1.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
