@@ -36,6 +36,8 @@ Phase 4 is built, changed from the spec at the owner's word:
   times for saved places, for the picked day or the whole trip. It asks the Worker's `/suggest`, which uses
   Workers AI (binding `AI`, free allowance, no key). `src/lib/suggest.ts` checks every answer and has a plain
   fallback by distance, kind and hours. Feedback typed in its chat goes back with the plan as it stands.
+  It may also move plans already on the calendar (`movable`: not locked in, not reserved), as `moves`, so
+  the talk keeps working once everything is planned. The Worker retries a failed answer in a looser format.
   Its memory is the record `assistant/memory`: lasting preferences (`notes`, sent with every request and
   listed with a Forget button) and the latest chat. It is per trip and shared by everyone on it.
 - Opening hours come from Google Places through the Worker's `/hours` (secret `GOOGLE_MAPS_KEY`; never ask

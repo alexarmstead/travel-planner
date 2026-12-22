@@ -1,9 +1,10 @@
 import { isOpen, knowsHours, opensOn, weekdayName, windowsOn, type Hours } from './hours'
-import { defaultMinutes, itemDays, itemsOnDay, typeForCategory } from './items'
+import { defaultMinutes, itemDays, itemsOnDay, typeForCategory, typeNames } from './items'
 import { byKind, kindNames, kindOf } from './kinds'
 import { centerOf } from './near'
 import { unscheduled } from './pins'
 import { kmBetween } from './travel'
+import { lengthMinutes } from './zones'
 import type { Category, Item, LatLng, Place } from './types'
 
 /** Where people are on a day, and what is already planned. */
@@ -11,7 +12,7 @@ export interface DayInfo {
   date: string
   base: string
   at?: LatLng
-  plans: { time: string; title: string }[]
+  plans: { time: string; title: string; itemId: string }[]
 }
 export interface Pick {
   placeId: string
@@ -29,7 +30,7 @@ export function dayInfos(items: Item[], days: string[], places: Map<string, Plac
       date,
       base: stay?.name ?? '',
       at: stay ?? centerOf(visited),
-      plans: today.filter((i) => i.type !== 'stay').map((i) => ({ time: i.start.date === date ? i.start.time : '', title: titleOf(i) })),
+      plans: today.filter((i) => i.type !== 'stay').map((i) => ({ time: i.start.date === date ? i.start.time : '', title: titleOf(i), itemId: i.id })),
     }
   })
 }
@@ -52,10 +53,43 @@ const LIMIT = 40
 const km = (place: Place, day: DayInfo) => (day.at ? Math.round(kmBetween(place, day.at) * 10) / 10 : undefined)
 
 /** What the assistant is told. Places go by short ids, so its answer can be checked. */
-export function suggestRequest(days: DayInfo[], places: Place[], hours: HoursMap = new Map()) {
+/** A change to a plan that is already on the calendar. */
+export interface Move {
+  itemId: string
+  date: string
+  time: string
+  reason: string
+}
+
+const MOVABLE = 30
+/** Plans the assistant may move: the kinds it arranges, on these days, unless locked in or already booked. */
+export const movable = (items: Item[], days: string[]) =>
+  items
+    .filter((i) => ['activity', 'winery', 'food', 'cocktails'].includes(i.type) && i.status !== 'locked' && !i.reserved && days.includes(i.start.date))
+    .slice(0, MOVABLE)
+
+export function suggestRequest(days: DayInfo[], places: Place[], hours: HoursMap = new Map(), movers: Item[] = []) {
   const weekdays = [...new Map(days.map((d) => [weekdayName(d.date), d.date])).entries()]
   return {
-    days: days.map(({ date, base, plans }) => ({ date, weekday: weekdayName(date), base, plans })),
+    days: days.map(({ date, base, plans }) => ({
+      date, weekday: weekdayName(date), base,
+      plans: plans.map(({ time, title, itemId }) => {
+        const at = movers.findIndex((i) => i.id === itemId)
+        return at < 0 ? { time, title } : { time, title, id: `m${at + 1}` }
+      }),
+    })),
+    planned: movers.map((item, i) => {
+      const known = hours.get(item.placeId)
+      return {
+        id: `m${i + 1}`,
+        name: days.flatMap((d) => d.plans).find((p) => p.itemId === item.id)?.title ?? item.title,
+        kind: typeNames[item.type],
+        minutes: lengthMinutes(item.start, item.end) || defaultMinutes(item.type),
+        date: item.start.date,
+        time: item.start.time,
+        ...(knowsHours(known) && { open: Object.fromEntries(weekdays.map(([name, date]) => [name, windowsOn(known, date)])) }),
+      }
+    }),
     places: places.slice(0, LIMIT).map((place, i) => ({
       id: `p${i + 1}`,
       name: place.name,
@@ -82,13 +116,28 @@ export function readPicks(raw: unknown, days: DayInfo[], places: Place[], hours:
   const picks: Pick[] = []
   for (const pick of Array.isArray(raw) ? raw : []) {
     const place = places[Number(String(pick?.id).slice(1)) - 1]
-    if (!place || !days.some((d) => d.date === pick.date) || picks.some((p) => p.placeId === place.id)) continue
+    if (!place || String(pick.id)[0] !== 'p' || !days.some((d) => d.date === pick.date) || picks.some((p) => p.placeId === place.id)) continue
     const time = /^([01]\d|2[0-3]):[0-5]\d$/.test(pick.time) ? pick.time : ''
     // The assistant is told the hours, and is still not trusted with them.
     if (!fits(place, hours, pick.date, time)) continue
     picks.push({ placeId: place.id, date: pick.date, time, reason: String(pick.reason ?? '').slice(0, 140) })
   }
   return sortPicks(picks)
+}
+
+/** Keeps only moves of a real plan to a real day and time when its place is open, and that change something. */
+export function readMoves(raw: unknown, days: DayInfo[], movers: Item[], hours: HoursMap = new Map()): Move[] {
+  const moves: Move[] = []
+  for (const move of Array.isArray(raw) ? raw : []) {
+    const item = movers[Number(String(move?.id).slice(1)) - 1]
+    if (!item || String(move.id)[0] !== 'm' || !days.some((d) => d.date === move.date) || moves.some((m) => m.itemId === item.id)) continue
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(move.time) || (move.date === item.start.date && move.time === item.start.time)) continue
+    const known = hours.get(item.placeId)
+    const minutes = lengthMinutes(item.start, item.end) || defaultMinutes(item.type)
+    if (knowsHours(known) && !isOpen(known, move.date, move.time, minutes)) continue
+    moves.push({ itemId: item.id, date: move.date, time: move.time, reason: String(move.reason ?? '').slice(0, 140) })
+  }
+  return moves.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
 }
 
 const sortPicks = (picks: Pick[]) => picks.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))

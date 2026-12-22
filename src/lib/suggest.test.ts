@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { candidates, currentPicks, dayInfos, fallbackPicks, readPicks, suggestRequest } from './suggest'
+import { candidates, currentPicks, dayInfos, fallbackPicks, movable, readMoves, readPicks, suggestRequest } from './suggest'
 import { testItem, testPlace } from './testItems'
 
 const place = (id: string, lat: number, category: 'food' | 'winery' | 'stay' | 'cocktails' | 'activity') => ({ ...testPlace(id, lat), category })
@@ -14,7 +14,7 @@ const days = dayInfos(items, ['2030-01-01', '2030-01-02'], map, (i) => i.title)
 const wanted = candidates(places, items)
 
 it('knows where each day is based and what is planned', () => {
-  expect(days.map((d) => [d.base, d.at?.lat, d.plans])).toEqual([['inn', 1, []], ['lodge', 2, [{ time: '19:00', title: 'walk' }]]])
+  expect(days.map((d) => [d.base, d.at?.lat, d.plans])).toEqual([['inn', 1, []], ['lodge', 2, [{ time: '19:00', title: 'walk', itemId: 'walk' }]]])
 })
 
 it('offers saved places that are not planned, leaving hotels out', () => {
@@ -62,6 +62,27 @@ it('never suggests a time when the place is shut', () => {
   expect(fallbackPicks(days, wanted, hours).map((p) => [p.placeId, p.date, p.time])).toEqual([
     ['cellar', '2030-01-01', '10:00'], ['bistro', '2030-01-02', '17:00'],
   ])
+})
+
+it('lets plans on the calendar be moved, unless locked in, booked, or shut at the new time', () => {
+  const dinner = testItem('dinner', 'food', '2030-01-02 19:00', '2030-01-02 20:30', { placeId: 'bistro' })
+  const all = [...items, dinner, { ...dinner, id: 'locked', status: 'locked' as const }, { ...dinner, id: 'booked', reserved: true }]
+  const movers = movable(all, ['2030-01-01', '2030-01-02'])
+  expect(movers.map((i) => i.id)).toEqual(['walk', 'dinner'])
+  const info = dayInfos(all, ['2030-01-01', '2030-01-02'], map, (i) => i.title)
+  const open = (day: number, from: number, to: number) => ({ open: { day, hour: from, minute: 0 }, close: { day, hour: to, minute: 0 } })
+  const hours = new Map([['bistro', { periods: [open(2, 17, 22), open(3, 17, 22)], text: [] }]])
+  const sent = suggestRequest(info, [], hours, movers)
+  expect(sent.planned[1]).toEqual({ id: 'm2', name: 'dinner', kind: 'Restaurant', minutes: 90, date: '2030-01-02', time: '19:00', open: { Tuesday: '17:00-22:00', Wednesday: '17:00-22:00' } })
+  expect(sent.days[1].plans.map((p) => 'id' in p && p.id)).toEqual(['m1', false, 'm2', false])
+  const raw = [
+    { id: 'm2', date: '2030-01-01', time: '20:00', reason: 'asked' },
+    { id: 'm2', date: '2030-01-02', time: '18:00', reason: 'twice' },
+    { id: 'm1', date: '2030-01-02', time: '19:00', reason: 'no change' },
+    { id: 'p1', date: '2030-01-01', time: '18:00', reason: 'not a plan' },
+  ]
+  expect(readMoves(raw, info, movers, hours)).toEqual([{ itemId: 'dinner', date: '2030-01-01', time: '20:00', reason: 'asked' }])
+  expect(readMoves([{ id: 'm2', date: '2030-01-01', time: '21:00', reason: 'past closing' }, { id: 'm2', date: '2030-01-01', time: '', reason: 'no time' }], info, movers, hours)).toEqual([])
 })
 
 it('falls back to the nearest day, at a time that suits the kind of place', () => {

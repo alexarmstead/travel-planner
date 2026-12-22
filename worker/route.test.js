@@ -86,6 +86,10 @@ it('asks the assistant with trimmed data and passes on only tidy picks', async (
   expect(JSON.parse(seen.options.messages[1].content).places[0].name).toHaveLength(80)
   expect((await send(body, {}))[0]).toBe(503)
   expect((await send({ days: [], places: [] }, { AI }))[0]).toBe(400)
+  let tries = 0
+  const wordy = { run: async (model, options) => ({ response: options.response_format && ++tries ? null : 'Sure! {"picks":[],"moves":[{"id":"m1","date":"2030-01-01","time":"18:00","reason":"asked"}],"note":"Moved."} Enjoy.' }) }
+  const [, loose] = await send({ ...body, places: [], planned: [{ id: 'm1', name: 'Dinner', kind: 'Restaurant', date: '2030-01-01', time: '19:00' }], chat: [{ role: 'user', text: 'Earlier' }] }, { AI: wordy })
+  expect([tries, loose.moves, loose.note]).toEqual([1, [{ id: 'm1', date: '2030-01-01', time: '18:00', reason: 'asked' }], 'Moved.'])
   expect((await send(body, { AI: { run: async () => ({ response: 'sorry' }) } }))[0]).toBe(502)
   expect((await send(body, { AI: { run: async () => Promise.reject(new Error('down')) } }))[0]).toBe(502)
 })

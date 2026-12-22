@@ -76,8 +76,12 @@ export async function stubServices(context) {
       return route.fulfill({ json: { places } })
     }
     if (pathname === '/suggest') {
-      const { days, places, chat, current, notes } = route.request().postDataJSON()
+      const { days, places, planned, chat, current, notes } = route.request().postDataJSON()
       lastNotes.set(context, notes)
+      if (chat?.at(-1)?.text.includes('earlier')) {
+        const moves = planned.filter((p) => p.name === 'River Walk').map((p) => ({ id: p.id, date: p.date, time: '18:00', reason: 'Earlier, as asked' }))
+        return route.fulfill({ json: { note: '', remember: [], picks: [], moves: [...moves, { id: moves[0]?.id, date: days[0].date, time: '03:00', reason: 'Shut then' }] } })
+      }
       if (chat?.length) {
         const moved = current.map((p) => ({ ...p, time: '19:30', reason: 'Later, as asked' }))
         return route.fulfill({ json: { note: `Moved it later, after “${chat.at(-1).text}”.`, remember: ['Prefers later evenings'], picks: [...moved, { id: moved[0].id, date: days[0].date, time: '23:00', reason: 'Too late' }] } })

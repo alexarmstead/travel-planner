@@ -9,16 +9,18 @@ import { SuggestChat } from './SuggestChat'
 
 /** The assistant's own tab: its proposal, the talk about it, and what it remembers. */
 export function AssistantPane({ plan, assistant }: { plan: Planner; assistant: Assistant }) {
-  const { picks, busy, plain, hours, chosen, notes } = assistant
-  const dates = [...new Set(picks?.map((p) => p.date))]
+  const { picks, moves, busy, plain, hours, chosen, chosenMoves, notes } = assistant
+  const dates = [...new Set([...(picks ?? []), ...moves].map((p) => p.date))].sort()
+  const count = chosen.length + chosenMoves.length
+  const proposed = (picks?.length ?? 0) + moves.length
   const off = plain === 503
   return (
     <section aria-label="Assistant" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8">
       <p className="pt-2 text-muted">{assistant.scope ? `For ${formatDay(assistant.scope)}` : 'For the whole trip'}</p>
-      {!assistant.hasPlaces && <p className="py-4 text-muted">Save some places first.</p>}
+      {!assistant.hasWork && <p className="py-4 text-muted">Save some places first.</p>}
       {off && <p className="py-2 text-sm text-muted">The assistant is not set up in Cloudflare yet (a Workers AI binding named AI). This goes by distance, kind and opening hours.</p>}
       {plain !== undefined && !off && picks && picks.length > 0 && <p className="py-2 text-sm text-muted">The assistant is not answering. This goes by distance, kind and opening hours.</p>}
-      {picks && assistant.hasPlaces && picks.length === 0 && !busy && <p className="py-4 text-muted">No day suits these places.</p>}
+      {picks && assistant.hasPlaces && proposed === 0 && !busy && plain !== undefined && <p className="py-4 text-muted">No day suits these places.</p>}
 
       {dates.map((date) => (
         <div key={date} className="pt-2">
@@ -40,23 +42,42 @@ export function AssistantPane({ plan, assistant }: { plan: Planner; assistant: A
                 </li>
               )
             })}
+            {moves.filter((m) => m.date === date).map((move) => {
+              const item = plan.itemMap.get(move.itemId)
+              const known = item && hours.get(item.placeId)
+              const open = knowsHours(known) && hoursLine(known, move.date)
+              const from = item && [formatDay(item.start.date), item.start.time && formatTime(item.start.time)].filter(Boolean).join(' ')
+              return item && (
+                <li key={move.itemId}>
+                  <label className="flex min-h-12 items-center gap-3 py-1.5">
+                    <input type="checkbox" className="size-5 shrink-0 accent-accent" checked={!assistant.skipped.has(move.itemId)} onChange={() => assistant.toggle(move.itemId)} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words">{formatTime(move.time)} · {plan.titleOf(item)}</span>
+                      <span className="block text-sm break-words text-muted">{[`Moves from ${from}`, open && `Open ${open}`, move.reason].filter(Boolean).join(' · ')}</span>
+                    </span>
+                  </label>
+                </li>
+              )
+            })}
           </ul>
         </div>
       ))}
-      {picks && hours.size > 0 && picks.length > 0 && <div className="pt-2"><FromGoogle /></div>}
+      {picks && hours.size > 0 && proposed > 0 && <div className="pt-2"><FromGoogle /></div>}
 
-      {assistant.hasPlaces && (
+      {assistant.hasWork && (
         <div className="flex flex-wrap gap-2 pt-3">
-          {picks && picks.length > 0 && (
-            <button className="btn btn-primary flex-1" disabled={plan.offline || busy || chosen.length === 0} onClick={assistant.add}>Add {chosen.length} to plan</button>
+          {proposed > 0 && (
+            <button className="btn btn-primary flex-1" disabled={plan.offline || busy || count === 0} onClick={assistant.add}>
+              {chosenMoves.length ? `Apply ${count} ${count === 1 ? 'change' : 'changes'}` : `Add ${count} to plan`}
+            </button>
           )}
-          <button className={`btn flex-1 ${picks?.length ? 'btn-quiet' : 'btn-primary'}`} disabled={plan.offline || busy} onClick={assistant.suggest}>
+          <button className={`btn flex-1 ${proposed ? 'btn-quiet' : 'btn-primary'}`} disabled={plan.offline || busy} onClick={assistant.suggest}>
             {picks ? 'Suggest again' : 'Suggest a plan'}
           </button>
         </div>
       )}
 
-      {assistant.hasPlaces && !off && <SuggestChat lines={assistant.chat} busy={busy} disabled={plan.offline} onSend={assistant.revise} />}
+      {assistant.hasWork && !off && <SuggestChat lines={assistant.chat} busy={busy} disabled={plan.offline} onSend={assistant.revise} />}
       {off && busy && <p role="status" className="pt-3 text-muted">Thinking…</p>}
 
       {notes.length > 0 && (
