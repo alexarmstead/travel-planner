@@ -21,11 +21,12 @@ export type OpenSheet =
   | { kind: 'trip' }
   | { kind: 'item' | 'place' | 'cost'; id: string }
   | { kind: 'newCost' | 'suggest' }
+  | { kind: 'table'; table: 'flights' | 'hotels' | 'costs' }
   | { kind: 'travel'; itemId: string; fromId: string; toId: string }
   | { kind: 'newItem'; draft: ItemFields; onAdd?: () => void }
   | { kind: 'newPlace'; draft: PlaceFields }
 
-export type Tab = 'plan' | 'places' | 'costs'
+export type Tab = 'plan' | 'places' | 'costs' | 'overview'
 
 /** What is highlighted. `from` says where it was picked, so the other side can move to it. */
 export interface Selection {

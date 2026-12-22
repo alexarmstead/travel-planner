@@ -74,7 +74,7 @@ function Row({ plan, item, day }: { plan: Planner; item: Item; day: string }) {
   )
 }
 
-function timeText(item: Item, day: string): string {
+export function timeText(item: Item, day: string): string {
   const { start, end, type } = item
   if (type === 'stay') {
     const nights = Math.max(1, daysBetween(start.date, end.date))

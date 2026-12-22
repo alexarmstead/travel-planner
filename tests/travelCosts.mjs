@@ -1,5 +1,6 @@
 // Travel time and costs, on the phone and the computer that share the trip from planning.mjs.
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 
 const sheet = (page) => page.getByRole('dialog')
 const tab = (page, name) => page.getByRole('button', { name, exact: true }).click()
@@ -60,6 +61,43 @@ export async function checkAdding({ iphone, computer, step, noSidewaysScroll }) 
   await sheet(computer).getByRole('button', { name: 'Add 1 to plan' }).click()
   await onDay(iphone, '2030-03-29', 'River Walk').waitFor()
   step('the assistant’s suggestion is checked, shown, and added only when asked')
+}
+
+export async function checkOverview({ iphone, computer, step, noSidewaysScroll }) {
+  await tab(iphone, 'Overview')
+  const day = iphone.getByRole('region', { name: 'Sat, Mar 30' })
+  for (const text of ['Hill Cafe', '5 min walk', '$100 per person · $200 total', 'Phone edit', 'Testville']) await day.getByText(text).first().waitFor()
+  assert.match(await day.getByRole('link', { name: 'Google Maps' }).first().getAttribute('href'), /google\.com\/maps|maps\.app\.goo\.gl/)
+  await noSidewaysScroll(iphone)
+  await tab(iphone, 'Plan')
+  step('the overview shows each day with the details of its places')
+
+  await tab(computer, 'Overview')
+  await computer.getByRole('button', { name: 'Flights' }).click()
+  await sheet(computer).getByRole('cell', { name: 'XX 1' }).waitFor()
+  await sheet(computer).getByRole('cell', { name: 'Los Angeles Airport' }).waitFor()
+  await done(computer)
+  const save = async (name) => {
+    const [download] = await Promise.all([computer.waitForEvent('download'), computer.getByRole('button', { name }).click()])
+    return download.path()
+  }
+  const ics = await readFile(await save('Calendar file'), 'utf8')
+  assert.ok(ics.startsWith('BEGIN:VCALENDAR') && ics.includes('SUMMARY:XX 1') && !ics.includes('$'), 'calendar file')
+  const backup = await save('Export backup')
+  assert.ok(!(await readFile(backup, 'utf8')).includes('example.com'), 'no emails in the backup')
+  step('tables open, and the calendar file and backup download')
+
+  const before = computer.url()
+  await computer.getByLabel('Backup file').setInputFiles(backup)
+  await computer.waitForURL((url) => url.href !== before)
+  await tab(computer, 'Overview')
+  await computer.getByRole('region', { name: 'Sat, Mar 30' }).getByText('$100 per person · $200 total').waitFor()
+  await computer.getByRole('button', { name: 'Details' }).click()
+  await sheet(computer).getByRole('button', { name: 'Delete trip' }).click()
+  await computer.getByRole('link').first().click()
+  await computer.getByRole('button', { name: 'Undo' }).waitFor({ state: 'detached', timeout: 12_000 })
+  assert.equal(computer.url(), before)
+  step('a backup imports as a new trip with its plans and prices')
 }
 
 export async function checkCosts({ iphone, computer, step, noSidewaysScroll }) {

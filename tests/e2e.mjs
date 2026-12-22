@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { chromium, devices } from 'playwright'
 import { build, preview } from 'vite'
-import { checkAdding, checkCosts, checkTravel } from './travelCosts.mjs'
+import { checkAdding, checkCosts, checkOverview, checkTravel } from './travelCosts.mjs'
 import { checkPlanning, stubServices, WORKER_URL } from './planning.mjs'
 
 process.env.VITE_EMULATOR = '1'
@@ -120,6 +120,7 @@ try {
   await checkTravel({ iphone, computer, step, noSidewaysScroll })
   await checkCosts({ iphone, computer, step, noSidewaysScroll })
   await checkAdding({ iphone, computer, step, noSidewaysScroll })
+  await checkOverview({ iphone, computer, step, noSidewaysScroll })
 
   await iphone.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
   await iphone.context().setOffline(true)

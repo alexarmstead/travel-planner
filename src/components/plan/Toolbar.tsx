@@ -35,7 +35,7 @@ function Choice<T extends string>({ label, options, value, onChange }: {
   )
 }
 
-const tabs: Record<Tab, string> = { plan: 'Plan', places: 'Places', costs: 'Costs' }
+const tabs: Record<Tab, string> = { plan: 'Plan', places: 'Places', costs: 'Costs', overview: 'Overview' }
 
 export function Tabs({ plan, className, onPick, children }: {
   plan: Planner
@@ -48,7 +48,7 @@ export function Tabs({ plan, className, onPick, children }: {
       {(Object.keys(tabs) as Tab[]).map((tab) => (
         <button
           key={tab}
-          className="min-h-11 flex-1 border-b-2 border-transparent px-3 font-medium text-muted aria-pressed:border-accent aria-pressed:text-accent"
+          className="min-h-11 flex-1 border-b-2 border-transparent px-1 font-medium text-muted aria-pressed:border-accent aria-pressed:text-accent"
           aria-pressed={plan.tab === tab}
           onClick={() => {
             plan.setTab(tab)

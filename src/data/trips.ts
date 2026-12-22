@@ -54,12 +54,13 @@ export function watchTrips(
   )
 }
 
-export async function createTrip(fields: Pick<TripFields, 'name' | 'startDate' | 'endDate'>) {
+export async function createTrip({ name, startDate, endDate }: Pick<TripFields, 'name' | 'startDate' | 'endDate'>, more: Partial<TripFields> = {}) {
   const ref = doc(trips)
   await setDoc(ref, {
-    ...fields,
+    name, startDate, endDate,
     travelerNames: [],
     notes: '',
+    ...more,
     ownerEmail: myEmail(),
     memberEmails: [myEmail()],
     ...stamp(),

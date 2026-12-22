@@ -75,7 +75,7 @@ export function PhoneLayout({ plan, map, finder, shared, searchInput }: LayoutPr
             <SearchResults plan={plan} finder={finder} />
           ) : (
             <>
-              {plan.tab !== 'costs' && <DayStrip plan={plan} />}
+              {(plan.tab === 'plan' || plan.tab === 'places') && <DayStrip plan={plan} />}
               {plan.tab === 'plan' && <PlaceTray plan={plan} />}
               <PlanPane plan={plan} finder={finder} shared={shared} />
             </>

@@ -4,6 +4,7 @@ import { EditCost, NewCost } from './CostSheets'
 import { EditItem, NewItem } from './ItemSheets'
 import { EditPlace, NewPlace } from './PlaceSheets'
 import { SuggestSheet } from './SuggestSheet'
+import { TableSheet } from './TableSheet'
 import { TravelSheet } from './TravelSheet'
 
 interface Props {
@@ -27,6 +28,8 @@ export function Sheets({ plan, email, onDelete, onError }: Props) {
       return <NewPlace plan={plan} start={sheet.draft} onClose={onClose} />
     case 'suggest':
       return <SuggestSheet plan={plan} onClose={onClose} />
+    case 'table':
+      return <TableSheet plan={plan} kind={sheet.table} onClose={onClose} />
     case 'newCost':
       return <NewCost plan={plan} onClose={onClose} />
     case 'cost': {
