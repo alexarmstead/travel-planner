@@ -40,6 +40,8 @@ person's Google permission, and the Google consent screen set to "In production"
   `updatedAt` and `updatedBy` on every write (the rules require it).
 - Search looks near the zoomed-in map, else `plan.near`: the day's places, the trip's places, or
   the town in the trip's name. Flights search everywhere.
+- `usePlaceFinder` runs the main search. Results replace the plan pane and share letters with
+  their map pins. Google ratings may only be shown on a Google map, so places link out instead.
 - `usePlanner` holds everything the calendar, map and sheets share for one trip.
 - Text fields use `useAutosave`; there is no Save button, but new records are drafts until
   Add or Save. Editing is disabled offline.

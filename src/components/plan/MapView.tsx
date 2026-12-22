@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Map as MapLibreMap } from 'maplibre-gl'
+import type { PlaceFinder } from '../../hooks/usePlaceFinder'
 import type { Planner } from '../../hooks/usePlanner'
 import { useMedia } from '../../hooks/useMedia'
 import { flightLines, unscheduled } from '../../lib/pins'
+import { closeTogether } from '../../lib/results'
 import type { LatLng } from '../../lib/types'
 import type { MapPadding } from './layout'
-import { createMap, drawPins, setLines, styleFor } from './mapSetup'
+import { createMap, drawPins, drawResults, fitTo, setLines, styleFor } from './mapSetup'
 
 interface Props {
   plan: Planner
+  finder: PlaceFinder
   /** Pixels of the map covered by the search bar and the phone's sheet. */
   padding: MapPadding
   onReady: (center: () => LatLng | undefined) => void
@@ -17,13 +20,15 @@ interface Props {
 const EDGE_PX = 48
 const LONG_PRESS_MS = 500
 
-export default function MapView({ plan, padding, onReady }: Props) {
+export default function MapView({ plan, finder, padding, onReady }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<MapLibreMap>()
   const [failed, setFailed] = useState(false)
   const dark = useMedia('(prefers-color-scheme: dark)')
   const latest = useRef(plan)
   latest.current = plan
+  const finding = useRef(finder)
+  finding.current = finder
   const pad = { top: padding.top + EDGE_PX, bottom: padding.bottom + EDGE_PX, left: EDGE_PX, right: padding.right + EDGE_PX }
 
   useEffect(() => {
@@ -82,19 +87,31 @@ export default function MapView({ plan, padding, onReady }: Props) {
   const lineKey = JSON.stringify(lines.map((l) => [l[0], l.at(-1)]))
   useEffect(() => (map ? setLines(map, lines, dark) : undefined), [map, lineKey, dark])
 
-  const hollow = status === 'all' ? unscheduled(places, allItems) : []
-  const pinKey = JSON.stringify([pins, hollow, selection?.placeIds])
+  const results = finder.active ? finder.results : []
+  const isResult = (id: string) => results.some((r) => r.savedId === id)
+  const hollow = status === 'all' ? unscheduled(places, allItems).filter((p) => !isResult(p.id)) : []
+  const numbered = pins.filter((p) => !isResult(p.place.id))
+  const pinKey = JSON.stringify([numbered, hollow, selection?.placeIds])
   useEffect(() => {
-    if (map) return drawPins(map, pins, hollow, selection?.placeIds ?? [], (id) => latest.current.selectPlace(id, 'map'))
+    if (map) return drawPins(map, numbered, hollow, selection?.placeIds ?? [], (id) => latest.current.selectPlace(id, 'map'))
   }, [map, pinKey])
+
+  const resultKey = JSON.stringify([results.map((r) => [r.letter, r.place.lat, r.place.lng, r.place.category]), finder.picked])
+  useEffect(() => {
+    if (map) return drawResults(map, results, finder.picked, (letter) => finding.current.pick(letter))
+  }, [map, resultKey])
+  useEffect(() => {
+    const target = results.find((r) => r.letter === finder.picked)
+    if (!map || !results.length) return
+    if (target) fitTo(map, [target.place], pad, Math.max(map.getZoom(), 14))
+    else fitTo(map, closeTogether(results.map((r) => r.place)), pad, 14)
+  }, [map, resultKey])
 
   // The map frames the day when the day or filter changes, not on every edit.
   const shown = pins.length ? pins.map((p) => p.place) : day ? [] : hollow
-  const fitKey = `${day} ${status} ${shown.length > 0}`
+  const fitKey = `${day} ${status} ${shown.length > 0} ${finder.active}`
   useEffect(() => {
-    if (!map || !shown.length) return
-    const [lngs, lats] = [shown.map((p) => p.lng), shown.map((p) => p.lat)]
-    map.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: pad, maxZoom: 13, duration: 600 })
+    if (map && shown.length && !finder.active) fitTo(map, shown, pad, 13)
   }, [map, fitKey])
 
   // With nothing saved yet, the map opens where the trip's name says.
@@ -106,12 +123,11 @@ export default function MapView({ plan, padding, onReady }: Props) {
   useEffect(() => {
     const targets = selection?.placeIds.flatMap((id) => placeMap.get(id) ?? []) ?? []
     if (!map || selection?.from !== 'list' || !targets.length) return
-    const [lngs, lats] = [targets.map((p) => p.lng), targets.map((p) => p.lat)]
-    map.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: pad, maxZoom: Math.max(map.getZoom(), 11), duration: 600 })
+    fitTo(map, targets, pad, Math.max(map.getZoom(), 11))
   }, [map, selection, selection?.placeIds.every((id) => placeMap.has(id))])
 
   return (
-    <div className="absolute inset-0" style={{ '--map-bottom': `${padding.bottom}px` } as React.CSSProperties}>
+    <div className={`absolute inset-0 ${finder.active ? 'searching' : ''}`} style={{ '--map-bottom': `${padding.bottom}px` } as React.CSSProperties}>
       <div ref={box} className="size-full" data-testid="map" />
       {failed && <p className="absolute inset-0 grid place-items-center text-muted">The map cannot be shown on this device.</p>}
       {plan.placing !== undefined && (

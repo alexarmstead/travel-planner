@@ -1,6 +1,6 @@
 import type { ReactNode, RefObject } from 'react'
+import type { PlaceFinder } from '../../hooks/usePlaceFinder'
 import type { Planner } from '../../hooks/usePlanner'
-import type { Near } from '../../lib/near'
 
 /** Pixels of the map covered by other things: the search bar, the phone's sheet, its status area. */
 export interface MapPadding {
@@ -12,6 +12,6 @@ export interface MapPadding {
 export interface LayoutProps {
   plan: Planner
   map: (padding: MapPadding) => ReactNode
-  near: () => Near | undefined
+  finder: PlaceFinder
   searchInput: RefObject<HTMLInputElement | null>
 }

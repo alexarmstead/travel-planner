@@ -30,7 +30,12 @@ function Choice<T extends string>({ label, options, value, onChange }: {
   )
 }
 
-export function Tabs({ plan, className, children }: { plan: Planner; className: string; children?: ReactNode }) {
+export function Tabs({ plan, className, onPick, children }: {
+  plan: Planner
+  className: string
+  onPick: () => void
+  children?: ReactNode
+}) {
   return (
     <div className={className}>
       {(['plan', 'places'] as const).map((tab) => (
@@ -38,7 +43,10 @@ export function Tabs({ plan, className, children }: { plan: Planner; className: 
           key={tab}
           className="min-h-11 flex-1 border-b-2 border-transparent px-3 font-medium text-muted aria-pressed:border-accent aria-pressed:text-accent"
           aria-pressed={plan.tab === tab}
-          onClick={() => plan.setTab(tab)}
+          onClick={() => {
+            plan.setTab(tab)
+            onPick()
+          }}
         >
           {tab === 'plan' ? 'Plan' : 'Places'}
         </button>

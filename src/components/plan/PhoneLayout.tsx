@@ -5,12 +5,13 @@ import type { LayoutProps } from './layout'
 import { PhoneSheet, type Snap } from './PhoneSheet'
 import { PlanPane } from './PlanPane'
 import { SearchBox } from './SearchBox'
+import { SearchResults } from './SearchResults'
 import { Tabs } from './Toolbar'
 
 const PEEK_PX = 124
 const HALF_MIN_PX = 320
 
-export function PhoneLayout({ plan, map, near, searchInput }: LayoutProps) {
+export function PhoneLayout({ plan, map, finder, searchInput }: LayoutProps) {
   const area = useRef<HTMLDivElement>(null)
   const top = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ area: 600, top: 60, right: 0 })
@@ -31,6 +32,11 @@ export function PhoneLayout({ plan, map, near, searchInput }: LayoutProps) {
   const full = Math.max(PEEK_PX, size.area - size.top)
   const heights: [number, number, number] = [PEEK_PX, Math.min(full, Math.max(PEEK_PX, Math.round(size.area * 0.52), HALF_MIN_PX)), full]
 
+  // The keyboard hides the lower half, so results fill the screen while typing and then share it with the map.
+  useEffect(() => {
+    setSnap(finder.active && finder.typing ? 2 : 1)
+  }, [finder.active, finder.typing, finder.picked])
+
   // Picking something shows both the map and its row; placing a pin needs the map.
   useEffect(() => {
     if (plan.selection) setSnap(1)
@@ -43,9 +49,9 @@ export function PhoneLayout({ plan, map, near, searchInput }: LayoutProps) {
     <div className="flex min-h-0 flex-1 flex-col">
       <div ref={area} className="relative min-h-0 flex-1 overflow-hidden">
         {map({ top: size.top, bottom: heights[Math.min(snap, 1)], right: size.right })}
-        <div ref={top} className="absolute inset-x-0 top-0 z-20 flex gap-2 pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] pt-[calc(var(--safe-top)+0.5rem)] pb-2" style={{ '--results-max': `${size.area - size.top}px` } as React.CSSProperties}>
+        <div ref={top} className="absolute inset-x-0 top-0 z-20 flex gap-2 pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] pt-[calc(var(--safe-top)+0.5rem)] pb-2">
           <a href="#/trips" aria-label="All trips" className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface"><Icon name="back" /></a>
-          <SearchBox plan={plan} near={near} input={searchInput} />
+          <SearchBox finder={finder} offline={plan.offline} input={searchInput} />
         </div>
         <PhoneSheet
           heights={heights}
@@ -60,11 +66,17 @@ export function PhoneLayout({ plan, map, near, searchInput }: LayoutProps) {
             </div>
           }
         >
-          <DayStrip plan={plan} />
-          <PlanPane plan={plan} />
+          {finder.active ? (
+            <SearchResults plan={plan} finder={finder} />
+          ) : (
+            <>
+              <DayStrip plan={plan} />
+              <PlanPane plan={plan} />
+            </>
+          )}
         </PhoneSheet>
       </div>
-      <Tabs plan={plan} className="z-10 flex shrink-0 border-t border-line bg-surface pb-[max(0px,calc(env(safe-area-inset-bottom)-0.75rem))]" />
+      <Tabs plan={plan} onPick={finder.close} className="z-10 flex shrink-0 border-t border-line bg-surface pb-[max(0px,calc(env(safe-area-inset-bottom)-0.75rem))]" />
     </div>
   )
 }

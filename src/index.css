@@ -222,7 +222,7 @@
   font-weight: 600;
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
 }
-.pin[data-hollow] span {
+.pin[data-kind='hollow'] span {
   min-width: 1rem;
   height: 1rem;
   border: 3px solid var(--cat);
@@ -239,11 +239,35 @@
   background: var(--ground);
   font-family: inherit;
 }
+.planning .maplibregl-ctrl-attrib {
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  color: var(--ink);
+}
+.planning .maplibregl-ctrl-attrib a {
+  color: inherit;
+}
 .planning .maplibregl-ctrl-bottom-right {
   bottom: var(--map-bottom);
 }
-.results {
-  max-height: min(24rem, var(--results-max, 70dvh));
+/* Search results are squarer than stops and carry letters. The plan steps back behind them. */
+.pin[data-kind='result'] span,
+.letter {
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 0.4rem;
+  background: var(--cat);
+  color: var(--on-cat);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.pin[data-kind='result'] {
+  z-index: 1;
+}
+.searching .pin:not([data-kind='result']) span {
+  opacity: 0.45;
 }
 @media (prefers-reduced-motion: no-preference) {
   .phone-sheet {

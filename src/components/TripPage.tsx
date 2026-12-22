@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useRef } from 'react'
 import type { Trip } from '../data/trips'
 import type { Deletion } from '../hooks/useDelayedDelete'
 import { SIDE_BY_SIDE, useMedia } from '../hooks/useMedia'
+import { usePlaceFinder } from '../hooks/usePlaceFinder'
 import { usePlanner } from '../hooks/usePlanner'
 import { useShortcuts } from '../hooks/useShortcuts'
 import type { LatLng } from '../lib/types'
@@ -35,6 +36,8 @@ export function TripPage({ email, onDelete, ...options }: Props) {
     center.current = get
   }, [])
 
+  const finder = usePlaceFinder(plan, () => center.current?.() ?? plan.near)
+
   const step = (by: number) => {
     const at = plan.day ? plan.days.indexOf(plan.day) + by : by > 0 ? 0 : plan.days.length - 1
     if (plan.days[at]) plan.pickDay(plan.days[at])
@@ -57,10 +60,10 @@ export function TripPage({ email, onDelete, ...options }: Props) {
       <Layout
         plan={plan}
         searchInput={searchInput}
-        near={() => center.current?.() ?? plan.near}
+        finder={finder}
         map={(padding) => (
           <Suspense fallback={null}>
-            <MapView plan={plan} padding={padding} onReady={onReady} />
+            <MapView plan={plan} finder={finder} padding={padding} onReady={onReady} />
           </Suspense>
         )}
       />

@@ -1,8 +1,9 @@
-import { LngLat, Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl'
+import { LngLat, Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl, type GeoJSONSource, type PaddingOptions } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Pin } from '../../lib/pins'
-import type { Place } from '../../lib/types'
+import type { Result } from '../../lib/results'
+import type { LatLng, Place, PlaceFields } from '../../lib/types'
 
 setWorkerUrl(workerUrl)
 
@@ -56,25 +57,49 @@ export function setLines(map: MapLibreMap, lines: [number, number][][], dark: bo
   return () => void map.off('style.load', draw)
 }
 
-/** Replaces every pin; returns how to take them off again. */
-export function drawPins(map: MapLibreMap, pins: Pin[], hollow: Place[], selected: string[], onPick: (id: string) => void) {
-  const add = (place: Place, number?: number) => {
-    const element = document.createElement('button')
-    element.className = 'pin'
-    element.dataset.cat = place.category
-    if (number === undefined) element.dataset.hollow = ''
-    if (selected.includes(place.id)) element.dataset.selected = ''
-    const face = element.appendChild(document.createElement('span'))
-    face.textContent = number === undefined ? '' : String(number)
-    element.addEventListener('click', (e) => {
-      e.stopPropagation()
-      onPick(place.id)
-    })
-    const marker = new Marker({ element }).setLngLat([place.lng, place.lat]).addTo(map)
-    element.setAttribute('aria-label', number === undefined ? place.name : `${number}. ${place.name}`)
-    return marker
-  }
-  // Later markers sit on top, so stop 1 goes last.
-  const markers = [...hollow.map((p) => add(p)), ...[...pins].reverse().map((p) => add(p.place, p.number))]
-  return () => markers.forEach((m) => m.remove())
+export function fitTo(map: MapLibreMap, places: LatLng[], padding: PaddingOptions, maxZoom: number) {
+  const [lngs, lats] = [places.map((p) => p.lng), places.map((p) => p.lat)]
+  map.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding, maxZoom, duration: 600 })
 }
+
+interface PinLook {
+  text: string
+  label: string
+  kind: 'stop' | 'hollow' | 'result'
+  selected: boolean
+}
+
+function addPin(map: MapLibreMap, place: PlaceFields, { text, label, kind, selected }: PinLook, onPick: () => void): Marker {
+  const element = document.createElement('button')
+  element.className = 'pin'
+  element.dataset.cat = place.category
+  element.dataset.kind = kind
+  if (selected) element.dataset.selected = ''
+  element.appendChild(document.createElement('span')).textContent = text
+  element.addEventListener('click', (e) => {
+    e.stopPropagation()
+    onPick()
+  })
+  const marker = new Marker({ element }).setLngLat([place.lng, place.lat]).addTo(map)
+  element.setAttribute('aria-label', label)
+  return marker
+}
+
+const removeAll = (markers: Marker[]) => () => markers.forEach((m) => m.remove())
+
+/** Replaces every pin; returns how to take them off again. Later pins sit on top, so stop 1 goes last. */
+export function drawPins(map: MapLibreMap, pins: Pin[], hollow: Place[], selected: string[], onPick: (id: string) => void) {
+  const add = (place: Place, kind: PinLook['kind'], text: string) =>
+    addPin(map, place, { kind, text, label: text ? `${text}. ${place.name}` : place.name, selected: selected.includes(place.id) }, () => onPick(place.id))
+  return removeAll([
+    ...hollow.map((p) => add(p, 'hollow', '')),
+    ...[...pins].reverse().map((p) => add(p.place, 'stop', String(p.number))),
+  ])
+}
+
+export const drawResults = (map: MapLibreMap, results: Result[], picked: string | undefined, onPick: (letter: string) => void) =>
+  removeAll(
+    [...results].reverse().map(({ letter, place }) =>
+      addPin(map, place, { kind: 'result', text: letter, label: `Result ${letter}. ${place.name}`, selected: picked === letter }, () => onPick(letter)),
+    ),
+  )

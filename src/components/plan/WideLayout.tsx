@@ -5,6 +5,7 @@ import { DayStrip } from './DayStrip'
 import type { LayoutProps } from './layout'
 import { PlanPane } from './PlanPane'
 import { SearchBox } from './SearchBox'
+import { SearchResults } from './SearchResults'
 import { Tabs } from './Toolbar'
 
 const SAVED = 'divider'
@@ -19,7 +20,7 @@ function savedShare() {
 }
 
 /** Plan on the left, map on the right. The divider starts in the middle, on the fold of an open iPhone Duo. */
-export function WideLayout({ plan, map, near, searchInput }: LayoutProps) {
+export function WideLayout({ plan, map, finder, searchInput }: LayoutProps) {
   const [share, setShare] = useState(savedShare)
   const move = (next: number) => {
     setShare(clamp(next))
@@ -45,16 +46,22 @@ export function WideLayout({ plan, map, near, searchInput }: LayoutProps) {
           <h1 className="truncate font-serif text-xl leading-tight">{plan.trip.name || 'Untitled trip'}</h1>
           <p className="truncate text-sm text-muted">{formatRange(plan.trip.startDate, plan.trip.endDate)}</p>
         </div>
-        <div className="flex w-1/2 max-w-xl"><SearchBox plan={plan} near={near} input={searchInput} /></div>
+        <div className="flex w-1/2 max-w-xl"><SearchBox finder={finder} offline={plan.offline} input={searchInput} /></div>
         <button className="btn btn-quiet px-3" onClick={() => plan.setSheet({ kind: 'trip' })}>Details</button>
       </header>
       <div className="relative flex min-h-0 flex-1">
         <section className="flex min-w-0 flex-col pr-2 pl-[env(safe-area-inset-left)]" style={{ width: `${share * 100}%` }}>
-          <Tabs plan={plan} className="flex shrink-0 items-center px-4">
+          <Tabs plan={plan} onPick={finder.close} className="flex shrink-0 items-center px-4">
             <button className="btn btn-quiet ml-auto px-3" disabled={plan.offline} onClick={() => plan.newItem()}>New plan</button>
           </Tabs>
-          <DayStrip plan={plan} />
-          <PlanPane plan={plan} />
+          {finder.active ? (
+            <SearchResults plan={plan} finder={finder} />
+          ) : (
+            <>
+              <DayStrip plan={plan} />
+              <PlanPane plan={plan} />
+            </>
+          )}
         </section>
         <div
           role="separator"

@@ -1,0 +1,49 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { Near } from '../lib/near'
+import { mergeResults } from '../lib/results'
+import type { Planner } from './usePlanner'
+import { useSearch } from './useSearch'
+
+const BLUR_MS = 250
+
+/** The main search: its text, its results, and the one picked out on the map. */
+export function usePlaceFinder(plan: Planner, near: () => Near | undefined) {
+  const [text, setText] = useState('')
+  const [typing, setTyping] = useState(false)
+  const [picked, setPicked] = useState<string>()
+  // Fixed when a search begins, because the results then move the map.
+  const from = useRef<Near>(undefined)
+  const blur = useRef(0)
+  const { found, message, pinName } = useSearch(plan.offline ? '' : text, () => from.current)
+  const results = useMemo(() => mergeResults(text, plan.places, found), [text, plan.places, found])
+  useEffect(() => setPicked(undefined), [text])
+  useEffect(() => () => clearTimeout(blur.current), [])
+
+  const close = () => {
+    setText('')
+    setTyping(false)
+  }
+  return {
+    text, typing, results, message, pinName, picked, close,
+    active: text.trim() !== '' && (results.length > 0 || message !== ''),
+    change: (next: string) => {
+      if (!text) from.current = near()
+      setText(next)
+      setTyping(true)
+    },
+    focus: () => {
+      clearTimeout(blur.current)
+      setTyping(true)
+    },
+    // A tap on a result can end typing; the list must hold still until that tap lands.
+    blur: () => {
+      blur.current = window.setTimeout(() => setTyping(false), BLUR_MS)
+    },
+    pick: (letter: string) => {
+      setPicked(letter)
+      setTyping(false)
+    },
+  }
+}
+
+export type PlaceFinder = ReturnType<typeof usePlaceFinder>
