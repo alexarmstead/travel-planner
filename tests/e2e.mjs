@@ -24,11 +24,16 @@ await fetch('http://127.0.0.1:8080/v1/projects/demo-trips/databases/(default)/do
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const phone = { ...devices['iPhone SE (3rd gen)'], viewport: { width: 375, height: 667 }, defaultBrowserType: undefined }
 
+const logs = new Map()
+
 async function open(email, options = {}) {
   const context = await browser.newContext(options)
   await stubServices(context)
   const page = await context.newPage()
   page.setDefaultTimeout(15_000)
+  logs.set(page, [])
+  page.on('console', (m) => logs.get(page).push(m.text().slice(0, 300)))
+  page.on('pageerror', (e) => logs.get(page).push(`${e}`))
   await page.goto(url)
   await page.getByRole('button', { name: 'Sign in with Google' }).waitFor()
   await page.evaluate((e) => window.testSignIn(e), email)
@@ -142,6 +147,9 @@ try {
 } catch (error) {
   failed = true
   console.error(error)
+  for (const page of browser.contexts().flatMap((c) => c.pages())) {
+    console.error('---', page.url(), '\n', await page.locator('body').innerText().catch(() => ''), logs.get(page).slice(-15).join('\n'))
+  }
 }
 await browser.close()
 await server.close()

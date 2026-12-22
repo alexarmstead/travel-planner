@@ -77,7 +77,8 @@ export const addMember = (id: string, email: string) =>
 export const removeMember = (id: string, email: string) =>
   updateDoc(doc(trips, id), { memberEmails: arrayRemove(email), ...stamp() })
 
-const BATCH_LIMIT = 500
+// The rules look up the trip for each record, and one batch allows 20 lookups.
+const BATCH_LIMIT = 20
 
 /** Takes the trip's records with it. The trip itself goes last, because the rules read it for each record. */
 export async function deleteTrip(id: string) {
