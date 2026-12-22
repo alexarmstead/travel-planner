@@ -49,9 +49,9 @@ export interface RawPick {
   time: string
   reason: string
 }
-/** Asks the assistant to arrange places over days. */
-export const askSuggestion = async (request: object) =>
-  (await ask<{ picks: RawPick[] }>('/suggest', request, AbortSignal.timeout(45_000))).picks
+/** Asks the assistant to arrange places over days, or to change its arrangement after feedback. */
+export const askSuggestion = (request: object) =>
+  ask<{ picks: RawPick[]; note?: string }>('/suggest', request, AbortSignal.timeout(45_000))
 
 /** A place shared from Google Maps: the link as shared, and where it leads. */
 export interface SharedLink {

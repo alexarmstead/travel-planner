@@ -5,10 +5,11 @@ import { loadHours } from '../../hooks/useHours'
 import { hoursLine, knowsHours } from '../../lib/hours'
 import { formatDay } from '../../lib/dates'
 import { kindNames } from '../../lib/kinds'
-import { candidates, dayInfos, fallbackPicks, readPicks, suggestRequest, type HoursMap, type Pick } from '../../lib/suggest'
+import { candidates, currentPicks, dayInfos, fallbackPicks, readPicks, suggestRequest, type HoursMap, type Pick } from '../../lib/suggest'
 import { formatTime } from '../../lib/times'
 import { Sheet } from '../Sheet'
 import { FromGoogle } from './PlaceHours'
+import { SuggestChat, type ChatLine } from './SuggestChat'
 
 /** Proposes days and times for saved places. Nothing is added until it is asked for. */
 export function SuggestSheet({ plan, onClose }: { plan: Planner; onClose: () => void }) {
@@ -21,6 +22,8 @@ export function SuggestSheet({ plan, onClose }: { plan: Planner; onClose: () => 
   /** Why the assistant gave no answer: 503 means it is not set up in Cloudflare. */
   const [plain, setPlain] = useState<number>()
   const [hours, setHours] = useState<HoursMap>(new Map())
+  const [chat, setChat] = useState<ChatLine[]>([])
+  const [revising, setRevising] = useState(false)
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set())
 
   useEffect(() => {
@@ -30,7 +33,10 @@ export function SuggestSheet({ plan, onClose }: { plan: Planner; onClose: () => 
       // Without hours the proposal still comes, by the usual times for each kind of place.
       const known = await loadHours(places, (id, googleId) => plan.updatePlace(id, { googleId })).catch((): HoursMap => new Map())
       const found = await askSuggestion(suggestRequest(days, places, known))
-        .then((raw) => readPicks(raw, days, places, known))
+        .then((answer) => {
+          if (open && answer.note) setChat([{ role: 'assistant', text: answer.note }])
+          return readPicks(answer.picks, days, places, known)
+        })
         .then((list) => (list.length ? list : Promise.reject({ status: 0 })))
         .catch((error: { status?: number }) => {
           if (open) setPlain(error.status ?? 0)
@@ -43,6 +49,26 @@ export function SuggestSheet({ plan, onClose }: { plan: Planner; onClose: () => 
     void arrange()
     return () => void (open = false)
   }, [])
+
+  /** Sends what was said so far and takes the revised plan, checked like the first one. */
+  const revise = async (text: string) => {
+    const said: ChatLine[] = [...chat, { role: 'user', text }]
+    setChat(said)
+    setRevising(true)
+    const reply = (line: string) => setChat([...said, { role: 'assistant', text: line }])
+    try {
+      const answer = await askSuggestion({ ...suggestRequest(days, places, hours), current: currentPicks(picks ?? [], places), chat: said })
+      const found = readPicks(answer.picks, days, places, hours)
+      const dropped = answer.picks.length - found.length
+      setPicks(found)
+      setSkipped(new Set())
+      setPlain(undefined)
+      reply([answer.note || 'Here is the revised plan.', dropped > 0 && `I left out ${dropped} that I could not check or that fell outside opening hours.`].filter(Boolean).join(' '))
+    } catch {
+      reply('I could not answer just now. The plan is unchanged; try again in a moment.')
+    }
+    setRevising(false)
+  }
 
   const chosen = picks?.filter((p) => !skipped.has(p.placeId)) ?? []
   const toggle = (id: string) => setSkipped((old) => new Set(old.has(id) ? [...old].filter((x) => x !== id) : [...old, id]))
@@ -85,9 +111,10 @@ export function SuggestSheet({ plan, onClose }: { plan: Planner; onClose: () => 
           </ul>
         </section>
       ))}
+      {picks && places.length > 0 && plain !== 503 && <SuggestChat lines={chat} busy={revising} disabled={plan.offline} onSend={revise} />}
       {picks && hours.size > 0 && <div className="pt-2"><FromGoogle /></div>}
       {picks && picks.length > 0 && (
-        <button className="btn btn-primary mt-4 w-full" disabled={plan.offline || chosen.length === 0} onClick={add}>
+        <button className="btn btn-primary mt-4 w-full" disabled={plan.offline || revising || chosen.length === 0} onClick={add}>
           Add {chosen.length} to plan
         </button>
       )}

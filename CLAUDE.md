@@ -34,6 +34,8 @@ Phase 4 is built, changed from the spec at the owner's word:
   restaurant, 2 hours for a winery, otherwise an hour. An edited length is kept.
 - "Suggest" asks the Worker's `/suggest`, which uses Workers AI (binding `AI`, free allowance, no key).
   `src/lib/suggest.ts` checks every answer and has a plain fallback by distance and kind.
+  The Suggest sheet has a chat (`SuggestChat`): feedback goes back with the plan as it stands, and the
+  revised plan is checked the same way.
 - Opening hours come from Google Places through the Worker's `/hours` (secret `GOOGLE_MAPS_KEY`; never ask
   for it in chat). Google allows keeping a place's id (`googleId`) but not its hours, so hours live only in
   memory (`useHours`) and show beside the words "Google Maps". `readPicks` and `fallbackPicks` both refuse

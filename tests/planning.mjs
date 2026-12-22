@@ -73,10 +73,14 @@ export async function stubServices(context) {
       return route.fulfill({ json: { places } })
     }
     if (pathname === '/suggest') {
-      const { days, places } = route.request().postDataJSON()
+      const { days, places, chat, current } = route.request().postDataJSON()
+      if (chat?.length) {
+        const moved = current.map((p) => ({ ...p, time: '19:30', reason: 'Later, as asked' }))
+        return route.fulfill({ json: { note: `Moved it later, after “${chat.at(-1).text}”.`, picks: [...moved, { id: moved[0].id, date: days[0].date, time: '23:00', reason: 'Too late' }] } })
+      }
       const late = places.filter((p) => p.name !== 'River Walk').slice(0, 1).map((p) => ({ id: p.id, date: days[0].date, time: '21:30', reason: 'After closing' }))
       const picks = [...late, ...places.filter((p) => p.name === 'River Walk').map((p) => ({ id: p.id, date: days[0].date, time: '19:00', reason: 'Close to that day’s plans' }))]
-      return route.fulfill({ json: { picks: [...picks, { id: 'p99', date: 'never', time: '', reason: '' }] } })
+      return route.fulfill({ json: { note: 'One place fits your first evening.', picks: [...picks, { id: 'p99', date: 'never', time: '', reason: '' }] } })
     }
     if (pathname === '/route') {
       const { mode } = route.request().postDataJSON()

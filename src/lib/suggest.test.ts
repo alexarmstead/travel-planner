@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { candidates, dayInfos, fallbackPicks, readPicks, suggestRequest } from './suggest'
+import { candidates, currentPicks, dayInfos, fallbackPicks, readPicks, suggestRequest } from './suggest'
 import { testItem, testPlace } from './testItems'
 
 const place = (id: string, lat: number, category: 'food' | 'winery' | 'stay' | 'cocktails' | 'activity') => ({ ...testPlace(id, lat), category })
@@ -37,6 +37,7 @@ it('keeps only answers it can check', () => {
     { placeId: 'bistro', date: '2030-01-01', time: '19:00', reason: 'Near the inn' },
   ])
   expect(readPicks('nonsense', days, wanted)).toEqual([])
+  expect(currentPicks([{ placeId: 'bistro', date: '2030-01-01', time: '19:00', reason: 'r' }, { placeId: 'gone', date: '', time: '', reason: '' }], wanted)).toEqual([{ id: 'p2', date: '2030-01-01', time: '19:00', reason: 'r' }])
 })
 
 it('never suggests a time when the place is shut', () => {

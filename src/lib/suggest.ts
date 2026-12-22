@@ -70,6 +70,13 @@ export function suggestRequest(days: DayInfo[], places: Place[], hours: HoursMap
   }
 }
 
+/** The plan as it stands, in the short ids the assistant knows. */
+export const currentPicks = (picks: Pick[], places: Place[]) =>
+  picks.flatMap(({ placeId, date, time, reason }) => {
+    const at = places.findIndex((p) => p.id === placeId)
+    return at < 0 || at >= LIMIT ? [] : [{ id: `p${at + 1}`, date, time, reason }]
+  })
+
 /** Keeps only answers that name a real place, a real day and a real time, once per place. */
 export function readPicks(raw: unknown, days: DayInfo[], places: Place[], hours: HoursMap = new Map()): Pick[] {
   const picks: Pick[] = []
