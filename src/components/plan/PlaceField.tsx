@@ -65,7 +65,7 @@ export function PlaceField({ plan, label, placeId, anywhere, onPick }: Props) {
         )}
       </div>
       {place?.address && text === undefined && <p className="mt-1 text-sm text-muted select-text">{place.address}</p>}
-      {place && text === undefined && <GoogleMapsLink place={place} className="-ml-3" />}
+      {place && text === undefined && <GoogleMapsLink place={place} />}
       {text && (options.length > 0 || message) && (
         <ul aria-label={`${label} results`} className="mt-1 divide-y divide-line rounded-lg border border-line">
           {options.map((option, i) => (
