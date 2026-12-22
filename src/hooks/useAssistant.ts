@@ -95,6 +95,7 @@ export function useAssistant(plan: Planner) {
       }
       setPicks(undefined)
       setMoves([])
+      plan.setTab('plan')
     },
   }
 }
