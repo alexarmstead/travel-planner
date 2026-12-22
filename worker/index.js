@@ -27,6 +27,12 @@ const PHOTO_LIMIT = 6
 const AI_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
 
 const INBOX_LIMIT = 200
+// Anything shorter is a slip of the finger, not a place name.
+const MIN_WORDS = 8
+
+const PAGE_BYTES = 600_000
+const PAGE_MS = 8000
+const PAGE_HOPS = 5
 
 export default {
   async fetch(request, env = {}) {
@@ -90,6 +96,19 @@ async function inbox(uid, done, db) {
   return reply({ items: results })
 }
 
+/** What was shared: a Google Maps link first, else any other link, else the words themselves. */
+function sharedIn(text) {
+  const maps = text.match(/https:\/\/\S+/g)?.find((l) => URL.canParse(l) && isMapsUrl(new URL(l)))
+  if (maps) return { maps: true, link: maps }
+  for (const found of text.match(/https?:\/\/[^\s<>"]+/g) ?? []) {
+    // A link at the end of a sentence brings its full stop along.
+    const url = publicUrl(found.replace(/[.,;:!?'\])]{1,5}$/, (end) => (end[0] === ')' && found.includes('(') ? ')' : '')))
+    if (url) return { link: url.href, url: url.href }
+  }
+  const words = text.trim()
+  return words.length >= MIN_WORDS ? { link: '', url: `text:${words}` } : null
+}
+
 /** Called by the shortcut. Answers in plain words, because the phone shows them as they are. */
 async function save(request, db) {
   const say = (text, status = 200) => new Response(text, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
@@ -99,9 +118,11 @@ async function save(request, db) {
   await prepare(db)
   const owner = await db.prepare('SELECT uid FROM keys WHERE hash = ?').bind(await hashOf(key.trim())).first()
   if (!owner) return say('Trips does not know this key', 401)
-  const link = text.slice(0, 4000).match(/https:\/\/\S+/g)?.find((l) => URL.canParse(l) && isMapsUrl(new URL(l)))
-  if (!link) return say('That is not a Google Maps link', 400)
-  const { url } = await resolve(link)
+  const shared = sharedIn(text.slice(0, 4000))
+  if (!shared) return say('Share a link, a place name or a confirmation', 400)
+  const { link } = shared
+  // Only Google Maps links are followed here. The app reads any other page later, when someone looks at it.
+  const url = shared.maps ? (await resolve(link)).url : shared.url
   if (!url) return say('That link could not be opened', 400)
   const { count } = await db.prepare('SELECT COUNT(*) AS count FROM inbox WHERE uid = ?').bind(owner.uid).first()
   if (count >= INBOX_LIMIT) return say('Open Trips first, too many places are waiting', 429)
@@ -155,6 +176,17 @@ async function resolve(link) {
     url = next
   }
   return { url: url.href }
+}
+
+/** A web address that anyone could open, or null. Nothing on a private network, and nothing with a password in it. */
+export function publicUrl(text) {
+  const url = typeof text === 'string' && text.length <= 2000 ? parse(text.trim()) : null
+  if (!url || !/^https?:$/.test(url.protocol) || url.port || url.username || url.password) return null
+  url.protocol = 'https:'
+  // A real host name ends in a word such as "com". That leaves out IP addresses in every spelling.
+  const host = url.hostname
+  if (!/^[a-z0-9_-]+(\.[a-z0-9_-]+)*\.[a-z][a-z0-9-]+$/.test(host)) return null
+  return /\.(internal|local|localhost|localdomain|lan|home|corp|intranet|private|arpa|onion)$/.test(host) ? null : url
 }
 
 const short = (value, max = 80) => (typeof value === 'string' || typeof value === 'number' ? String(value).replace(/\s+/g, ' ').slice(0, max) : '')
