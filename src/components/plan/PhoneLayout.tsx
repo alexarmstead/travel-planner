@@ -39,6 +39,10 @@ export function PhoneLayout({ plan, map, finder, shared, assistant, searchInput 
     setSnap(finder.active && finder.typing ? 2 : 1)
   }, [finder.active, finder.typing, finder.picked])
 
+  // Reading and talking need the room; planning needs the map.
+  useEffect(() => {
+    setSnap(plan.tab === 'plan' || plan.tab === 'places' ? 1 : 2)
+  }, [plan.tab])
   // Picking something shows both the map and its row; placing a pin needs the map.
   useEffect(() => {
     if (plan.selection) setSnap(1)

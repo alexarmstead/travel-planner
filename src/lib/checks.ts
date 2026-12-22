@@ -1,10 +1,10 @@
 import { isOverdue, listPayments } from './costs'
 import { addDays, daysBetween, formatDay, tripDays } from './dates'
-import { isOpen, knowsHours, weekdayName, windowsOn, type Hours } from './hours'
+import { isOpen, knowsHours, type Hours } from './hours'
 import { itemDays, itemTitle, takesReservation } from './items'
 import { overlaps, spansOn } from './spans'
 import { candidates } from './suggest'
-import { formatTime, toMinutes, toTime } from './times'
+import { toMinutes } from './times'
 import type { Cost, Item, Place } from './types'
 import { formatLength } from './zones'
 
@@ -94,10 +94,8 @@ export function tripChecks({ trip, items, days, placeMap, costs, hours, tight = 
       if (!starts) return
       const known = hours?.get(item.placeId)
       if (knowsHours(known) && !isOpen(known, date, item.start.time, span.to - span.from)) {
-        const why = known.closedForGood ? 'has closed for good'
-          : windowsOn(known, date) === 'closed' ? `is closed on ${weekdayName(date)}s`
-          : `is not open from ${formatTime(item.start.time)} to ${formatTime(toTime(span.to % 1440))}`
-        add({ ...base, id: `shut-${item.id}`, kind: 'shut', placeId: item.placeId, text: `${title(item)} ${why}` })
+        // Google does not allow its hours beside our map, so this says where to look. The plan's own page gives the hours.
+        add({ ...base, id: `shut-${item.id}`, kind: 'shut', placeId: item.placeId, text: `Check the hours at ${title(item)}` })
       }
       if (takesReservation(item.type) && !item.reserved) {
         add({ ...base, id: `reservation-${item.id}`, kind: 'reservation', text: `No reservation yet at ${title(item)}` }, daysBetween(today, date) <= SOON_DAYS ? 2 : undefined)

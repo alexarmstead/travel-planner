@@ -46,9 +46,24 @@ Phase 4 is built, changed from the spec at the owner's word:
   the note button with a Forget button; "Remember: …" adds one). Every other record under `assistant` is one chat
   session, with an id that sorts by when it began. A line may hold its proposal in words (`plan`), never opening
   hours, because Google does not allow keeping them. All per trip, shared by everyone on it.
+- One box adds anything (`AddSheet`): a Google Maps link, any web page, a pasted booking or a few words
+  ("dinner at Long Table Friday 7", read by `src/lib/quickText.ts`). `suggestSlots` in `src/lib/slots.ts` offers the
+  best times, one tap each (`SlotPicker`), and every quick add can be undone. A place just shared shows as `ArrivalCard`
+  at the top of the Plan tab. `guessKind` picks its kind from its name.
+- Opening a place or a plan shows what to expect there (`src/components/place`, `useAbout`): Google Maps through the
+  Worker's `/place` and `/photos`, and Wikipedia straight from the phone. One lookup per place per session, one photo
+  until more are asked for.
+- Google's rules, checked Dec 2026: its content is never saved (only `googleId`), always has "Google Maps" beside it, and
+  may not share the screen with another company's map, so `Sheet` hides ours while any shows. Never show Google hours or
+  ratings in the agenda, the assistant or the map. AI summaries keep their disclosure and links, photos their author.
+- The agenda is one line of stops with the numbers of the map's pins. `PlanBar` holds the view and the filter;
+  `NextUp` shows what is next today and when to leave. Directions and whole-day routes open in Google Maps.
+- `askNew` in `src/data/worker.ts` is for Worker paths that may not be pasted in yet: a 404 means an older Worker, and
+  the app must do without. `/read` reads web pages and, with Workers AI, pasted text. Optional `GOOGLE_EMBED_KEY`: a
+  separate browser key for the Maps Embed API only, which shows Google's own map of a place.
 - Opening hours come from Google Places through the Worker's `/hours` (secret `GOOGLE_MAPS_KEY`; never ask
   for it in chat). Google allows keeping a place's id (`googleId`) but not its hours, so hours live only in
-  memory (`useHours`) and show beside the words "Google Maps". `readPicks` and `fallbackPicks` both refuse
+  memory (`useHours`) and show only on a place's or plan's own page. `readPicks` and `fallbackPicks` both refuse
   any time a place is known to be shut.
 - Winery and restaurant plans have a "Reservation made" tick (`reserved`).
 - Google Calendar syncs by itself (`useGoogleSync`, Worker `/google/*`, secrets `GOOGLE_CLIENT_ID` and
@@ -65,35 +80,13 @@ The owner has it working on an iPhone. Google offers no way to read saved Google
 `deleteTrip` in `src/data/trips.ts` lists the collections it removes.
 Offered but not built: a "Search here" button on the map, importing Google Takeout lists.
 
-## Overnight brief (from the owner, Dec 2026)
-
-The owner asked for an unattended run to improve the app, with no questions asked of them. Their words:
-"it feels generic and basic. I want it to be an intuitive utility where I have to enter less information and
-simply share a resource and add it to my calendar more seamlessly. Less manual input fields and more
-information about the places that can describe what we can expect for each place."
-
-- Focus: look and feel; the assistant's quality; Google Maps woven in, so its links do not read like any
-  other link and a place shows what to expect there.
-- Freedom: free to redesign screens and flows. Keep white and dark olive, the token colors, both iPhones,
-  every iPhone Duo size, and the no-explainer-text rule. Do not remove a feature the owner asked for.
-- Deploying: push to `main` whenever all tests pass. Small commits, so a bad one is easy to revert.
-- The owner pastes Worker code by hand and will not be there. Every app change must keep working with the
-  Worker as deployed at the start of the run (compare `git log -- worker/index.js`). New Worker features
-  must fail soft in the app. Hand over one final `worker/index.js` at the end, with any new secret or binding.
-- The run cannot reach Cloudflare, Google, openrouteservice or a real iPhone. Say plainly what was only
-  tested against stand-ins.
-- Google Places content may be shown only with "Google Maps" beside it and may not be stored, except place
-  ids. Check Google's current policy before showing photos, ratings or summaries. The project is on Google's
-  free trial, so keep lookups few: ask only when a person opens something.
-- End with: what changed, what the owner must do in Cloudflare or Google, and what to try on the iPhone.
-  Update this file's State section, and delete this brief when the work is done.
-
 ## Working here
 
 - `npm test` runs unit tests. `npm run test:emulator` runs the rules tests and the
   two-browser sync test against the Firebase emulators (Java 25, Node 24).
 - The emulator download is often blocked in cloud workspaces. If so, push and read the
-  GitHub Actions run instead; pushing to `main` tests, then deploys only if all pass.
+  GitHub Actions run instead: `gh workflow run deploy.yml --ref <branch>` only tests a branch; pushing to `main`
+  tests, then deploys only if all pass.
 - `firestore.rules` is published by hand: when it changes, the owner must paste it into
   Firebase console > Firestore > Rules. Records under a trip (`places`, `items`, `costs`,
   `legs`) are already covered, so most work needs no rules change.
@@ -112,7 +105,7 @@ information about the places that can describe what we can expect for each place
 - Search looks near the zoomed-in map, else `plan.near`: the day's places, the trip's places, or
   the town in the trip's name. Flights search everywhere.
 - `usePlaceFinder` runs the main search. Results replace the plan pane and share letters with
-  their map pins. Google ratings may only be shown on a Google map, so places link out instead.
+  their map pins. Google content may not show beside our map, so results link out instead.
 - `usePlanner` holds everything the calendar, map and sheets share for one trip.
 - Text fields use `useAutosave`; there is no Save button, but new records are drafts until
   Add or Save. Editing is disabled offline.

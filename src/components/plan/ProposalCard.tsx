@@ -1,13 +1,11 @@
 import type { Assistant, Proposal } from '../../hooks/useAssistant'
 import type { Planner } from '../../hooks/usePlanner'
 import { formatDay } from '../../lib/dates'
-import { hoursLine, knowsHours } from '../../lib/hours'
 import { itemCategory } from '../../lib/items'
 import { kindNames, kindOf } from '../../lib/kinds'
 import { formatTime } from '../../lib/times'
 import type { Category } from '../../lib/types'
 import { Icon, KindIcon } from '../Icons'
-import { FromGoogle } from './PlaceHours'
 
 interface Row {
   id: string
@@ -18,7 +16,10 @@ interface Row {
   details: (string | false | undefined)[]
 }
 
-/** The proposal in the chat: day by day, each line can be left out, and nothing changes until the button. */
+/**
+ * The proposal in the chat: day by day, each line can be left out, and nothing changes until the button.
+ * It keeps to opening hours without showing them: Google does not allow its hours beside our map.
+ */
 export function ProposalCard({ plan, assistant, proposal, latest, sticky }: {
   plan: Planner
   assistant: Assistant
@@ -27,28 +28,22 @@ export function ProposalCard({ plan, assistant, proposal, latest, sticky }: {
   /** Keeps the button in view while the days scroll. */
   sticky: boolean
 }) {
-  const { picks, moves, ideas, hours, skipped, undo } = proposal
+  const { picks, moves, ideas, skipped, undo } = proposal
   const done = Boolean(undo)
-  const openOn = (placeId: string, date: string) => {
-    const known = hours.get(placeId)
-    const line = knowsHours(known) && hoursLine(known, date)
-    return line && `Open ${line}`
-  }
   const rows: Row[] = [
     ...picks.flatMap(({ placeId, date, time, reason }) => {
       const place = ideas.get(placeId) ?? plan.placeMap.get(placeId)
-      return place ? [{ id: placeId, date, time, name: place.name, kind: kindOf(place.category), details: [ideas.has(placeId) && !done && 'Not saved yet', openOn(placeId, date), reason] }] : []
+      return place ? [{ id: placeId, date, time, name: place.name, kind: kindOf(place.category), details: [ideas.has(placeId) && !done && 'Not saved yet', reason] }] : []
     }),
     ...moves.flatMap(({ itemId, date, time, reason }) => {
       const item = plan.itemMap.get(itemId)
       if (!item) return []
       const from = [formatDay(item.start.date), item.start.time && formatTime(item.start.time)].filter(Boolean).join(' ')
-      return [{ id: itemId, date, time, name: plan.titleOf(item), kind: itemCategory(item.type), details: [!done && `Moves from ${from}`, openOn(item.placeId, date), reason] }]
+      return [{ id: itemId, date, time, name: plan.titleOf(item), kind: itemCategory(item.type), details: [!done && `Moves from ${from}`, reason] }]
     }),
   ].filter((row) => !done || !skipped.has(row.id))
   if (!rows.length) return null
   const dates = [...new Set(rows.map((r) => r.date))].sort()
-  const known = rows.some((r) => r.details.some((d) => d && d.startsWith('Open ')))
   const count = assistant.chosen
   return (
     <div className="mt-2 rounded-2xl border border-line bg-surface">
@@ -82,7 +77,6 @@ export function ProposalCard({ plan, assistant, proposal, latest, sticky }: {
           </ul>
         </div>
       ))}
-      {known && <div className="px-3 pb-2"><FromGoogle /></div>}
       <div className={`flex items-center rounded-b-2xl border-t border-line bg-surface px-3 py-2 ${sticky && !done ? 'sticky bottom-0' : ''}`}>
         {done ? (
           <p role="status" className="flex min-h-11 flex-1 items-center gap-1.5 font-medium text-accent">

@@ -29,9 +29,9 @@ it('names missing reservations, overlaps, tight ways and shut places, the most u
   // 2030-01-03 is a Thursday; the table opens on Wednesdays, but not for the whole of lunch.
   const hours = new Map([['table', { text: [], periods: [{ open: { day: 3, hour: 18, minute: 0 }, close: { day: 3, hour: 20, minute: 0 } }] }]])
   expect(seen(run(items, { tight, hours }))).toEqual([
-    ['shut', '02', 'Lunch is not open from 7:00 PM to 8:30 PM'],
+    ['shut', '02', 'Check the hours at Lunch'],
     ['tight', '02', 'Only 10 min from here to there (takes ~1h 15m)'],
-    ['shut', '03', 'Long Table is closed on Thursdays'],
+    ['shut', '03', 'Check the hours at Long Table'],
     ['overlap', '03', 'Long Table and drinks overlap'],
     ['reservation', '03', 'No reservation yet at Long Table'],
   ])

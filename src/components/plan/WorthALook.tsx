@@ -5,7 +5,6 @@ import { formatDay } from '../../lib/dates'
 import { itemCategory } from '../../lib/items'
 import { formatTime } from '../../lib/times'
 import { Icon, KindIcon, type IconName } from '../Icons'
-import { GoogleName } from './GoogleMapsLink'
 
 const FIRST = 5
 const icons: Partial<Record<CheckKind, IconName>> = { payment: 'coins', overlap: 'clock', tight: 'clock', empty: 'calendar', unplaced: 'bookmark' }
@@ -36,7 +35,6 @@ export function WorthALook({ plan, checks }: { plan: Planner; checks: Check[] })
                   {check.date && (
                     <span className="block text-sm text-muted">
                       {[check.kind === 'payment' ? `Due ${formatDay(check.date)}` : formatDay(check.date), check.time && formatTime(check.time)].filter(Boolean).join(' · ')}
-                      {check.kind === 'shut' && <> · <GoogleName /></>}
                     </span>
                   )}
                 </span>
