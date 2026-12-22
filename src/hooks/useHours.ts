@@ -1,4 +1,5 @@
 import { askHours } from '../data/worker'
+import type { Hours } from '../lib/hours'
 import type { HoursMap } from '../lib/suggest'
 import type { Place } from '../lib/types'
 
@@ -10,6 +11,9 @@ const BATCH = 20
 
 /** The hours already known, without asking anyone. */
 export const knownHours = (places: Place[]): HoursMap => new Map(places.flatMap((p) => (seen.has(p.id) ? [[p.id, seen.get(p.id)!]] : [])))
+
+/** Keeps hours that came with a fuller answer, so they are not asked for again. */
+export const keepHours = (placeId: string, { periods, text, closedForGood }: Hours) => void seen.set(placeId, { periods, text, closedForGood })
 
 /**
  * Opening hours for these places, from Google Maps. Places it cannot find are simply left out.

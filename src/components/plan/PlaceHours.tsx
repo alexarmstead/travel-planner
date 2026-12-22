@@ -1,28 +1,31 @@
-import { useState } from 'react'
-import type { Planner } from '../../hooks/usePlanner'
-import { loadHours } from '../../hooks/useHours'
-import { knowsHours, type Hours } from '../../lib/hours'
-import type { Place } from '../../lib/types'
+import { knowsHours, weekdayName, type Hours } from '../../lib/hours'
+import { Fold } from '../place/Fold'
+import { GoogleName } from './GoogleMapsLink'
 
 /** Google asks that its name stays as written beside anything it supplies. */
-export const FromGoogle = () => <p className="text-sm text-muted">Hours from <span translate="no">Google Maps</span></p>
+export const FromGoogle = () => <p className="text-sm text-muted">Hours from <GoogleName /></p>
 
-/** A place's opening hours, looked up when asked for. */
-export function PlaceHours({ plan, place }: { plan: Planner; place: Place }) {
-  const [hours, setHours] = useState<Hours | 'none' | 'busy'>()
-  const load = () => {
-    setHours('busy')
-    loadHours([place], (id, googleId) => plan.updatePlace(id, { googleId }))
-      .then((found) => setHours(found.get(place.id) ?? 'none'), () => setHours('none'))
-  }
-  if (!hours || hours === 'busy') {
-    return <button className="btn btn-quiet -ml-4" disabled={plan.offline || hours === 'busy'} onClick={load}>Show opening hours</button>
-  }
-  if (hours === 'none' || !knowsHours(hours)) return <p className="text-muted">No opening hours found.</p>
+/** The week's opening hours. The day given, such as a plan's, stands out. */
+export function PlaceHours({ hours, date }: { hours: Hours; date: string }) {
+  if (!knowsHours(hours) || !hours.text.length) return null
+  const today = weekdayName(date)
   return (
-    <section aria-label="Opening hours">
-      {hours.closedForGood ? <p className="text-danger">Permanently closed</p> : <ul className="text-sm">{hours.text.map((line) => <li key={line}>{line}</li>)}</ul>}
+    <Fold title="Opening hours">
+      <table className="w-full">
+        <tbody>
+          {hours.text.map((line) => {
+            const at = line.indexOf(':')
+            const day = line.slice(0, at)
+            return (
+              <tr key={line} className={`align-top ${day === today ? 'font-semibold' : ''}`}>
+                <th scope="row" className={`w-32 py-1 pr-4 text-left ${day === today ? '' : 'font-normal'}`}>{day}</th>
+                <td className="py-1">{line.slice(at + 1).trim()}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
       <FromGoogle />
-    </section>
+    </Fold>
   )
 }
