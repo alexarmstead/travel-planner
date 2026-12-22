@@ -1,8 +1,10 @@
 import type { Planner } from '../../hooks/usePlanner'
 import { TripDetails } from '../TripDetails'
+import { AddSheet } from './AddSheet'
 import { EditCost, NewCost } from './CostSheets'
 import { EditItem, NewItem } from './ItemSheets'
 import { EditPlace, NewPlace } from './PlaceSheets'
+import { ScheduleSheet } from './ScheduleSheet'
 import { TableSheet } from './TableSheet'
 import { TravelSheet } from './TravelSheet'
 
@@ -21,6 +23,10 @@ export function Sheets({ plan, email, onDelete, onError }: Props) {
   switch (sheet?.kind) {
     case 'trip':
       return <TripDetails trip={plan.trip} email={email} offline={plan.offline} onClose={onClose} onDelete={onDelete} onError={onError} />
+    case 'add':
+      return <AddSheet plan={plan} date={sheet.date} time={sheet.time} onClose={onClose} />
+    case 'schedule':
+      return <ScheduleSheet plan={plan} place={sheet.place} date={sheet.date} time={sheet.time} onAdd={sheet.onAdd} onClose={onClose} />
     case 'newItem':
       return <NewItem plan={plan} start={sheet.draft} onAdd={sheet.onAdd} onClose={onClose} />
     case 'newPlace':

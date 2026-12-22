@@ -54,6 +54,7 @@ export async function stubServices(context) {
     }
     return route.fulfill({ json: { features: results[query] ?? [] } })
   })
+  await context.route('https://en.wikipedia.org/**', (route) => route.fulfill({ json: {} }))
   await context.route(`${WORKER_URL}/**`, (route) => {
     const { pathname } = new URL(route.request().url())
     if (pathname === '/key') return route.fulfill({ json: { key: 'test-key' } })
@@ -90,6 +91,8 @@ export async function stubServices(context) {
       const picks = [...late, ...places.filter((p) => p.name === 'River Walk').map((p) => ({ id: p.id, date: days[0].date, time: '19:00', reason: 'Close to that day’s plans' }))]
       return route.fulfill({ json: { note: 'One place fits your first evening.', picks: [...picks, { id: 'p99', date: 'never', time: '', reason: '' }] } })
     }
+    // The Worker as first deployed does not know these.
+    if (['/place', '/photos', '/read'].includes(pathname)) return route.fulfill({ status: 404, json: { error: 'not found' } })
     if (pathname === '/route') {
       const { mode } = route.request().postDataJSON()
       return route.fulfill({ json: { ...ROUTES[mode], geometry: '_p~iF~ps|U_ulLnnqC' } })

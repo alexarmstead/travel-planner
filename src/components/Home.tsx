@@ -9,12 +9,21 @@ import { Notice, NoticeStack, UpdateNotice } from './Notices'
 import { TripList } from './TripList'
 import { TripPage } from './TripPage'
 
+const DONE_MS = 7000
+
 export function Home({ email }: { email: string }) {
   const route = useRoute()
   const [attempt, setAttempt] = useState(0)
   const { snapshot, error } = useTrips(email, attempt)
   const offline = useOffline(snapshot?.fromCache ?? true)
   const [failure, setFailure] = useState('')
+  const [done, setDone] = useState<{ text: string; undo: () => void }>()
+  const onDone = useCallback((text: string, undo: () => void) => setDone({ text, undo }), [])
+  useEffect(() => {
+    if (!done) return
+    const timer = setTimeout(() => setDone(undefined), DONE_MS)
+    return () => clearTimeout(timer)
+  }, [done])
   const onError = useCallback(() => setFailure('That change was not saved.'), [])
   const { pending, remove, undo } = useDelayedDelete(onError)
 
@@ -62,6 +71,7 @@ export function Home({ email }: { email: string }) {
         onRemove={remove}
         onError={onError}
         onLost={onLost}
+        onDone={onDone}
       />
     )
   }
@@ -78,6 +88,17 @@ export function Home({ email }: { email: string }) {
       <NoticeStack>
         <UpdateNotice />
         {failure && <Notice action="OK" onAction={() => setFailure('')}>{failure}</Notice>}
+        {done && !pending && (
+          <Notice
+            action="Undo"
+            onAction={() => {
+              done.undo()
+              setDone(undefined)
+            }}
+          >
+            {done.text}
+          </Notice>
+        )}
         {pending && <Notice action="Undo" onAction={undo}>Deleted {pending.label}</Notice>}
       </NoticeStack>
     </div>

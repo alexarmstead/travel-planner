@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { assistant as assistantStore, items as itemStore, places as placeStore, removeItem, updateOrder } from '../data/records'
 import type { Trip } from '../data/trips'
-import { todayIso } from '../lib/dates'
+import { formatDay, todayIso } from '../lib/dates'
 import type { View } from '../lib/grid'
 import { blankItem } from '../lib/draft'
 import type { AssistantMemory } from '../lib/memory'
@@ -11,6 +11,7 @@ import { zoneOnDay } from '../lib/items'
 import { hasTwoPlaces, itemDays, itemsOnDay, itemTitle, matchesStatus, planDays, reorder } from '../lib/items'
 import { centerOf } from '../lib/near'
 import { findSaved } from '../lib/photon'
+import { formatTime } from '../lib/times'
 import { numberedPins } from '../lib/pins'
 import { pairKey, type Leg } from '../lib/travel'
 import type { CostFields, Item, ItemFields, Place, PlaceFields, StatusFilter, TravelChoice } from '../lib/types'
@@ -28,6 +29,10 @@ export type OpenSheet =
   | { kind: 'newCost' }
   | { kind: 'table'; table: 'flights' | 'hotels' | 'costs' }
   | { kind: 'travel'; itemId: string; fromId: string; toId: string }
+  /** One box for a link, a confirmation or a few words. */
+  | { kind: 'add'; date?: string; time?: string }
+  /** Picks a day and time for a place, from suggestions. An empty id means it is not saved yet. */
+  | { kind: 'schedule'; place: Place; date?: string; time?: string; onAdd?: () => void }
   | { kind: 'newItem'; draft: ItemFields; onAdd?: () => void }
   | { kind: 'newPlace'; draft: PlaceFields }
 
@@ -47,10 +52,14 @@ interface Options {
   onError: (error: unknown) => void
   onLost: () => void
   onRemove: (deletion: Deletion) => void
+  /** Says what was just done, with a way to take it back. */
+  onDone: (text: string, undo: () => void) => void
 }
 
+const withoutId = ({ id: _, ...fields }: Place): PlaceFields => fields
+
 /** Everything the calendar, the map and the sheets share for one trip. */
-export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove }: Options) {
+export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove, onDone }: Options) {
   const records = useRecords(trip.id, hiddenId, onLost)
   const { placeMap } = records
   const days = useMemo(() => planDays(trip.startDate, trip.endDate, records.items), [trip, records.items])
@@ -131,6 +140,16 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove 
     setLastDay(fields.start.date)
     if (day) setPicked(fields.start.date)
     selectItem({ ...fields, id })
+    return id
+  }
+  /** Puts a place on the calendar at once, saving it first if needed, and offers Undo. */
+  const schedulePlace = (place: Place, date: string, time = '', more: Partial<ItemFields> = {}) => {
+    const saved = { ...place, id: place.id || savePlace(withoutId(place)) }
+    const fields = { ...blankItem({ date, time, place: saved }, records.items), ...more }
+    const id = addItem(fields)
+    const when = [formatDay(fields.start.date), fields.start.time && formatTime(fields.start.time)].filter(Boolean).join(', ')
+    onDone(`${saved.name} added to ${when}`, () => void itemStore.remove(trip.id, id).catch(onError))
+    return id
   }
   /** A plan known by name only. `onAdd` runs once it is really added. */
   const newItemFrom = (text: Pick<ItemFields, 'title' | 'notes'>, onAdd: () => void) =>
@@ -150,10 +169,15 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove 
     },
     newItem,
     /** Puts a place on a day at once, as dropping it there does. */
-    dropPlace: (place: Place, date: string, time = '') => addItem(blankItem({ date, time, place }, records.items)),
+    dropPlace: (place: Place, date: string, time = '') => schedulePlace(place, date, time),
+    schedulePlace,
+    /** Asks when to go, with suggested times. */
+    schedule: (place: Place, at: { date?: string; time?: string; onAdd?: () => void } = {}) => setSheet({ kind: 'schedule', place, ...at }),
+    /** Opens the box that takes a link, a confirmation or a few words. */
+    openAdd: (at: { date?: string; time?: string } = {}) => setSheet({ kind: 'add', ...at }),
     newItemFrom,
     /** What the header's "new" button makes: a cost beside the costs, otherwise a plan. */
-    addNew: tab === 'costs' ? { label: 'New cost', open: () => setSheet({ kind: 'newCost' }) } : { label: 'New plan', open: () => newItem() },
+    addNew: tab === 'costs' ? { label: 'New cost', open: () => setSheet({ kind: 'newCost' }) } : { label: 'Add', open: () => setSheet({ kind: 'add', date: day || undefined }) },
     openTravel: ({ item, from, to }: Leg) => setSheet({ kind: 'travel', itemId: item.id, fromId: from.id, toId: to.id }),
     /** Replaces what the assistant keeps for this trip. */
     saveMemory: (memory: AssistantMemory) => assistantStore.put(trip.id, 'memory', memory).catch(onError),

@@ -24,6 +24,7 @@ interface Props {
   onRemove: (deletion: Deletion) => void
   onError: (error: unknown) => void
   onLost: () => void
+  onDone: (text: string, undo: () => void) => void
 }
 
 // The map library is large, and the plan has to open without it.
