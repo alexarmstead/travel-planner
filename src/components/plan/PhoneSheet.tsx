@@ -51,8 +51,9 @@ export function PhoneSheet({ heights, snap, inset, onSnap, header, children }: P
     onSnap(next as Snap)
   }
 
+  // Clipped, not hidden: bringing a row into view must never scroll the panel's own header away.
   return (
-    <div ref={box} className="phone-sheet absolute inset-x-0 bottom-0 z-10 flex flex-col overflow-hidden rounded-t-2xl bg-ground shadow-[0_-2px_12px_rgb(0_0_0/0.18)]" style={{ paddingRight: snap === 2 ? inset : 0 }}>
+    <div ref={box} className="phone-sheet absolute inset-x-0 bottom-0 z-10 flex flex-col overflow-clip rounded-t-2xl bg-ground shadow-[0_-2px_12px_rgb(0_0_0/0.18)]" style={{ paddingRight: snap === 2 ? inset : 0 }}>
       <div className="shrink-0 touch-none" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
         <button
           data-handle
