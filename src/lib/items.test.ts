@@ -64,7 +64,7 @@ describe('changing times', () => {
 it('titles an item from its places', () => {
   const places = new Map([['a', testPlace('a')], ['b', testPlace('b')]])
   expect(itemTitle(testItem('', 'transfer', '2030-01-01', undefined, { placeId: 'a', toPlaceId: 'b' }), places)).toBe('a to b')
-  expect(itemTitle(testItem('', 'food', '2030-01-01'), places)).toBe('Food')
+  expect(itemTitle(testItem('', 'food', '2030-01-01'), places)).toBe('Restaurant')
 })
 
 it('takes the zone from the latest earlier plan', () => {

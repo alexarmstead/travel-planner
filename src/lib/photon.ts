@@ -11,14 +11,18 @@ export interface PhotonFeature {
 }
 
 const stays = /^(hotel|guest_house|hostel|motel|apartment|chalet|camp_site|caravan_site|resort|alpine_hut|wilderness_hut)$/
-const foods = /^(restaurant|cafe|bar|pub|fast_food|food_court|ice_cream|biergarten|winery|bakery)$/
+const wineries = /^(winery|wine|wine_cellar)$/
+const drinks = /^(bar|pub|nightclub|biergarten|brewery|distillery)$/
+const foods = /^(restaurant|cafe|fast_food|food_court|ice_cream|bakery)$/
 const transit = /^(ferry_terminal|bus_station|taxi|car_rental|parking|fuel)$/
 
 export function categoryOf(key = '', value = ''): Category {
   if (stays.test(value)) return 'stay'
-  if (foods.test(value) || key === 'craft') return 'food'
+  if (wineries.test(value)) return 'winery'
+  if (drinks.test(value)) return 'cocktails'
+  if (foods.test(value)) return 'food'
   if (/^(aeroway|railway|public_transport|aerialway)$/.test(key) || transit.test(value)) return 'transport'
-  if (/^(tourism|historic|natural|boundary)$/.test(key) || /^(park|nature_reserve|garden)$/.test(value)) return 'sight'
+  if (/^(tourism|historic|natural|boundary)$/.test(key) || /^(park|nature_reserve|garden)$/.test(value)) return 'activity'
   if (/^(leisure|sport)$/.test(key) || /^(theatre|cinema|arts_centre|marketplace|spa)$/.test(value)) return 'activity'
   return 'other'
 }

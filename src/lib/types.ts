@@ -1,4 +1,5 @@
-export const categories = ['stay', 'food', 'sight', 'activity', 'transport', 'other'] as const
+/** `sight` is no longer offered, but older places still have it. */
+export const categories = ['activity', 'winery', 'food', 'cocktails', 'stay', 'transport', 'other', 'sight'] as const
 export type Category = (typeof categories)[number]
 
 export interface PlaceFields {
@@ -14,7 +15,7 @@ export interface Place extends PlaceFields {
   id: string
 }
 
-export const itemTypes = ['flight', 'stay', 'transfer', 'activity', 'food', 'note'] as const
+export const itemTypes = ['flight', 'stay', 'transfer', 'activity', 'winery', 'food', 'cocktails', 'note'] as const
 export type ItemType = (typeof itemTypes)[number]
 export type Status = 'tentative' | 'locked'
 export type StatusFilter = 'all' | Status

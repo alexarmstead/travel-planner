@@ -3,6 +3,7 @@ import { formatRange } from '../../lib/dates'
 import { Icon } from '../Icons'
 import { DayStrip } from './DayStrip'
 import type { LayoutProps } from './layout'
+import { PlaceTray } from './PlaceTray'
 import { PlanPane } from './PlanPane'
 import { SearchBox } from './SearchBox'
 import { SearchResults } from './SearchResults'
@@ -62,6 +63,7 @@ export function WideLayout({ plan, map, finder, shared, searchInput }: LayoutPro
           ) : (
             <>
               {plan.tab !== 'costs' && <DayStrip plan={plan} />}
+              {plan.tab === 'plan' && <PlaceTray plan={plan} />}
               <PlanPane plan={plan} finder={finder} shared={shared} />
             </>
           )}

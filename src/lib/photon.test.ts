@@ -18,7 +18,8 @@ it('names an address by its street', () =>
 it('sorts results into categories', () => {
   expect(categoryOf('aeroway', 'aerodrome')).toBe('transport')
   expect(categoryOf('amenity', 'restaurant')).toBe('food')
-  expect(categoryOf('natural', 'peak')).toBe('sight')
+  expect(categoryOf('natural', 'peak')).toBe('activity')
   expect(categoryOf('leisure', 'golf_course')).toBe('activity')
+  expect([categoryOf('craft', 'winery'), categoryOf('shop', 'wine'), categoryOf('amenity', 'bar')]).toEqual(['winery', 'winery', 'cocktails'])
   expect(categoryOf('place', 'city')).toBe('other')
 })

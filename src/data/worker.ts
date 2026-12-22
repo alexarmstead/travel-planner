@@ -26,6 +26,16 @@ export const askRoute = async (from: LatLng, to: LatLng, mode: Mode) =>
     AbortSignal.timeout(ROUTE_WAIT_MS),
   )
 
+export interface RawPick {
+  id: string
+  date: string
+  time: string
+  reason: string
+}
+/** Asks the assistant to arrange places over days. */
+export const askSuggestion = async (request: object) =>
+  (await ask<{ picks: RawPick[] }>('/suggest', request, AbortSignal.timeout(45_000))).picks
+
 /** A place shared from Google Maps: the link as shared, and where it leads. */
 export interface SharedLink {
   id: string

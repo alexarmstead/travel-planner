@@ -5,10 +5,12 @@ import { lengthMinutes } from './zones'
 
 export const typeNames: Record<ItemType, string> = {
   flight: 'Flight',
-  stay: 'Stay',
+  stay: 'Hotel',
   transfer: 'Transfer',
   activity: 'Activity',
-  food: 'Food',
+  winery: 'Winery',
+  food: 'Restaurant',
+  cocktails: 'Cocktails',
   note: 'Note',
 }
 
@@ -17,13 +19,15 @@ const typeCategory: Record<ItemType, Category> = {
   stay: 'stay',
   transfer: 'transport',
   activity: 'activity',
+  winery: 'winery',
   food: 'food',
+  cocktails: 'cocktails',
   note: 'other',
 }
 export const itemCategory = (type: ItemType) => typeCategory[type]
 
 export const typeForCategory = (category: Category): ItemType =>
-  category === 'stay' || category === 'food' ? category : category === 'transport' ? 'transfer' : 'activity'
+  category === 'transport' ? 'transfer' : category === 'other' || category === 'sight' ? 'activity' : category
 
 /** Flights and transfers go from one place to another. */
 export const hasTwoPlaces = (type: ItemType) => type === 'flight' || type === 'transfer'

@@ -1,14 +1,11 @@
 import { useRef, useState } from 'react'
 import type { Planner } from '../../hooks/usePlanner'
 import { findMapsLink } from '../../lib/mapsLink'
-import { categories, type Category, type Place, type PlaceFields } from '../../lib/types'
+import { groupOrder, kindNames, kindOf } from '../../lib/kinds'
+import type { Place, PlaceFields } from '../../lib/types'
 import { finishTyping, SelectField, TextField } from '../Fields'
 import { Sheet } from '../Sheet'
 import { GoogleMapsLink } from './GoogleMapsLink'
-
-const names: Record<Category, string> = {
-  stay: 'Stay', food: 'Food', sight: 'Sight', activity: 'Activity', transport: 'Transport', other: 'Other',
-}
 
 interface FormProps {
   place: PlaceFields
@@ -20,7 +17,7 @@ function PlaceForm({ place, offline, save }: FormProps) {
   return (
     <div className="space-y-4">
       <TextField label="Name" value={place.name} disabled={offline} onSave={(name) => save({ name })} />
-      <SelectField label="Category" value={place.category} options={categories.map((c) => [c, names[c]])} disabled={offline} onSave={(category) => save({ category })} />
+      <SelectField label="Category" value={kindOf(place.category)} options={groupOrder.map((c) => [c, kindNames[c]])} disabled={offline} onSave={(category) => save({ category })} />
       <TextField label="Address" value={place.address} disabled={offline} onSave={(address) => save({ address })} />
       <TextField label="Link" value={place.url} disabled={offline} onSave={(url) => save({ url })} />
       {/^https?:\/\//i.test(place.url) && !findMapsLink(place.url) && (

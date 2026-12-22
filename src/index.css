@@ -27,6 +27,8 @@
   --on-cat: #1f2a10;
   --tight: #f0c36d;
   --stay: #dccbab;
+  --winery: #dfb9ae;
+  --cocktails: #a9c9c0;
   --food: #dba97e;
   --sight: #bcc48f;
   --activity: #e6cd8e;
@@ -48,6 +50,8 @@
     --on-cat: #1f2a10;
     --tight: #e0b25c;
     --stay: #cdbb99;
+    --winery: #cfa89c;
+    --cocktails: #98b9b0;
     --food: #cc9a6e;
     --sight: #adb67f;
     --activity: #d6bc7c;
@@ -160,6 +164,12 @@
 [data-cat='stay'] {
   --cat: var(--stay);
 }
+[data-cat='winery'] {
+  --cat: var(--winery);
+}
+[data-cat='cocktails'] {
+  --cat: var(--cocktails);
+}
 [data-cat='food'] {
   --cat: var(--food);
 }
@@ -210,6 +220,47 @@
   inset-block: 0.25rem;
   left: 0.8rem;
   border-left: 2px dotted var(--muted);
+}
+/* Places waiting for a day. A held finger or a mouse drags one onto the calendar. */
+.chip {
+  display: inline-flex;
+  min-height: 2.75rem;
+  max-width: 14rem;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 9999px;
+  padding-inline: 0.75rem;
+  white-space: nowrap;
+  touch-action: pan-x;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  margin: -3.25rem 0 0 -1.5rem;
+  max-width: 14rem;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: var(--ink);
+  padding: 0.5rem 0.9rem;
+  color: var(--ground);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
+}
+[data-drop-over] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 0.5rem;
+  background-color: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 .slots {
   background: repeating-linear-gradient(var(--line) 0 1px, transparent 1px 48px);

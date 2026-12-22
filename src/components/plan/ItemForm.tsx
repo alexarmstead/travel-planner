@@ -23,7 +23,9 @@ const extras: Record<ItemType, [TextKey, string][]> = {
   stay: [['roomType', 'Room'], ['inclusions', 'Included'], ['provider', 'Booked with'], ['confirmation', 'Confirmation']],
   transfer: [['provider', 'Company'], ['confirmation', 'Confirmation']],
   activity: [['provider', 'Company'], ['inclusions', 'Included'], ['confirmation', 'Confirmation']],
+  winery: [['confirmation', 'Confirmation']],
   food: [['confirmation', 'Confirmation']],
+  cocktails: [['confirmation', 'Confirmation']],
   note: [],
 }
 const ends: Partial<Record<ItemType, [string, string]>> = {

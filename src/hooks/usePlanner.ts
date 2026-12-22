@@ -20,7 +20,7 @@ import { useTripArea } from './useTripArea'
 export type OpenSheet =
   | { kind: 'trip' }
   | { kind: 'item' | 'place' | 'cost'; id: string }
-  | { kind: 'newCost' }
+  | { kind: 'newCost' | 'suggest' }
   | { kind: 'travel'; itemId: string; fromId: string; toId: string }
   | { kind: 'newItem'; draft: ItemFields; onAdd?: () => void }
   | { kind: 'newPlace'; draft: PlaceFields }
@@ -59,6 +59,7 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove 
   const [selection, setSelection] = useState<Selection>()
   const [sheet, setSheet] = useState<OpenSheet>()
   const [placing, setPlacing] = useState<string>()
+  const [dragging, setDragging] = useState(false)
 
   /** The picked day, or empty for the whole trip. */
   const day = days.includes(picked) ? picked : ''
@@ -112,31 +113,34 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove 
 
   const newItem = (at: { date?: string; time?: string; place?: Place | (PlaceFields & { id: string }) } = {}) =>
     setSheet({ kind: 'newItem', draft: blankItem({ date: focusDay, ...at }, records.items) })
+  const addItem = (fields: ItemFields, cost?: CostFields) => {
+    const { id, saved } = itemStore.add(trip.id, fields)
+    saved.catch(onError)
+    if (cost) pricing.addForItem(id, { ...cost, status: fields.status })
+    setTab('plan')
+    setLastDay(fields.start.date)
+    if (day) setPicked(fields.start.date)
+    selectItem({ ...fields, id })
+  }
   /** A plan known by name only. `onAdd` runs once it is really added. */
   const newItemFrom = (text: Pick<ItemFields, 'title' | 'notes'>, onAdd: () => void) =>
     setSheet({ kind: 'newItem', draft: { ...blankItem({ date: focusDay }, records.items), ...text }, onAdd })
 
   return {
     ...records, travel, pricing, trip, offline, days, day, focusDay, today, items, allItems: records.items, pins, area, near,
-    status, setStatus, tab, setTab, selection, setSelection, sheet, setSheet, placing, setPlacing,
+    status, setStatus, tab, setTab, selection, setSelection, sheet, setSheet, placing, setPlacing, dragging, setDragging,
     view: chosenView ?? (isComputer ? 'week' : 'agenda'), setView, pickDay, selectItem, selectPlace, savePlace, addShared, updateItem,
     titleOf: (item: ItemFields) => itemTitle(item, placeMap),
 
     updatePlace: (id: string, changes: Partial<PlaceFields>) => placeStore.update(trip.id, id, changes).catch(onError),
-    addItem: (fields: ItemFields, cost?: CostFields) => {
-      const { id, saved } = itemStore.add(trip.id, fields)
-      saved.catch(onError)
-      if (cost) pricing.addForItem(id, { ...cost, status: fields.status })
-      setTab('plan')
-      setLastDay(fields.start.date)
-      if (day) setPicked(fields.start.date)
-      selectItem({ ...fields, id })
-    },
+    addItem,
     openItem: (item: Item) => {
       selectItem(item)
       setSheet({ kind: 'item', id: item.id })
     },
     newItem,
+    /** Puts a place on a day at once, as dropping it there does. */
+    dropPlace: (place: Place, date: string, time = '') => addItem(blankItem({ date, time, place }, records.items)),
     newItemFrom,
     /** What the header's "new" button makes: a cost beside the costs, otherwise a plan. */
     addNew: tab === 'costs' ? { label: 'New cost', open: () => setSheet({ kind: 'newCost' }) } : { label: 'New plan', open: () => newItem() },

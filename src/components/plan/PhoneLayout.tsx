@@ -3,6 +3,7 @@ import { Icon } from '../Icons'
 import { DayStrip } from './DayStrip'
 import type { LayoutProps } from './layout'
 import { PhoneSheet, type Snap } from './PhoneSheet'
+import { PlaceTray } from './PlaceTray'
 import { PlanPane } from './PlanPane'
 import { SearchBox } from './SearchBox'
 import { SearchResults } from './SearchResults'
@@ -41,6 +42,10 @@ export function PhoneLayout({ plan, map, finder, shared, searchInput }: LayoutPr
   useEffect(() => {
     if (plan.selection) setSnap(1)
   }, [plan.selection])
+  // Dropping needs the days in view.
+  useEffect(() => {
+    if (plan.dragging) setSnap((s) => (s === 0 ? 1 : s))
+  }, [plan.dragging])
   useEffect(() => {
     if (plan.placing !== undefined) setSnap(0)
   }, [plan.placing])
@@ -71,6 +76,7 @@ export function PhoneLayout({ plan, map, finder, shared, searchInput }: LayoutPr
           ) : (
             <>
               {plan.tab !== 'costs' && <DayStrip plan={plan} />}
+              {plan.tab === 'plan' && <PlaceTray plan={plan} />}
               <PlanPane plan={plan} finder={finder} shared={shared} />
             </>
           )}

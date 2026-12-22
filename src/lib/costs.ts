@@ -29,7 +29,7 @@ export const costsWith = (costs: Cost[], items: Map<string, Item>, filter: Statu
 
 export type CostGroup = Exclude<ItemType, 'note'> | 'other'
 export const groupNames: Record<CostGroup, string> = {
-  flight: 'Flights', stay: 'Stays', transfer: 'Transfers', activity: 'Activities', food: 'Food', other: 'Other',
+  flight: 'Flights', stay: 'Hotels', transfer: 'Transfers', activity: 'Activities', winery: 'Wineries', food: 'Restaurants', cocktails: 'Cocktails', other: 'Other',
 }
 
 /** Priced costs by type, in date order inside each. */

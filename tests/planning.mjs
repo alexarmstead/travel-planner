@@ -57,6 +57,11 @@ export async function stubServices(context) {
       inboxes.set(context, inbox.filter((i) => !done.includes(i.id)))
       return route.fulfill({ json: { items: inboxes.get(context) } })
     }
+    if (pathname === '/suggest') {
+      const { days, places } = route.request().postDataJSON()
+      const picks = places.filter((p) => p.name === 'River Walk').map((p) => ({ id: p.id, date: days[0].date, time: '19:00', reason: 'Close to that day’s plans' }))
+      return route.fulfill({ json: { picks: [...picks, { id: 'p99', date: 'never', time: '', reason: '' }] } })
+    }
     if (pathname === '/route') {
       const { mode } = route.request().postDataJSON()
       return route.fulfill({ json: { ...ROUTES[mode], geometry: '_p~iF~ps|U_ulLnnqC' } })

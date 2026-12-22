@@ -8,9 +8,10 @@ const statuses: Record<StatusFilter, string> = { all: 'All plans', locked: 'Lock
 
 export function Toolbar({ plan }: { plan: Planner }) {
   return (
-    <div className="flex shrink-0 gap-2 px-4 py-1">
+    <div className="flex shrink-0 flex-wrap gap-2 px-4 py-1">
       <Choice label="View" options={views} value={plan.view} onChange={plan.setView} />
       <ShowChoice plan={plan} />
+      <button className="btn btn-quiet ml-auto px-3" aria-label="Suggest a plan" disabled={plan.offline} onClick={() => plan.setSheet({ kind: 'suggest' })}>Suggest</button>
     </div>
   )
 }

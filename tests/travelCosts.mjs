@@ -37,6 +37,31 @@ export async function checkTravel({ iphone, computer, step, noSidewaysScroll }) 
   step('a tap switches to walking, and typed minutes win')
 }
 
+export async function checkAdding({ iphone, computer, step, noSidewaysScroll }) {
+  await tab(computer, 'Plan')
+  const chip = computer.getByRole('group', { name: 'Places to add' }).getByRole('button', { name: 'Quiet cove' })
+  await chip.scrollIntoViewIfNeeded()
+  const [from, to] = [await chip.boundingBox(), await computer.locator('[data-drop-day="2030-04-02"]').boundingBox()]
+  await computer.mouse.move(from.x + 20, from.y + 20)
+  await computer.mouse.down()
+  await computer.mouse.move(from.x + 40, from.y + 30, { steps: 3 })
+  await computer.mouse.move(to.x + 10, to.y + 20, { steps: 5 })
+  await computer.locator('[data-drop-over][data-drop-day="2030-04-02"]').waitFor()
+  await computer.mouse.up()
+  await onDay(iphone, '2030-04-02', 'Quiet cove').waitFor()
+  await chip.waitFor({ state: 'detached' })
+  assert.equal(await sheet(computer).count(), 0)
+  await noSidewaysScroll(iphone)
+  step('a saved place dragged onto a day becomes a plan on both devices')
+
+  await computer.getByRole('button', { name: 'Suggest a plan' }).click()
+  await sheet(computer).getByText('7:00 PM · River Walk').waitFor()
+  await sheet(computer).getByText('Close to that day’s plans').waitFor()
+  await sheet(computer).getByRole('button', { name: 'Add 1 to plan' }).click()
+  await onDay(iphone, '2030-03-29', 'River Walk').waitFor()
+  step('the assistant’s suggestion is checked, shown, and added only when asked')
+}
+
 export async function checkCosts({ iphone, computer, step, noSidewaysScroll }) {
   const total = (page, label, amount) =>
     page.getByLabel('Totals').locator('div', { hasText: label }).getByText(amount, { exact: true }).waitFor()
