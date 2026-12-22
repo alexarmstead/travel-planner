@@ -16,7 +16,7 @@ import {
 } from '../lib/suggest'
 import { formatTime } from '../lib/times'
 import type { Place, PlaceFields } from '../lib/types'
-import { knownHours, loadHours } from './useHours'
+import { hoursKnown, loadHours } from './useHours'
 import type { Planner } from './usePlanner'
 
 /** What the assistant proposes, shown in the chat under the line that brought it. */
@@ -50,7 +50,7 @@ export function lookAt(plan: Planner) {
       return tight ? [{ itemId: leg.item.id, date, from: leg.from.name, to: leg.to.name, minutes: minutes!, gap: leg.gap! }] : []
     }),
   )
-  const all = tripChecks({ trip, items, days, placeMap, costs, tight, today, hours: knownHours(plan.places) })
+  const all = tripChecks({ trip, items, days, placeMap, costs, tight, today, hours: hoursKnown(plan.places) })
   const ahead = days.filter((d) => d >= today)
   const scope = plan.day ? [plan.day] : ahead.length ? ahead : days
   const taken = takenOn(items, scope, placeMap, trip)
@@ -153,7 +153,7 @@ export function useAssistant(plan: Planner) {
     // Without hours the proposal still comes, by the usual times for each kind of place.
     const visited = movers.flatMap((i) => plan.placeMap.get(i.placeId) ?? [])
     const all = [...new Map<string, Place>([...places, ...visited].map((p) => [p.id, p])).values()]
-    const known = await loadHours(all, (id, googleId) => plan.updatePlace(id, { googleId })).catch(() => knownHours(all))
+    const known = await loadHours(all, (id, googleId) => plan.updatePlace(id, { googleId })).catch(() => hoursKnown(all))
     if (mine !== run.current) return
     setPhase(working)
 
@@ -165,7 +165,7 @@ export function useAssistant(plan: Planner) {
       const same = live && !ideas.size && key(picks, moves) === key(live.picks, live.moves)
       const changes = !same && picks.length + moves.length > 0
       const lines = changes ? inWords(plan, picks, moves, ideas) : []
-      if (changes) setProposal({ line: talk.length, picks, moves, ideas, hours: knownHours([...all, ...ideas.values()]), skipped: new Set() })
+      if (changes) setProposal({ line: talk.length, picks, moves, ideas, hours: hoursKnown([...all, ...ideas.values()]), skipped: new Set() })
       setPhase(undefined)
       save([...talk, { role: 'assistant', text: words, ...(lines.length && { plan: lines }), ...(fresh.length && { kept: fresh }) }])
     }
@@ -191,7 +191,7 @@ export function useAssistant(plan: Planner) {
       const raw = Array.isArray(answer.ideas) ? answer.ideas : []
       if (raw.length) setPhase('map')
       const found = await findIdeas(raw, ideas, fixed.picks, (place, idea, others) => {
-        const hours = knownHours([place])
+        const hours = hoursKnown([place])
         const free = (pick: Pick | undefined) => pick && settled([...others, pick], fixed.moves).picks.includes(pick)
         const asked = readPicks([{ ...idea, id: 'p1' }], days, [place], hours)[0]
         if (asked?.time && free(asked)) return asked

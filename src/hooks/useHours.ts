@@ -12,7 +12,7 @@ const BATCH = 20
 export const knownHours = (id: string) => seen.get(id)
 
 /** The hours already known, without asking anyone. */
-export const knownHours = (places: Place[]): HoursMap => new Map(places.flatMap((p) => (seen.has(p.id) ? [[p.id, seen.get(p.id)!]] : [])))
+export const hoursKnown = (places: Place[]): HoursMap => new Map(places.flatMap((p) => (seen.has(p.id) ? [[p.id, seen.get(p.id)!]] : [])))
 
 /** Keeps hours that came with a fuller answer, so they are not asked for again. */
 export const keepHours = (placeId: string, { periods, text, closedForGood }: Hours) => void seen.set(placeId, { periods, text, closedForGood })
@@ -32,5 +32,5 @@ export async function loadHours(places: Place[], remember: (id: string, googleId
     }
     for (const { id } of batch) if (!seen.has(id)) unknown.add(id)
   }
-  return knownHours(places)
+  return hoursKnown(places)
 }
