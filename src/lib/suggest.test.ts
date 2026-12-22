@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest'
-import { candidates, currentPicks, dayInfos, fallbackPicks, movable, readMoves, readPicks, suggestRequest } from './suggest'
+import { takenOn } from './gaps'
+import { overlaps, roughMinutes } from './spans'
+import { candidates, clean, currentPicks, dayInfos, fallbackPicks, movable, readMoves, readPicks, suggestRequest, withoutClashes } from './suggest'
 import { testItem, testPlace } from './testItems'
+import { toMinutes } from './times'
 
 const place = (id: string, lat: number, category: 'food' | 'winery' | 'stay' | 'cocktails' | 'activity') => ({ ...testPlace(id, lat), category })
 const places = [place('inn', 1, 'stay'), place('lodge', 2, 'stay'), place('bistro', 1.01, 'food'), place('cellar', 2.02, 'winery'), place('bar', 1.02, 'cocktails'), place('spare', 5, 'stay')]
@@ -60,7 +63,7 @@ it('never suggests a time when the place is shut', () => {
   expect(readPicks(raw, days, wanted, hours)).toEqual([])
   expect(readPicks([{ id: 'p2', date: '2030-01-02', time: '20:30', reason: 'ok' }], days, wanted, hours)).toHaveLength(1)
   expect(fallbackPicks(days, wanted, hours).map((p) => [p.placeId, p.date, p.time])).toEqual([
-    ['cellar', '2030-01-01', '10:00'], ['bistro', '2030-01-02', '17:00'],
+    ['cellar', '2030-01-01', '10:00'], ['bistro', '2030-01-02', '20:00'],
   ])
 })
 
@@ -87,8 +90,67 @@ it('lets plans on the calendar be moved, unless locked in, booked, or shut at th
 
 it('falls back to the nearest day, at a time that suits the kind of place', () => {
   expect(fallbackPicks(days, wanted).map((p) => [p.placeId, p.date, p.time])).toEqual([
-    ['bar', '2030-01-01', '17:30'], ['bistro', '2030-01-01', '19:00'], ['cellar', '2030-01-02', '13:00'],
+    ['bar', '2030-01-01', '17:30'], ['bistro', '2030-01-01', '19:00'], ['cellar', '2030-01-02', '11:00'],
   ])
   const dinner = place('grill', 2.01, 'food')
-  expect(fallbackPicks(days, [dinner])[0]).toMatchObject({ date: '2030-01-02', time: '12:30' })
+  expect(fallbackPicks(days, [dinner])[0]).toMatchObject({ date: '2030-01-02', time: '20:00' })
+})
+
+it('spreads a full trip over its days without overlaps, with time for the way and cocktails before dinner', () => {
+  const at = (id: string, lat: number, category: Parameters<typeof place>[2]) => ({ ...place(id, lat, category), lng: 0 })
+  const spots = [
+    at('inn', 0, 'stay'), ...[1, 2, 3, 4, 5].map((n) => at(`w${n}`, n / 20, 'winery')), at('grill', 0.01, 'food'), at('cafe', 0.02, 'food'), at('lounge', 0.01, 'cocktails'),
+  ]
+  const byId = new Map(spots.map((p) => [p.id, p]))
+  const plans = [testItem('inn', 'stay', '2030-01-01', '2030-01-03', { placeId: 'inn' }), testItem('tour', 'activity', '2030-01-01 13:00', '2030-01-01 14:30')]
+  const dates = ['2030-01-01', '2030-01-02']
+  const info = dayInfos(plans, dates, byId, (i) => i.title)
+  const taken = takenOn(plans, dates, byId)
+  const picks = fallbackPicks(info, candidates(spots, plans), undefined, taken)
+  expect(picks).toHaveLength(8)
+  for (const date of dates) {
+    const today = picks.filter((p) => p.date === date).map((p) => {
+      const { category } = byId.get(p.placeId)!
+      const from = toMinutes(p.time)
+      return { from, to: from + (category === 'winery' ? 120 : category === 'food' ? 90 : 60), at: byId.get(p.placeId), category }
+    })
+    expect(today.filter((p) => p.category === 'winery').length).toBeLessThanOrEqual(date === dates[0] ? 2 : 3)
+    today.forEach((p, i) => {
+      for (const s of taken.get(date)!) expect(overlaps(p, s)).toBe(false)
+      if (i) expect(p.from - today[i - 1].to).toBeGreaterThanOrEqual(roughMinutes(today[i - 1].at, p.at))
+    })
+  }
+  const evening = picks.filter((p) => ['lounge', 'grill'].includes(p.placeId))
+  if (evening[0].date === evening[1].date) expect(evening.map((p) => p.placeId)).toEqual(['lounge', 'grill'])
+})
+
+it('leaves out answers that run into fixed plans or each other', () => {
+  const dinner = testItem('dinner', 'food', '2030-01-02 17:00', '2030-01-02 18:30')
+  const all = [...items, dinner]
+  const dates = ['2030-01-01', '2030-01-02']
+  const pick = (placeId: string, date: string, time: string) => ({ placeId, date, time, reason: '' })
+  const run = (picks: ReturnType<typeof pick>[], moves: { itemId: string; date: string; time: string; reason: string }[] = []) => {
+    const { picks: p, moves: m, clashes } = withoutClashes(picks, moves, all, dates, map, (id) => map.get(id))
+    return [p.map((x) => x.placeId), m.map((x) => x.itemId), clashes]
+  }
+  // The walk is at 19:00 on the second day.
+  expect(run([pick('bistro', '2030-01-02', '19:30'), pick('bar', '2030-01-02', '20:00'), pick('cellar', '2030-01-02', '20:30')])).toEqual([['bar'], [], 2])
+  // Moving the walk frees its hour; two moves onto the same hour do not both go, and the one left out is in the way again.
+  const move = (itemId: string, date: string, time: string) => ({ itemId, date, time, reason: '' })
+  expect(run([pick('bistro', '2030-01-02', '19:30')], [move('walk', '2030-01-01', '10:00')])).toEqual([['bistro'], ['walk'], 0])
+  expect(run([pick('bar', '2030-01-02', '19:00')], [move('dinner', '2030-01-01', '10:00'), move('walk', '2030-01-01', '10:30')])).toEqual([[], ['dinner'], 2])
+})
+
+it('tells a newer Worker more, but no prices, emails, confirmation numbers or Google ids', () => {
+  expect(clean('Ask for Ana, ana@example.com, paid $120.50. Confirmation #AB12CD. Table for 4')).toBe('Ask for Ana, paid . Table for 4')
+  expect(clean('No reservation needed before 12')).toBe('No reservation needed before 12')
+  const bistro = { ...map.get('bistro')!, address: '1 Example St', notes: 'Patio. Booking ref: XY9876', googleId: 'secret-id' }
+  const walk = items[2]
+  const sent = suggestRequest(days, [bistro], undefined, [walk], {
+    trip: { name: 'Test', travelerNames: ['Ada'], notes: 'Paid 300 USD' }, items: new Map(items.map((i) => [i.id, i])), places: map, gaps: [], checks: ['x'],
+  })
+  expect(sent.places[0]).toMatchObject({ address: '1 Example St', notes: 'Patio.' })
+  expect(sent.days[1].plans).toEqual([{ time: '19:00', title: 'walk', id: 'm1', minutes: 60, kind: 'Activity', status: 'tentative' }])
+  expect(sent).toMatchObject({ trip: { name: 'Test', travelers: ['Ada'], notes: 'Paid' }, checks: ['x'], ideas: true })
+  expect(JSON.stringify(sent)).not.toMatch(/secret-id|XY9876|300/)
 })

@@ -163,6 +163,8 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove,
 
     updatePlace: (id: string, changes: Partial<PlaceFields>) => placeStore.update(trip.id, id, changes).catch(onError),
     addItem,
+    /** Says what was just done, with a way to take it back. */
+    onDone,
     openItem: (item: Item) => {
       selectItem(item)
       setSheet({ kind: 'item', id: item.id })

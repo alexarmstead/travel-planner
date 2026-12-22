@@ -353,3 +353,57 @@
     transition: height 0.22s ease-out;
   }
 }
+
+/* ---- The assistant's chat ---- */
+.quiet-select {
+  min-height: 2.75rem;
+  max-width: 100%;
+  appearance: none;
+  border-radius: 0.375rem;
+  background: linear-gradient(45deg, transparent 50%, var(--muted) 50%) right 0.52rem center / 0.32rem 0.32rem no-repeat,
+    linear-gradient(-45deg, transparent 50%, var(--muted) 50%) right 0.2rem center / 0.32rem 0.32rem no-repeat;
+  padding: 0 1.1rem 0 0.5rem;
+  font-size: 1rem;
+  text-overflow: ellipsis;
+}
+.quiet-select option {
+  background: var(--surface);
+  color: var(--ink);
+}
+.badge {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--cat) 55%, var(--surface));
+  color: var(--ink);
+}
+.said {
+  background: color-mix(in srgb, var(--sight) 38%, var(--ground));
+}
+.chat-box {
+  padding-bottom: 0.5rem;
+}
+/* Beside the map nothing lies below the chat; on a phone the tabs do. */
+@media (min-width: 40rem), (min-width: 35rem) and (max-height: 30rem) {
+  .chat-box {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .said {
+    background: color-mix(in srgb, var(--sight) 22%, var(--ground));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .thinking {
+    animation: thinking 1.8s ease-in-out infinite alternate;
+  }
+  @keyframes thinking {
+    to {
+      opacity: 0.5;
+    }
+  }
+}

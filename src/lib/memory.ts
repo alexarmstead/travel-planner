@@ -1,6 +1,12 @@
 export interface ChatLine {
   role: 'user' | 'assistant'
   text: string
+  /** What the assistant proposed with this line, in words, so a reopened chat still makes sense. */
+  plan?: string[]
+  /** That proposal was put on the calendar. */
+  done?: boolean
+  /** Preferences it began to remember here. */
+  kept?: string[]
 }
 /**
  * What the assistant keeps for a trip, shared by both travelers. The record `memory` holds the lasting
@@ -50,3 +56,13 @@ export function addNotes(notes: string[], learned: unknown): string[] {
 
 /** The part of a chat the assistant is sent. */
 export const recentChat = (chat: ChatLine[]) => chat.slice(-CHAT_LIMIT)
+
+const LINE_LIMIT = 500
+/** Only words go to the assistant. Its last proposal goes along in words when it is not sent any other way. */
+export function chatToSend(chat: ChatLine[], tellPlan: boolean): Pick<ChatLine, 'role' | 'text'>[] {
+  const last = tellPlan ? chat.findLast((line) => line.plan?.length) : undefined
+  return recentChat(chat).map((line) => ({
+    role: line.role,
+    text: (line === last && !line.done ? `${line.text} (Proposed: ${line.plan!.join('; ')})` : line.text).slice(0, LINE_LIMIT),
+  }))
+}

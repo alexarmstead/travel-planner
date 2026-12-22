@@ -32,15 +32,20 @@ Phase 4 is built, changed from the spec at the owner's word:
   the strip, the agenda or the time grid adds it at once (`useTrayDrag`; a finger must rest first).
 - A plan with a start time gets the usual length for its kind (`defaultMinutes`): 90 minutes for a
   restaurant, 2 hours for a winery, otherwise an hour. An edited length is kept.
-- The Assistant tab (`AssistantPane`, state in `useAssistant` so it survives changing tabs) proposes days and
-  times for saved places, for the picked day or the whole trip. It asks the Worker's `/suggest`, which uses
-  Workers AI (binding `AI`, free allowance, no key). `src/lib/suggest.ts` checks every answer and has a plain
-  fallback by distance, kind and hours. Feedback typed in its chat goes back with the plan as it stands.
-  It may also move plans already on the calendar (`movable`: not locked in, not reserved), as `moves`, so
-  the talk keeps working once everything is planned. The Worker retries a failed answer in a looser format.
-  Its memory is the record `assistant/memory`: lasting preferences (`notes`, sent with every request and
-  listed with a Forget button). Every other record under `assistant` is one chat session, with an id that
-  sorts by when it began; the tab can start a new one or reopen a past one. All per trip, shared by everyone on it.
+- The Assistant tab (`AssistantPane`, state in `useAssistant` so it survives changing tabs) is a chat about the
+  picked day or the whole trip. A new chat opens with "Worth a look": `tripChecks` in `src/lib/checks.ts`, worked
+  out on the device from plans, payments, travel times and hours already known. Free time is in `src/lib/gaps.ts`.
+  A message goes to the Worker's `/suggest`, which uses Workers AI (binding `AI`, free allowance, no key), with the
+  days, saved places, movable plans (`movable`: not locked in, not reserved), checks and gaps. `clean` takes
+  prices, emails and confirmation numbers out of what is sent. Fields an older Worker does not know, it ignores.
+  Its `picks`, `moves` and `ideas` show as a card in the chat (`ProposalCard`), and nothing changes until its button.
+  Every answer is checked: real ids, days and times, opening hours (`readPicks`, `readMoves`), and no overlaps
+  (`withoutClashes`). An idea shows only when the map search finds that very place near the trip (`src/lib/ideas.ts`).
+  Without an answer, `localReply` says what it can: an arrangement by `fallbackPicks`, free time, or the checks.
+  Its memory is the record `assistant/memory`: lasting preferences (`notes`, sent with every request, listed under
+  the bookmark with a Forget button; "Remember: …" adds one). Every other record under `assistant` is one chat
+  session, with an id that sorts by when it began. A line may hold its proposal in words (`plan`), never opening
+  hours, because Google does not allow keeping them. All per trip, shared by everyone on it.
 - Opening hours come from Google Places through the Worker's `/hours` (secret `GOOGLE_MAPS_KEY`; never ask
   for it in chat). Google allows keeping a place's id (`googleId`) but not its hours, so hours live only in
   memory (`useHours`) and show beside the words "Google Maps". `readPicks` and `fallbackPicks` both refuse

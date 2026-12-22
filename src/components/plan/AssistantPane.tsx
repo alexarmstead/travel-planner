@@ -1,106 +1,149 @@
-import type { Assistant } from '../../hooks/useAssistant'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lookAt, type Assistant, type Phase } from '../../hooks/useAssistant'
 import type { Planner } from '../../hooks/usePlanner'
 import { formatDay } from '../../lib/dates'
-import { hoursLine, knowsHours } from '../../lib/hours'
-import { sessionLabel } from '../../lib/memory'
-import { kindNames } from '../../lib/kinds'
-import { formatTime } from '../../lib/times'
-import { FromGoogle } from './PlaceHours'
-import { SuggestChat } from './SuggestChat'
+import { sessionLabel, type ChatLine } from '../../lib/memory'
+import { starters } from '../../lib/reply'
+import { candidates, movable } from '../../lib/suggest'
+import { Icon } from '../Icons'
+import { ChatBox } from './ChatBox'
+import { ProposalCard } from './ProposalCard'
+import { WorthALook } from './WorthALook'
 
-/** The assistant's own tab: its proposal, the talk about it, and what it remembers. */
+const doing: Record<Phase, string> = {
+  hours: 'Checking opening hours', arranging: 'Arranging your days', thinking: 'Thinking it over', map: 'Looking on the map',
+}
+const REMEMBER = 'Remember: '
+const SHORT_PX = 330
+
+/** The assistant's own tab: a talk about the trip, with what needs a look at its start and proposals along the way. */
 export function AssistantPane({ plan, assistant }: { plan: Planner; assistant: Assistant }) {
-  const { picks, moves, busy, plain, hours, chosen, chosenMoves, notes } = assistant
-  const dates = [...new Set([...(picks ?? []), ...moves].map((p) => p.date))].sort()
-  const count = chosen.length + chosenMoves.length
-  const proposed = (picks?.length ?? 0) + moves.length
-  const off = plain === 503
+  const { chat, phase, failed, proposal, notes } = assistant
+  const [text, setText] = useState('')
+  const [showNotes, setShowNotes] = useState(false)
+  const pane = useRef<HTMLElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  const lastAsked = useRef<HTMLLIElement>(null)
+  const { checks, gaps, taken } = lookAt(plan)
+
+  /** At half height on a small phone the suggestions scroll with the rest, so there is room to read. */
+  const [short, setShort] = useState(false)
+  useLayoutEffect(() => {
+    const watcher = new ResizeObserver(([{ contentRect }]) => setShort(contentRect.height < SHORT_PX))
+    watcher.observe(pane.current!)
+    return () => watcher.disconnect()
+  }, [])
+
+  // While waiting, the end is in view. An answer is read from the question down.
+  useEffect(() => {
+    const box = scroller.current!
+    const asked = lastAsked.current
+    if (!chat.length) box.scrollTop = 0
+    else if (phase || failed || assistant.untouched || !asked) box.scrollTop = box.scrollHeight
+    else box.scrollTop = (short ? asked.nextElementSibling as HTMLElement ?? asked : asked).offsetTop - 8
+  }, [chat.length, phase, failed, assistant.sessionId, assistant.untouched])
+
+  const focus = () => pane.current?.querySelector('textarea')?.focus()
+  const send = (message: string) => {
+    setShowNotes(false)
+    setText('')
+    assistant.send(message)
+  }
+  const asks = starters({
+    days: plan.days, day: plan.day, today: plan.today, places: candidates(plan.places, plan.allItems), taken, gaps, movable: movable(plan.allItems, plan.days).length,
+  })
+  const lastUser = chat.findLastIndex((line) => line.role === 'user')
+
+  const chips = assistant.untouched && !phase && asks.length > 0 && !text && (
+    <div role="group" aria-label="Ideas to ask" className={`flex shrink-0 gap-1.5 overflow-x-auto pt-1.5 [scrollbar-width:none] ${short ? '-mx-4 px-4' : 'px-3'}`}>
+      {asks.map((ask) => <button key={ask} className="chip max-w-none font-medium text-accent" disabled={plan.offline} onClick={() => send(ask)}>{ask}</button>)}
+    </div>
+  )
+
   return (
-    <section aria-label="Assistant" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8">
-      <div className="flex items-center gap-2 pt-2">
-        <select className="field select min-w-0 flex-1" aria-label="Chat" value={assistant.sessionId} disabled={busy} onChange={(e) => e.target.value && assistant.openSession(e.target.value)}>
+    <section ref={pane} aria-label="Assistant" className="flex min-h-0 flex-1 flex-col">
+      <header className="flex shrink-0 items-center border-b border-line px-2">
+        <select className="quiet-select min-w-0 flex-1" aria-label="Chat" value={assistant.sessionId} disabled={Boolean(phase)} onChange={(e) => e.target.value && assistant.openSession(e.target.value)}>
           {!assistant.sessionId && <option value="">New chat</option>}
           {assistant.sessions.map((s) => <option key={s.id} value={s.id}>{sessionLabel(s)}</option>)}
         </select>
-        <button className="btn btn-quiet shrink-0 px-3" disabled={busy || !assistant.sessionId} onClick={assistant.newSession}>New chat</button>
-      </div>
-      <p className="pt-2 text-muted">{assistant.scope ? `For ${formatDay(assistant.scope)}` : 'For the whole trip'}</p>
-      {!assistant.hasWork && <p className="py-4 text-muted">Save some places first.</p>}
-      {off && <p className="py-2 text-sm text-muted">The assistant is not set up in Cloudflare yet (a Workers AI binding named AI). This goes by distance, kind and opening hours.</p>}
-      {plain !== undefined && !off && picks && picks.length > 0 && <p className="py-2 text-sm text-muted">The assistant is not answering. This goes by distance, kind and opening hours.</p>}
-      {picks && assistant.hasPlaces && proposed === 0 && !busy && plain !== undefined && <p className="py-4 text-muted">No day suits these places.</p>}
+        <select className="quiet-select shrink-0 text-muted" aria-label="About" value={plan.day} onChange={(e) => plan.pickDay(e.target.value)}>
+          <option value="">Whole trip</option>
+          {plan.days.map((d) => <option key={d} value={d}>{formatDay(d)}</option>)}
+        </select>
+        <button className="btn btn-quiet w-11 shrink-0 px-0" aria-label="Remembered" title="Remembered" aria-expanded={showNotes} onClick={() => setShowNotes(!showNotes)}><Icon name="bookmark" className="size-5" /></button>
+        <button className="btn btn-quiet w-11 shrink-0 px-0" aria-label="New chat" title="New chat" disabled={Boolean(phase) || !assistant.sessionId} onClick={() => { assistant.newSession(); setShowNotes(false) }}><Icon name="edit" className="size-5" /></button>
+      </header>
 
-      {dates.map((date) => (
-        <div key={date} className="pt-2">
-          <h2 className="font-serif text-lg">{formatDay(date)}</h2>
-          <ul aria-label={formatDay(date)} className="divide-y divide-line">
-            {picks!.filter((p) => p.date === date).map((pick) => {
-              const place = plan.placeMap.get(pick.placeId)
-              const known = hours.get(pick.placeId)
-              const open = knowsHours(known) && hoursLine(known, pick.date)
-              return place && (
-                <li key={pick.placeId}>
-                  <label className="flex min-h-12 items-center gap-3 py-1.5">
-                    <input type="checkbox" className="size-5 shrink-0 accent-accent" checked={!assistant.skipped.has(pick.placeId)} onChange={() => assistant.toggle(pick.placeId)} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block break-words">{[pick.time && formatTime(pick.time), place.name].filter(Boolean).join(' · ')}</span>
-                      <span className="block text-sm break-words text-muted">{[kindNames[place.category], open && `Open ${open}`, pick.reason].filter(Boolean).join(' · ')}</span>
-                    </span>
-                  </label>
-                </li>
-              )
-            })}
-            {moves.filter((m) => m.date === date).map((move) => {
-              const item = plan.itemMap.get(move.itemId)
-              const known = item && hours.get(item.placeId)
-              const open = knowsHours(known) && hoursLine(known, move.date)
-              const from = item && [formatDay(item.start.date), item.start.time && formatTime(item.start.time)].filter(Boolean).join(' ')
-              return item && (
-                <li key={move.itemId}>
-                  <label className="flex min-h-12 items-center gap-3 py-1.5">
-                    <input type="checkbox" className="size-5 shrink-0 accent-accent" checked={!assistant.skipped.has(move.itemId)} onChange={() => assistant.toggle(move.itemId)} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block break-words">{formatTime(move.time)} · {plan.titleOf(item)}</span>
-                      <span className="block text-sm break-words text-muted">{[`Moves from ${from}`, open && `Open ${open}`, move.reason].filter(Boolean).join(' · ')}</span>
-                    </span>
-                  </label>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
-      ))}
-      {picks && hours.size > 0 && proposed > 0 && <div className="pt-2"><FromGoogle /></div>}
-
-      {assistant.hasWork && (
-        <div className="flex flex-wrap gap-2 pt-3">
-          {proposed > 0 && (
-            <button className="btn btn-primary flex-1" disabled={plan.offline || busy || count === 0} onClick={assistant.add}>
-              {chosenMoves.length ? `Apply ${count} ${count === 1 ? 'change' : 'changes'}` : `Add ${count} to plan`}
-            </button>
-          )}
-          <button className={`btn flex-1 ${proposed ? 'btn-quiet' : 'btn-primary'}`} disabled={plan.offline || busy} onClick={assistant.suggest}>
-            {picks ? 'Suggest again' : 'Suggest a plan'}
-          </button>
-        </div>
-      )}
-
-      {assistant.hasWork && !off && <SuggestChat lines={assistant.chat} busy={busy} disabled={plan.offline} onSend={assistant.revise} />}
-      {off && busy && <p role="status" className="pt-3 text-muted">Thinking…</p>}
-
-      {notes.length > 0 && (
-        <div className="pt-4">
-          <h2 className="text-sm text-muted">Remembered</h2>
+      {showNotes && (
+        <div className="max-h-[60%] shrink-0 overflow-y-auto border-b border-line bg-surface px-4 py-1">
           <ul aria-label="Remembered" className="divide-y divide-line">
             {notes.map((note) => (
               <li key={note} className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 py-1.5 break-words">{note}</span>
-                <button className="btn btn-quiet px-3" aria-label={`Forget: ${note}`} disabled={plan.offline} onClick={() => assistant.forget(note)}>Forget</button>
+                <button className="btn btn-quiet -mr-3 px-3" aria-label={`Forget: ${note}`} disabled={plan.offline} onClick={() => assistant.forget(note)}>Forget</button>
               </li>
             ))}
           </ul>
+          <button className="btn btn-quiet -ml-4" disabled={plan.offline} onClick={() => { setText(REMEMBER); setShowNotes(false); focus() }}>
+            {notes.length ? 'Remember something else' : 'Remember something for every chat'}
+          </button>
         </div>
       )}
+
+      <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4">
+        {short && !chat.length && chips}
+        {!chat.length && checks.length > 0 && (
+          <>
+            <h2 className={`font-serif text-xl ${short ? 'pt-2' : 'pt-3'}`}>Worth a look</h2>
+            <WorthALook plan={plan} checks={checks} />
+          </>
+        )}
+        {chat.length > 0 && (
+          <section aria-label="Conversation">
+            <ul className="space-y-4 py-3">
+              {chat.map((line, i) => (
+                <li key={i} ref={i === lastUser ? lastAsked : undefined} className="break-words">
+                  <span className="sr-only">{line.role === 'user' ? 'You: ' : 'Assistant: '}</span>
+                  {line.role === 'user' ? <p className="said ml-auto w-fit max-w-[85%] rounded-2xl px-3.5 py-2 whitespace-pre-line">{line.text}</p> : <p className="whitespace-pre-line">{line.text}</p>}
+                  {proposal?.line === i ? <ProposalCard plan={plan} assistant={assistant} proposal={proposal} latest={i === chat.length - 1} sticky={!short} /> : <Proposed line={line} />}
+                  {line.kept && <p className="flex items-start gap-1.5 pt-1.5 text-sm text-muted"><Icon name="bookmark" className="mt-0.5 size-4" />{line.kept.join(' · ')}</p>}
+                </li>
+              ))}
+            </ul>
+            {phase && <p role="status" className="thinking pt-1 pb-3 text-muted">{doing[phase]}…</p>}
+            {failed && !phase && (
+              <div role="status" className="pt-1 pb-2">
+                <p>{failed.status === 503 ? 'The assistant is not set up in Cloudflare yet (a Workers AI binding named AI).' : 'The assistant did not answer. Nothing has changed.'}</p>
+                <button className="btn btn-quiet -ml-4" disabled={plan.offline} onClick={assistant.retry}>Try again</button>
+              </div>
+            )}
+          </section>
+        )}
+        {chat.length > 0 && assistant.untouched && !phase && checks.length > 0 && (
+          <details className="group mt-1 border-t border-line">
+            <summary className="flex min-h-11 cursor-pointer items-center justify-between font-serif text-lg">
+              Worth a look ({checks.length})<Icon name="chevron" className="size-4 rotate-90 text-muted group-open:-rotate-90" />
+            </summary>
+            <WorthALook plan={plan} checks={checks} />
+          </details>
+        )}
+        {short && chat.length > 0 && chips}
+      </div>
+
+      {!short && chips}
+      <ChatBox text={text} onText={setText} onSend={() => send(text.trim())} onStop={() => { const back = assistant.stop(); setText((now) => now || back) }} busy={Boolean(phase)} offline={plan.offline} />
     </section>
+  )
+}
+
+/** A proposal from before, in words. */
+function Proposed({ line }: { line: ChatLine }) {
+  if (!line.plan?.length) return null
+  return (
+    <div className="mt-2 border-l-2 border-line pl-3 text-sm text-muted">
+      <ul>{line.plan.map((entry) => <li key={entry}>{entry}</li>)}</ul>
+      {line.done && <p className="flex items-center gap-1 pt-0.5"><Icon name="check" className="size-4" />Added</p>}
+    </div>
   )
 }

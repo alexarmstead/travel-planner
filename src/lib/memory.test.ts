@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { addNotes, listSessions, newSessionId, recentChat, sessionLabel, sessionToSave } from './memory'
+import { addNotes, chatToSend, listSessions, newSessionId, recentChat, sessionLabel, sessionToSave } from './memory'
 
 it('keeps new preferences once, and drops the oldest past the limit', () => {
   expect(addNotes(['Dinner after 7:30 PM'], ['dinner after 7:30 pm.', ' No more than two wineries a day ', '', 5, null])).toEqual(['Dinner after 7:30 PM', 'No more than two wineries a day', '5'])
@@ -23,4 +23,15 @@ it('lists chats newest first, names them after the first request, and keeps the 
   expect(sessionToSave(undefined, [line('a'.repeat(100))]).title).toHaveLength(60)
   expect(sessionToSave(records[1], [line('other')]).title).toBe('Dinner later')
   expect(sessionToSave(undefined, Array.from({ length: 70 }, () => line('x'))).chat).toHaveLength(60)
+})
+
+it('sends only words, with the last proposal in words when it is not sent another way', () => {
+  const chat = [
+    { role: 'user' as const, text: 'Plan it' },
+    { role: 'assistant' as const, text: 'Here.', plan: ['Mon · Bistro'], kept: ['x'] },
+    { role: 'user' as const, text: 'Later' },
+  ]
+  expect(chatToSend(chat, true)[1]).toEqual({ role: 'assistant', text: 'Here. (Proposed: Mon · Bistro)' })
+  expect(chatToSend(chat, false)[1]).toEqual({ role: 'assistant', text: 'Here.' })
+  expect(chatToSend([{ ...chat[1], done: true }], true)[0].text).toBe('Here.')
 })
