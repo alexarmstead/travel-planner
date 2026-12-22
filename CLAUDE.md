@@ -1,0 +1,36 @@
+# Travel planner
+
+Shared trip planner built phase by phase from a spec the owner attaches to the chat.
+Live at https://alexarmstead.github.io/travel-planner/. This repo is public: never commit
+trip data, email addresses, confirmation numbers or keys (the Firebase web config is fine).
+
+## State
+
+Phase 1 (foundation) is deployed: Google sign-in, security rules, trips, live sync,
+offline reading, Undo on delete, update notice, iPhone Duo layout.
+
+## Working here
+
+- `npm test` runs unit tests. `npm run test:emulator` runs the rules tests and the
+  two-browser sync test against the Firebase emulators (Java 25, Node 24).
+- The emulator download is often blocked in cloud workspaces. If so, push and read the
+  GitHub Actions run instead; pushing to `main` tests, then deploys only if all pass.
+- `firestore.rules` is published by hand: when it changes, the owner must paste it into
+  Firebase console > Firestore > Rules. Records under a trip (`places`, `items`, `costs`,
+  `legs`) are already covered, so most work needs no rules change.
+- `VITE_EMULATOR=1` builds add `window.testSignIn(email)`; the deployed build has none.
+
+## Conventions
+
+- Small files, few dependencies. Calculations live in `src/lib` with unit tests.
+- All Firestore access goes through `src/data`. Write only changed fields, and stamp
+  `updatedAt` and `updatedBy` on every write (the rules require it).
+- Text fields use `useAutosave`; there is no Save button. Editing is disabled offline.
+- Dates are `YYYY-MM-DD` strings handled in UTC (`src/lib/dates.ts`).
+- Details open in `Sheet`: a bottom sheet under 640 px, a side panel above.
+- Colors are the tokens in `src/index.css`, light and dark. Targets are 44 px or more,
+  inputs 16 px, and safe-area insets are respected everywhere.
+- iPhone Duo viewports to keep working (CSS px): 382x580 and 594x368 outer, 669x867 and
+  951x585 inner, 385x571 split view. Two-column layouts put the gap on the fold.
+- No in-app explainer text. Field notes go in parentheses after the label. Approximate
+  values use "~".
