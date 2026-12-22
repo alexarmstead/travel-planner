@@ -4,6 +4,7 @@ import type { Shared } from '../../hooks/useShared'
 import { groupOrder, kindNames, kindOf } from '../../lib/kinds'
 import { unscheduled } from '../../lib/pins'
 import type { Place } from '../../lib/types'
+import { KindIcon } from '../Icons'
 import { SharedList } from './SharedList'
 import { useScrollToSelected } from './useScrollToSelected'
 
@@ -44,7 +45,7 @@ function Group({ plan, title, places, wanted }: { plan: Planner; title: string; 
                 plan.setSheet({ kind: 'place', id: place.id })
               }}
             >
-              <span className="dot size-3 shrink-0 rounded-full" data-cat={place.category} />
+              <span className="kind" data-cat={place.category}><KindIcon kind={place.category} className="size-4" /></span>
               <span className="min-w-0">
                 <span className="block break-words">{place.name || 'Unnamed place'}</span>
                 <span className="block truncate text-sm text-muted">{wanted.has(place) ? place.address : 'On the plan'}</span>
