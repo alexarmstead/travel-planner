@@ -16,10 +16,13 @@ export function PlanPane({ plan, finder, shared, assistant }: { plan: Planner; f
   if (plan.tab === 'costs') return <CostsPane plan={plan} />
   if (plan.tab === 'assistant') return <AssistantPane plan={plan} assistant={assistant} />
   if (plan.tab === 'overview') return <Overview plan={plan} />
+  const arrival = <ArrivalCard plan={plan} shared={shared} />
+  // In the agenda it scrolls away with the days, which leaves small screens room for the plan.
+  if (plan.view === 'agenda') return <Agenda plan={plan}><div className="-mx-4">{arrival}</div></Agenda>
   return (
     <>
-      <ArrivalCard plan={plan} shared={shared} />
-      {plan.view === 'agenda' ? <Agenda plan={plan} /> : <TimeGrid plan={plan} />}
+      {arrival}
+      <TimeGrid plan={plan} />
     </>
   )
 }

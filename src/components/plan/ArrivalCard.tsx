@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { knownHours } from '../../hooks/useHours'
 import type { Planner } from '../../hooks/usePlanner'
 import type { Arrival, Shared } from '../../hooks/useShared'
@@ -13,11 +14,16 @@ const BUTTONS = 2
 /** The place just shared from another app, one tap from the calendar. */
 export function ArrivalCard({ plan, shared }: { plan: Planner; shared: Shared }) {
   const arrival = shared.arrivals[0]
+  const card = useRef<HTMLElement>(null)
+  // Whatever has just come in is shown, however far down the days someone was reading.
+  useEffect(() => {
+    card.current?.closest('.overflow-y-auto')?.scrollTo({ top: 0 })
+  }, [arrival?.key])
   if (!arrival || plan.offline) return null
   const { key, place, when } = arrival
   const more = shared.arrivals.length - 1
   return (
-    <section aria-label={`Just shared: ${place.name}`} className="arrival" data-cat={place.category}>
+    <section ref={card} aria-label={`Just shared: ${place.name}`} className="arrival" data-cat={place.category}>
       <div className="flex items-center gap-3">
         <PlaceLine place={place} note={more ? `Just shared, with ${more} more` : 'Just shared'} />
         <button className="grid size-11 shrink-0 place-items-center" aria-label="Not now" onClick={() => shared.pass(key)}><Icon name="clear" className="size-5" /></button>

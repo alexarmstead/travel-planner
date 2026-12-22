@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import type { Planner } from '../../hooks/usePlanner'
 import { costSum } from '../../lib/costs'
 import { daysBetween, formatDay } from '../../lib/dates'
@@ -16,11 +16,12 @@ import { TravelRow } from './TravelRow'
 import { useScrollToSelected } from './useScrollToSelected'
 
 /** Each day as one line of stops. The numbers on the line are the numbers on the map. */
-export function Agenda({ plan }: { plan: Planner }) {
+export function Agenda({ plan, children }: { plan: Planner; children?: ReactNode }) {
   const box = useScrollToSelected(plan.selection)
   if (plan.unknown && plan.offline) return <p className="px-4 py-6 text-muted">Connect to the internet to load this trip’s plans.</p>
   return (
     <div ref={box} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8">
+      {children}
       {(plan.day ? [plan.day] : plan.days).map((day) => {
         const items = itemsOnDay(plan.items, day)
         const legs = plan.travel.legsOn(day)
