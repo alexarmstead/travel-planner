@@ -44,7 +44,7 @@ it('writes a calendar file with exact times, whole-day stays, and no prices', ()
 
 it('round-trips a backup and refuses anything else', () => {
   const trip = { name: 'Test', startDate: '2030-01-01', endDate: '2030-01-05', travelerNames: ['Ada'], notes: '', memberEmails: ['a@example.com'] }
-  const text = JSON.stringify(buildBackup(trip, [...places.values()], items, []))
+  const text = JSON.stringify(buildBackup(trip, [...places.values()], items.map((i) => ({ ...i, updatedBy: 'a@example.com', updatedAt: 1 })), []))
   expect(text).not.toContain('example.com')
   expect(readBackup(text)).toMatchObject({ trip: { name: 'Test' }, items: [{ id: 's' }, { id: 'd' }, { id: 'f' }] })
   for (const bad of ['', '{}', '[1]', JSON.stringify({ format: 'trips-backup', version: 1, trip: { name: 'x', startDate: '2030-01-05', endDate: '2030-01-01' } }), text.replace('"id":"s"', '"id":"a/b"')]) {

@@ -10,12 +10,15 @@ export interface Backup {
   costs: Cost[]
 }
 
+/** Who changed a record last is an email address, and stays out of the file. */
+const plain = <T extends object>(list: T[]) => list.map(({ updatedAt: _, updatedBy: __, ...rest }: T & { updatedAt?: unknown; updatedBy?: unknown }) => rest as unknown as T)
+
 /** Everything about a trip except who it is shared with and the routes, which are worked out again. */
 export const buildBackup = (trip: Backup['trip'], places: Place[], items: Item[], costs: Cost[]): Backup => ({
   format: 'trips-backup',
   version: 1,
   trip: { name: trip.name, startDate: trip.startDate, endDate: trip.endDate, travelerNames: trip.travelerNames, notes: trip.notes },
-  places, items, costs,
+  places: plain(places), items: plain(items), costs: plain(costs),
 })
 
 const LIMIT = 2000
