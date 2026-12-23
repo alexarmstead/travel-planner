@@ -16,10 +16,9 @@ export function useToBook(plan: Planner) {
 /** Where each night is spent: one bar per hotel as long as its stay, and a dashed one for nights with none yet. */
 export function NightsStrip({ plan }: { plan: Planner }) {
   const bases = useMemo(() => tripBases(plan.trip.startDate, plan.trip.endDate, plan.allItems, plan.placeMap), [plan.trip, plan.allItems, plan.placeMap])
-  const toBook = useToBook(plan)
   if (bases.length === 0 || !plan.loaded) return null
   return (
-    <div className="flex shrink-0 items-stretch gap-1 px-3 pb-1.5">
+    <div className="flex shrink-0 items-stretch gap-1 pb-1.5">
       <div role="group" aria-label="Nights" className="flex min-w-0 flex-1 gap-1">
         {bases.map((base) => {
           const where = [base.town, base.name].filter(Boolean).join(' · ')
@@ -52,11 +51,6 @@ export function NightsStrip({ plan }: { plan: Planner }) {
           )
         })}
       </div>
-      {toBook.length > 0 && !plan.viewer && (
-        <button className="night flex-none border border-line font-medium text-accent" onClick={() => plan.setSheet({ kind: 'toBook' })}>
-          {toBook.length} to book
-        </button>
-      )}
     </div>
   )
 }

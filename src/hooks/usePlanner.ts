@@ -224,6 +224,10 @@ export function usePlanner({ trip, offline: disconnected, viewer = false, hidden
     takeBack,
     moveBack,
     moveToDay,
+    /** Takes back places that were just saved, leaving any that a plan has come to use. */
+    unsavePlaces: (ids: string[]) => {
+      for (const id of ids) if (!live.current.items.some((i) => i.placeId === id || i.toPlaceId === id)) placeStore.remove(trip.id, id).catch(onError)
+    },
     withId,
     slotContext,
     /** Asks when to go, with suggested times. A saved airport or station goes straight to the form, which has both ends. */

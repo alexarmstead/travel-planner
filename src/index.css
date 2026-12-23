@@ -347,6 +347,42 @@
   border-radius: 0.5rem;
   background-color: color-mix(in srgb, var(--accent) 12%, transparent);
 }
+/* How far along a few questions are. */
+.steps {
+  display: flex;
+  gap: 0.375rem;
+  padding-block: 0.25rem 1rem;
+}
+.steps > i {
+  height: 0.25rem;
+  flex: 1;
+  border-radius: 0.125rem;
+  background: var(--line);
+}
+.steps > i[data-on] {
+  background: var(--ink);
+}
+/* A first step for an empty trip. */
+.start {
+  display: flex;
+  min-height: 3.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  line-height: 1.25;
+}
+.start b {
+  display: block;
+  font-weight: 600;
+}
+.start span span {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
 /* Map or places, on the half beside the calendar. */
 .side-switch {
   position: absolute;

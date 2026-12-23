@@ -8,6 +8,7 @@ import { partyNote } from '../../lib/foundPlans'
 import { changeEndTime, itemCategory, takesReservation, typeForCategory, typeNames } from '../../lib/items'
 import { findMapsLink } from '../../lib/mapsLink'
 import { findWebLink } from '../../lib/pageName'
+import { listLines } from '../../lib/listText'
 import { isLongText, readQuick } from '../../lib/quickText'
 import { mergeResults, type Result } from '../../lib/results'
 import { candidates } from '../../lib/suggest'
@@ -18,6 +19,7 @@ import { Icon } from '../Icons'
 import { Sheet } from '../Sheet'
 import { DayChips } from './DayChips'
 import { FoundPlans } from './FoundPlans'
+import { ListAdd } from './ListAdd'
 import { PlaceLine } from './PlaceLine'
 import { SlotPicker, whenText } from './SlotPicker'
 
@@ -47,11 +49,13 @@ export function AddSheet({ plan, date: startDate = '', time: startTime = '', tex
   const input = useRef<HTMLTextAreaElement>(null)
   useEffect(() => void input.current?.focus(), [])
 
-  const long = isLongText(text)
-  const quick = useMemo(() => readQuick(long ? '' : text, plan.days, plan.today), [text, long, plan.days, plan.today])
-  const link = long ? undefined : (findMapsLink(text) ?? findWebLink(text))
+  /** Several names, one to a line: places to save, not a booking to read. */
+  const list = useMemo(() => listLines(text), [text])
+  const long = !list && isLongText(text)
+  const quick = useMemo(() => readQuick(long || list ? '' : text, plan.days, plan.today), [text, long, list, plan.days, plan.today])
+  const link = long || list ? undefined : (findMapsLink(text) ?? findWebLink(text))
   const flight = !link && quick.flightNumber ? quick : undefined
-  const { found, busy, message, pinName, when: pageWhen } = useSearch(long || flight ? '' : (link ?? quick.query), () => plan.near)
+  const { found, busy, message, pinName, when: pageWhen } = useSearch(long || list || flight ? '' : (link ?? quick.query), () => plan.near)
   const plans = usePlanReader(plan, long ? text : '', flight)
 
   // What the text says beats what a page says, and both beat the hour that was tapped.
@@ -139,10 +143,10 @@ export function AddSheet({ plan, date: startDate = '', time: startTime = '', tex
         >
           <textarea
             ref={input}
-            rows={long ? 4 : 1}
+            rows={long ? 4 : list ? Math.min(list.length, 6) : 1}
             wrap={long ? 'soft' : 'off'}
             className="block min-h-12 min-w-0 flex-1 resize-none overflow-x-hidden bg-transparent px-3 py-3 text-base leading-6 outline-none"
-            placeholder="Link, booking or a few words"
+            placeholder="Link, booking, list or a few words"
             aria-label="Link, booking or a few words"
             autoComplete="off"
             autoCorrect="off"
@@ -178,7 +182,7 @@ export function AddSheet({ plan, date: startDate = '', time: startTime = '', tex
           )}
         </form>
 
-        {(date || time) && !long && !flight && (
+        {(date || time) && !long && !list && !flight && (
           <button type="button" className="chip mt-2" aria-label={`Remove ${date ? whenText(date, time) : formatTime(time)}`} onClick={() => setNoWhen(true)}>
             <Icon name="calendar" className="size-5" />
             {date ? whenText(date, time) : formatTime(time)}
@@ -187,7 +191,9 @@ export function AddSheet({ plan, date: startDate = '', time: startTime = '', tex
         )}
 
         <div className="mt-3">
-          {place ? (
+          {list ? (
+            <ListAdd key={list.join('\n')} plan={plan} lines={list} onDone={onClose} />
+          ) : place ? (
             <>
               <div className="mb-3 flex items-center gap-3"><PlaceLine place={place} /></div>
               <SlotPicker

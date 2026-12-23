@@ -5,7 +5,6 @@ import { Icon } from '../Icons'
 import { DayStrip } from './DayStrip'
 import type { LayoutProps } from './layout'
 import { NextUp } from './NextUp'
-import { NightsStrip } from './NightsStrip'
 import { PlanPane } from './PlanPane'
 import { SearchBox } from './SearchBox'
 import { SearchResults } from './SearchResults'
@@ -73,7 +72,6 @@ export function WideLayout({ plan, map, finder, shared, assistant, searchInput }
           ) : (
             <>
               {(plan.tab === 'plan' || plan.tab === 'places') && <DayStrip plan={plan} />}
-              {plan.tab === 'plan' && <NightsStrip plan={plan} />}
               {plan.tab === 'plan' && <NextUp plan={plan} />}
               {plan.tab === 'plan' && <PlanBar plan={plan} />}
               <PlanPane plan={plan} finder={finder} shared={shared} assistant={assistant} />
