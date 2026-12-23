@@ -5,6 +5,8 @@ const UNDO_MS = 8000
 export interface Deletion {
   id: string
   label: string
+  /** A plan is removed from the calendar, and its place stays saved; everything else is deleted. */
+  removed?: boolean
   commit: () => Promise<unknown>
 }
 

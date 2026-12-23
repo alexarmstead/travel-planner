@@ -356,10 +356,10 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   step('with the newer Worker, a page gives its day and time, and a pasted booking becomes plans; Undo takes them all back')
 
   await computer.locator('.plan', { hasText: 'XX 1' }).getByRole('button').first().click()
-  await sheet(computer).getByRole('button', { name: 'Delete' }).click()
+  await sheet(computer).getByRole('button', { name: 'Remove', exact: true }).click()
   await computer.getByRole('button', { name: 'Undo' }).click()
   await computer.locator('.plan', { hasText: 'XX 1' }).waitFor()
-  step('a deleted plan can be brought back')
+  step('a removed plan can be brought back')
 
   newer.add(computer.context())
   await computer.reload()

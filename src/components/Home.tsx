@@ -99,7 +99,7 @@ export function Home({ email }: { email: string }) {
             {done.text}
           </Notice>
         )}
-        {pending && <Notice action="Undo" onAction={undo}>Deleted {pending.label}</Notice>}
+        {pending && <Notice action="Undo" onAction={undo}>{pending.removed ? 'Removed' : 'Deleted'} {pending.label}</Notice>}
       </NoticeStack>
     </div>
   )

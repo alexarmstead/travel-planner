@@ -235,14 +235,14 @@ export async function checkCosts({ iphone, computer, step, noSidewaysScroll }) {
   }
   await tab(iphone, 'Plan')
   await onDay(iphone, DAY, 'Hill Cafe').click()
-  await sheet(iphone).getByRole('button', { name: 'Delete', exact: true }).click()
+  await sheet(iphone).getByRole('button', { name: 'Remove', exact: true }).click()
   await tab(iphone, 'Costs')
   await total(iphone, 'Combined', '$25,000')
   await iphone.getByRole('button', { name: 'Undo' }).click()
   await total(iphone, 'Combined', '$25,200')
   await tab(iphone, 'Plan')
   assert.equal(await iphone.getByText('not saved').count(), 0)
-  step('a deleted plan takes its price along, and Undo brings both back')
+  step('a removed plan takes its price along, and Undo brings both back')
 }
 
 export async function checkHome({ iphone, computer, step, noSidewaysScroll }) {

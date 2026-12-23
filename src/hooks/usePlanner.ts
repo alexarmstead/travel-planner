@@ -260,7 +260,7 @@ export function usePlanner({ trip, offline: disconnected, viewer = false, hidden
       if (changes.length) updateOrder(trip.id, changes).catch(onError)
     },
     removeItem: (item: Item) =>
-      onRemove({ id: item.id, label: itemTitle(item, placeMap), commit: () => removeItem(trip.id, item.id, records.costs.filter((c) => c.itemId === item.id).map((c) => c.id)) }),
+      onRemove({ id: item.id, label: itemTitle(item, placeMap), removed: true, commit: () => removeItem(trip.id, item.id, records.costs.filter((c) => c.itemId === item.id).map((c) => c.id)) }),
     removePlace: (place: Place) =>
       onRemove({ id: place.id, label: place.name || 'place', commit: () => placeStore.remove(trip.id, place.id) }),
   }

@@ -83,7 +83,7 @@ export function PlanPage({ plan, item, onClose }: { plan: Planner; item: Item; o
           plan.removeItem(item)
         }}
       >
-        Delete
+        Remove
       </button>
     </Sheet>
   )
