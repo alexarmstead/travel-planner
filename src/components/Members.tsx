@@ -70,7 +70,7 @@ export function Members({ trip, email, offline, onError }: Props) {
                   className="btn btn-quiet"
                   aria-label={`Remove ${member}`}
                   disabled={offline}
-                  onClick={() => removeMember(trip.id, member).catch(onError)}
+                  onClick={() => removeMember(trip, member).catch(onError)}
                 >
                   Remove
                 </button>

@@ -85,8 +85,9 @@ export const addViewer = (id: string, email: string) =>
 export const setViewer = (id: string, email: string, viewer: boolean) =>
   updateDoc(doc(trips, id), { viewerEmails: viewer ? arrayUnion(email) : arrayRemove(email), ...stamp() })
 
-export const removeMember = (id: string, email: string) =>
-  updateDoc(doc(trips, id), { memberEmails: arrayRemove(email), viewerEmails: arrayRemove(email), ...stamp() })
+/** The list of viewers is touched only on a trip that has one, so older trips keep their shape. */
+export const removeMember = ({ id, viewerEmails }: Pick<Trip, 'id' | 'viewerEmails'>, email: string) =>
+  updateDoc(doc(trips, id), { memberEmails: arrayRemove(email), ...(viewerEmails && { viewerEmails: arrayRemove(email) }), ...stamp() })
 
 export const isViewer = (trip: Pick<Trip, 'viewerEmails'>, email: string) => Boolean(trip.viewerEmails?.includes(email))
 
