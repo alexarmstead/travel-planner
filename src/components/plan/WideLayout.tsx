@@ -99,7 +99,7 @@ export function WideLayout({ plan, map, finder, shared, assistant, searchInput }
           {!plan.viewer && (
             <div role="group" aria-label="Beside the calendar" className="side-switch">
               <button aria-pressed={showing === 'map'} onClick={() => setSide('map')}>Map</button>
-              <button aria-pressed={showing === 'places'} onClick={() => setSide('places')}>Places</button>
+              <button aria-label="Places without a day" aria-pressed={showing === 'places'} onClick={() => setSide('places')}>Places</button>
             </div>
           )}
         </section>
