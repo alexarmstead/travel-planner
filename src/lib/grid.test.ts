@@ -26,6 +26,17 @@ it('keeps Saturday and Sunday together in three days', () => {
   expect(visibleDays(days, days[17], '3day')).toEqual(days.slice(15))
 })
 
+it('shows the trip from its first day, seven days at a time', () => {
+  // A trip of five days is all there, starting on its first day and not on a Monday.
+  const short = days.slice(0, 5)
+  expect(visibleDays(short, short[3], '7day')).toEqual(short)
+  expect(visibleDays(short, '', '7day')).toEqual(short)
+  // A longer one shows the seven that hold the focused day, counted from the first.
+  expect(visibleDays(days, days[2], '7day')).toEqual(days.slice(0, 7))
+  expect(visibleDays(days, days[9], '7day')).toEqual(days.slice(7, 14))
+  expect(visibleDays(days, days[17], '7day')).toEqual(days.slice(14))
+})
+
 it('lays the whole trip out in weeks', () => {
   const weeks = tripWeeks(days)
   expect(weeks).toHaveLength(3)

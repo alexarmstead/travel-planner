@@ -3,17 +3,22 @@ import { itemDays } from './items'
 import { shiftWhen, toMinutes } from './times'
 import type { Item, When } from './types'
 
-export type View = 'day' | '3day' | 'week' | 'trip' | 'agenda'
+export type View = 'day' | '3day' | '7day' | 'week' | 'trip' | 'agenda'
+
+/** The most days the clock shows side by side. */
+const MOST = 7
 
 /**
  * The days a view shows around the focused day. A week is Monday to Sunday, whatever day the trip starts,
- * and three days never show a Saturday without its Sunday when they can help it.
+ * and three days never show a Saturday without its Sunday when they can help it. Seven days start on the trip's
+ * first day: the whole of a trip of a week or less, and of a longer one the seven that hold the focused day.
  */
 export function visibleDays(days: string[], focus: string, view: View): string[] {
   if (view === 'agenda' || view === 'trip') return days
   if (view === 'week') return weekOf(focus || days[0])
   const at = Math.max(0, days.indexOf(focus))
   if (view === 'day') return days.slice(at, at + 1)
+  if (view === '7day') return days.slice(at - (at % MOST), at - (at % MOST) + MOST)
   let from = Math.max(0, Math.min(at, days.length - 3))
   const splitsAfter = weekdayIndex(days[Math.min(from + 2, days.length - 1)]) === 5 && days[from + 3] !== undefined
   const splitsBefore = weekdayIndex(days[from]) === 6 && from > 0 && weekdayIndex(days[from - 1]) === 5

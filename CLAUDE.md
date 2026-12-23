@@ -75,6 +75,8 @@ Phase 4 is built, changed from the spec at the owner's word (the Dec 23 notes fu
 The Dec 23, 2026 redesign, on top of all that:
 - The look is white, near-black text and one deep teal accent, in the system sans throughout; `font-serif` is kept as the
   name of the heading style and is the same face, heavier. Every plan and place carries its kind's drawing (`KindIcon`).
+- "Trip days" (view `7day`) is the clock from the trip's first day, up to seven days side by side; a longer trip shows
+  the seven that hold the picked day.
 - A week is Monday to Sunday whatever day the trip starts (`visibleDays`, `weekOf`), so it can show days outside the trip,
   dimmed. Saturday and Sunday are shaded as one (`data-weekend`), and three days never split them when they can help it.
 - The whole-trip view (`TripGrid`, view `trip`) lays the trip out in weeks. Plans there, in the agenda and in the time grid

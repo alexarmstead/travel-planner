@@ -310,7 +310,7 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   for (const [width, height] of [[382, 580], [594, 368], [669, 867], [951, 585], [385, 571], [1280, 720]]) {
     await computer.setViewportSize({ width, height })
     await noSidewaysScroll(computer)
-    for (const view of ['day', '3day', 'week', 'trip', 'agenda']) {
+    for (const view of ['day', '3day', '7day', 'week', 'trip', 'agenda']) {
       await computer.getByLabel('View').selectOption(view)
       await computer.locator('.plan', { hasText: 'XX 1' }).first().waitFor()
       await noSidewaysScroll(computer)
