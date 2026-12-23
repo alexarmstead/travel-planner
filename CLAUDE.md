@@ -99,6 +99,9 @@ The Dec 23 simplification of the Plan tab, at the owner's word: a hotel shows on
 nights above); a Google Calendar event that repeats a plan of the day is left out (`withoutPlanned`); the day strip has no
 dots; a day's heading has no buttons (the round + adds to the picked day); the locked-in/tentative filter lives in the trip
 details and on Costs, and the header says "Tentative only" while one is on. Do not add controls back to this screen unasked.
+Beside the map (`WideLayout`) the navigation is the closed phone's: the same heading with ••• and the round +, and the
+same icon tabs as a rail down the far right edge (`.rail`), gathered at the bottom for the thumb. Only the back arrow
+and the search box sit in the bar across the top.
 
 "Save to Trips": an iPhone shortcut posts a shared Google Maps link and a personal key to the
 Worker's `/save`. It waits in the Worker's D1 database (binding `DB`) until `useShared` collects

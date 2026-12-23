@@ -522,6 +522,20 @@
 .tab[aria-pressed='true'] > span {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
+/* The same tabs down the right edge, gathered at the bottom for the thumb. */
+.rail {
+  width: calc(4rem + env(safe-area-inset-right));
+  padding: 0.25rem env(safe-area-inset-right) max(0.5rem, env(safe-area-inset-bottom)) 0;
+}
+.rail .tab {
+  flex: 0 0 auto;
+  min-height: 3.25rem;
+}
+@media (max-height: 26rem) {
+  .rail .tab {
+    min-height: 2.875rem;
+  }
+}
 
 @utility select {
   padding-right: 2rem;

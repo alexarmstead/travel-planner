@@ -1,5 +1,4 @@
 import { useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { formatRange } from '../../lib/dates'
 import { countdown } from '../../lib/next'
 import { Icon } from '../Icons'
 import { DayStrip } from './DayStrip'
@@ -36,7 +35,7 @@ export function WideLayout({ plan, map, finder, shared, assistant, searchInput }
     }
   }
   const onPointerMove = (e: PointerEvent) => {
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) move(e.clientX / innerWidth)
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) move(e.clientX / e.currentTarget.parentElement!.clientWidth)
   }
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'ArrowLeft') move(share - 0.05)
@@ -50,23 +49,19 @@ export function WideLayout({ plan, map, finder, shared, assistant, searchInput }
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="z-20 flex shrink-0 items-center gap-2 border-b border-line bg-ground pt-[calc(var(--safe-top)+0.375rem)] pr-[calc(env(safe-area-inset-right)+0.5rem)] pb-1.5 pl-[calc(env(safe-area-inset-left)+0.25rem)]">
         <a href="#/trips" aria-label="All trips" className="btn btn-quiet w-11 px-0"><Icon name="back" /></a>
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate font-serif text-2xl leading-tight">{plan.trip.name || 'Untitled trip'}</h1>
-          <p className="truncate text-sm text-muted">{[soon, formatRange(plan.trip.startDate, plan.trip.endDate)].filter(Boolean).join(', ')}{plan.viewer && ' · View only'}{showingOnly(plan) && ` · ${showingOnly(plan)}`}</p>
-        </div>
-        <div className="flex w-1/2 max-w-xl"><SearchBox finder={finder} offline={plan.offline} input={searchInput} /></div>
-        <button className="btn btn-quiet px-3" onClick={() => plan.setSheet({ kind: 'trip' })}>Details</button>
+        <SearchBox finder={finder} offline={plan.offline} input={searchInput} />
       </header>
       <div className="relative flex min-h-0 flex-1">
         <section className="flex min-w-0 flex-col pr-2 pl-[env(safe-area-inset-left)]" style={{ width: `${share * 100}%` }}>
-          <Tabs plan={plan} onPick={finder.close} className="@container flex shrink-0 items-center overflow-x-auto px-4 [scrollbar-width:none]">
-            {!plan.viewer && (
-              <button className="btn btn-primary my-1 ml-auto min-w-11 rounded-full px-3" aria-label={plan.addNew.label} disabled={plan.offline} onClick={plan.addNew.open}>
-                <span className="@min-[26rem]:hidden"><Icon name="plus" /></span>
-                <span className="hidden @min-[26rem]:inline">Add</span>
-              </button>
-            )}
-          </Tabs>
+          {/* The same heading as the closed phone: the trip, its details and the round button that adds. */}
+          <div className="flex shrink-0 items-center gap-2 pt-2 pr-1 pb-1.5 pl-4">
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate font-serif text-2xl leading-tight">{plan.trip.name || 'Untitled trip'}</h1>
+              {(soon || plan.viewer || showingOnly(plan)) && <p className="truncate text-sm leading-tight text-muted">{[soon, plan.viewer && 'View only', showingOnly(plan)].filter(Boolean).join(' · ')}</p>}
+            </div>
+            <button className="btn btn-quiet w-11 px-0" aria-label="Details" onClick={() => plan.setSheet({ kind: 'trip' })}><Icon name="more" /></button>
+            {!plan.viewer && <button className="btn btn-primary w-11 rounded-full px-0" aria-label={plan.addNew.label} disabled={plan.offline} onClick={plan.addNew.open}><Icon name="plus" /></button>}
+          </div>
           {finder.active ? (
             <SearchResults plan={plan} finder={finder} />
           ) : (
@@ -103,6 +98,8 @@ export function WideLayout({ plan, map, finder, shared, assistant, searchInput }
             </div>
           )}
         </section>
+        {/* The tabs of the closed phone, down the far edge where the right thumb rests. */}
+        <Tabs plan={plan} icons onPick={finder.close} className="tabs rail z-10 flex shrink-0 flex-col justify-end border-l border-line bg-surface" />
       </div>
     </div>
   )
