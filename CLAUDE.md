@@ -23,7 +23,7 @@ Phase 3 (travel time and costs) is deployed. The Worker's `/route` asks openrout
 - A plan's price is the `costs` record with the plan's own id. `payments` is a map by id, not the spec's
   list, so two people can edit different payments. Use `updateEntry` to change one entry of a map.
 
-Phase 4 is built, changed from the spec at the owner's word:
+Phase 4 is built, changed from the spec at the owner's word (the Dec 23 notes further down replace what they contradict):
 - No PDF. The Overview tab is the readable trip: each day, each plan, and its place's details. It also
   holds the tables (with Copy), the calendar file, and the backup (export, and import as a new trip).
 - Places and plans are grouped as activity, winery, restaurant (`food`), cocktails and hotel (`stay`);
@@ -72,6 +72,30 @@ Phase 4 is built, changed from the spec at the owner's word:
   The Worker keeps only each person's Google permission, encrypted, in D1. Prices never leave the app.
   The Google consent screen must be "In production", or permissions lapse after a week.
 
+The Dec 23, 2026 redesign, on top of all that:
+- The look is white, near-black text and one deep teal accent, in the system sans throughout; `font-serif` is kept as the
+  name of the heading style and is the same face, heavier. Every plan and place carries its kind's drawing (`KindIcon`).
+- A week is Monday to Sunday whatever day the trip starts (`visibleDays`, `weekOf`), so it can show days outside the trip,
+  dimmed. Saturday and Sunday are shaded as one (`data-weekend`), and three days never split them when they can help it.
+- The whole-trip view (`TripGrid`, view `trip`) lays the trip out in weeks. Plans there, in the agenda and in the time grid
+  can be carried to another day: a mouse drags at once, a finger must rest first (`useTrayDrag` for days, `useGridDrag`
+  for the clock; both stop the page scrolling once something is held). Every such move offers Undo (`moveToDay`).
+- `tripBases` in `src/lib/nights.ts` groups the nights by hotel; `NightsStrip` shows them above the agenda and the
+  whole-trip view (the clock views already run stays along their top). "N to book" in the tray row opens `ToBookSheet`:
+  the checks about hotels, reservations, flights and payments. Costs show a figure per night.
+- `ArrangeSheet` fits every saved place without a day around what is planned, with `fallbackPicks`, on the device and
+  without the assistant. It is reached from the tray row, from the places beside the calendar, and after a pasted list.
+- A pasted list of names, one to a line (`listLines`), is looked up line by line and saved (`ListAdd`).
+- Beside the calendar (`WideLayout`) a switch shows the map, which is the default, or the saved places still waiting for
+  a day (`WaitingPlaces`), each of which can be carried onto the calendar.
+- A trip can be shared to look at only: `viewerEmails` is a subset of `memberEmails`, so such a person still finds the
+  trip. The rules let them read the trip, plans, places and routes and change nothing, and keep `costs`, `busy` and
+  `assistant` from them. In the app `plan.viewer` hides the Costs and Assistant tabs and every way to add, and
+  `plan.offline` is true for them, which disables editing everywhere. Booking numbers are blanked in `useRecords`, which
+  only hides them: the rules cannot hold back one field of a plan.
+- A new trip asks where, then when (`NewTrip`); an empty trip shows `StartCard`.
+- A bare hour is read as people mean it ("Spa Friday 7" is the evening, "Saturday night 12" the first minute of Sunday).
+
 "Save to Trips": an iPhone shortcut posts a shared Google Maps link and a personal key to the
 Worker's `/save`. It waits in the Worker's D1 database (binding `DB`) until `useShared` collects
 it. A place saves itself when it is near the trip or this is the only trip coming up.
@@ -115,8 +139,9 @@ Offered but not built: a "Search here" button on the map, importing Google Takeo
 - `SIDE_BY_SIDE` in `useMedia.ts` picks calendar-beside-map or the phone's map and sheet;
   `index.css` repeats the same query.
 - Details open in `Sheet`: a bottom sheet under 640 px, a side panel above.
-- The look: white, dark olive text, thin lines, serif headings, soft clay, brass and sage fills
-  with dark text. The owner dislikes plum, tan backgrounds and harsh, saturated colors.
+- The look: white, near-black text, thin lines, one deep teal accent, soft fills per kind with dark text, and a
+  drawing for every kind. The owner found serif headings and olive too much like Claude, and dislikes plum, tan
+  backgrounds and harsh, saturated colors.
 - Colors are the tokens in `src/index.css`, light and dark. Targets are 44 px or more,
   inputs 16 px, and safe-area insets are respected everywhere.
 - iPhone Duo viewports to keep working (CSS px): 382x580 and 594x368 outer, 669x867 and
