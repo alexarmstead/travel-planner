@@ -11,58 +11,65 @@
   --color-danger: var(--danger);
   --radius-lg: 0.625rem;
   --radius-xl: 0.875rem;
-  --font-sans: -apple-system, 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
-  --font-serif: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', system-ui, sans-serif;
+  /* Headings: the same face, heavier and a little tighter. */
+  --font-serif: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', system-ui, sans-serif;
 }
 
 :root {
   --ground: #ffffff;
   --surface: #ffffff;
-  --ink: #1f2a10;
-  --muted: #5f6556;
-  --line: #e1e3da;
-  --accent: #3f4d20;
+  --ink: #16201d;
+  --muted: #55615e;
+  --line: #e3e7e6;
+  --accent: #1d5c63;
   --on-accent: #ffffff;
-  --danger: #98301f;
-  --on-cat: #1f2a10;
-  --route: #b9c199;
+  --danger: #a3341f;
+  --on-cat: #16201d;
+  --route: #b7c6c4;
   --tight: #f0c36d;
-  --stay: #dccbab;
-  --winery: #dfb9ae;
-  --cocktails: #a9c9c0;
-  --food: #dba97e;
-  --sight: #bcc48f;
-  --activity: #e6cd8e;
-  --transport: #d0d5c8;
-  --other: #d8d0c4;
+  --weekend: #f3f6f5;
+  --stay: #dfe5ee;
+  --winery: #f0cfc9;
+  --cocktails: #cbe3e7;
+  --food: #f4d6bd;
+  --sight: #d5e8ce;
+  --activity: #d5e8ce;
+  --transport: #e2e6e5;
+  --other: #e4e2dc;
   --safe-top: env(safe-area-inset-top);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --ground: #14170f;
-    --surface: #1c2017;
-    --ink: #eeeee5;
-    --muted: #a8ac9c;
-    --line: #353a2b;
-    --accent: #c5cd9f;
-    --on-accent: #1f2a10;
+    --ground: #101615;
+    --surface: #18201f;
+    --ink: #ecefee;
+    --muted: #a3adab;
+    --line: #2c3736;
+    --accent: #8fd0d6;
+    --on-accent: #0f2a2d;
     --danger: #ef9681;
-    --on-cat: #1f2a10;
-    --route: #5b6444;
+    --on-cat: #16201d;
+    --route: #4a5b59;
     --tight: #e0b25c;
-    --stay: #cdbb99;
-    --winery: #cfa89c;
-    --cocktails: #98b9b0;
-    --food: #cc9a6e;
-    --sight: #adb67f;
-    --activity: #d6bc7c;
-    --transport: #b9bfb0;
-    --other: #c4bcb0;
+    --weekend: #161e1d;
+    --stay: #b9c4d6;
+    --winery: #dcaea6;
+    --cocktails: #a3cdd3;
+    --food: #e0b895;
+    --sight: #b3d2a8;
+    --activity: #b3d2a8;
+    --transport: #bcc4c2;
+    --other: #c6c3bb;
   }
 }
 
 @layer base {
+  .font-serif {
+    font-weight: 650;
+    letter-spacing: -0.015em;
+  }
   body {
     @apply bg-ground font-sans text-ink antialiased;
     -webkit-text-size-adjust: 100%;
@@ -340,6 +347,32 @@
   border-radius: 0.5rem;
   background-color: color-mix(in srgb, var(--accent) 12%, transparent);
 }
+/* One day of the whole-trip view: its number, then its plans as small bars. */
+.trip-cell {
+  display: flex;
+  min-height: 6.5rem;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  border-left: 1px solid var(--line);
+  padding: 0 1px 0.375rem;
+}
+.trip-cell:first-child {
+  border-left: 0;
+}
+.trip-chip {
+  display: flex;
+  min-height: 1.625rem;
+  min-width: 0;
+  align-items: center;
+  gap: 0.2rem;
+  border-radius: 0.375rem;
+  padding-inline: 0.2rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.1;
+  text-align: left;
+}
 /* Someone's own calendar: plainly not a plan, and not editable here. */
 .busy {
   border: 1px dotted var(--muted);
@@ -348,6 +381,34 @@
 }
 .slots {
   background: repeating-linear-gradient(var(--line) 0 1px, transparent 1px 48px);
+}
+/* Saturday and Sunday read as one block, and days outside the trip step back. */
+[data-weekend]:not([aria-pressed='true']) {
+  background-color: var(--weekend);
+}
+[data-outside] {
+  opacity: 0.5;
+}
+.day-head[aria-pressed='true'] {
+  box-shadow: inset 0 -2.5px 0 var(--accent);
+}
+/* A plan on the calendar can be held and carried, so the phone must not offer to select or copy it. */
+.grid-plan {
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.grid-plan[data-lifted] {
+  z-index: 5;
+  box-shadow: 0 10px 24px rgb(10 25 25 / 0.28);
+  scale: 1.03;
+  rotate: -0.8deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .grid-plan {
+    transition: box-shadow 0.15s, scale 0.15s, rotate 0.15s;
+  }
 }
 
 /* A choice that reads as words until it is tapped. */

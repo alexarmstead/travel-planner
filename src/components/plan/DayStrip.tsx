@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { Planner } from '../../hooks/usePlanner'
-import { dayNumber, formatDay, formatShortWeekday } from '../../lib/dates'
+import { dayNumber, formatDay, formatShortWeekday, isWeekend } from '../../lib/dates'
 import { itemCategory, itemsOnDay } from '../../lib/items'
 
 const DOTS = 4
@@ -18,7 +18,7 @@ export function DayStrip({ plan }: { plan: Planner }) {
     <div ref={strip} role="group" aria-label="Days" className="relative flex shrink-0 gap-0.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none]">
       <button className={`${chip} font-medium`} aria-pressed={!day} onClick={() => pickDay('')}>All</button>
       {days.map((d) => (
-        <button key={d} className={chip} aria-label={formatDay(d)} data-drop-day={d} aria-pressed={d === day} onClick={() => pickDay(d)}>
+        <button key={d} className={chip} aria-label={formatDay(d)} data-drop-day={d} data-weekend={isWeekend(d) || undefined} aria-pressed={d === day} onClick={() => pickDay(d)}>
           <span className="text-xs opacity-80">{formatShortWeekday(d)}</span>
           <span className={`font-serif text-xl leading-6 tabular-nums ${d === today ? 'underline decoration-2 underline-offset-3' : ''}`}>{dayNumber(d)}</span>
           <span className="flex h-1.5 gap-0.5" aria-hidden>

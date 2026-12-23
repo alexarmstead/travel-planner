@@ -5,7 +5,7 @@ import type { Planner, Tab } from '../../hooks/usePlanner'
 import type { View } from '../../lib/grid'
 import type { StatusFilter } from '../../lib/types'
 
-const views: Record<View, string> = { day: 'Day', '3day': '3-day', week: 'Week', agenda: 'Agenda' }
+const views: Record<View, string> = { day: 'Day', '3day': '3-day', week: 'Week', trip: 'Whole trip', agenda: 'Agenda' }
 const statuses: Record<StatusFilter, string> = { all: 'All plans', locked: 'Locked in', tentative: 'Tentative' }
 
 /** One row above the plan: how to look at it, which plans to show, and the places still waiting for a day. */

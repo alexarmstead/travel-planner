@@ -28,6 +28,15 @@ export function moveStart(start: string, end: string, newStart: string) {
   return { startDate: newStart, endDate: addDays(newStart, daysBetween(start, end)) }
 }
 
+/** Monday is 0 and Sunday 6, so a week keeps its weekend together at the end. */
+export const weekdayIndex = (iso: string) => (new Date(toMs(iso)).getUTCDay() + 6) % 7
+export const isWeekend = (iso: string) => weekdayIndex(iso) >= 5
+/** The Monday to Sunday around a day. */
+export function weekOf(iso: string): string[] {
+  const monday = addDays(iso, -weekdayIndex(iso))
+  return tripDays(monday, addDays(monday, 6))
+}
+
 export function todayIso(now = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`

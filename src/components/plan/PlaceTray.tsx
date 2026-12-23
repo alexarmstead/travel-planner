@@ -16,7 +16,7 @@ export function PlaceTray({ plan }: { plan: Planner }) {
           className="chip"
           data-cat={place.category}
           disabled={plan.offline}
-          onPointerDown={(e) => start(e, place)}
+          onPointerDown={(e) => start(e, place.name, (day, time) => plan.dropPlace(place, day, time))}
           onContextMenu={(e) => e.preventDefault()}
           onClick={() => ignoreClick() || plan.schedule(place)}
         >

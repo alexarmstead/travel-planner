@@ -1,16 +1,36 @@
 import { describe, expect, it } from 'vitest'
-import { tripDays } from './dates'
-import { layoutBars, layoutBlocks, resizeItem, visibleDays } from './grid'
+import { tripDays, weekdayIndex } from './dates'
+import { layoutBars, layoutBlocks, resizeItem, tripWeeks, visibleDays } from './grid'
 import { testItem, when } from './testItems'
 
 const days = tripDays('2030-01-01', '2030-01-18')
 
 it('picks the days for each view', () => {
   expect(visibleDays(days, days[9], 'day')).toEqual([days[9]])
-  expect(visibleDays(days, days[9], 'week')).toEqual(days.slice(7, 14))
-  expect(visibleDays(days, days[17], 'week')).toEqual(days.slice(14))
-  expect(visibleDays(days, days[17], '3day')).toEqual(days.slice(15))
   expect(visibleDays(days, days[17], 'agenda')).toEqual(days)
+  expect(visibleDays(days, days[17], 'trip')).toEqual(days)
+})
+
+it('shows a week from Monday to Sunday, whatever day the trip starts', () => {
+  // The trip starts on Tuesday, January 1, 2030.
+  expect(visibleDays(days, days[0], 'week')).toEqual(tripDays('2029-12-31', '2030-01-06'))
+  expect(visibleDays(days, days[9], 'week')).toEqual(tripDays('2030-01-07', '2030-01-13'))
+  expect(weekdayIndex(visibleDays(days, days[9], 'week')[5])).toBe(5)
+})
+
+it('keeps Saturday and Sunday together in three days', () => {
+  // Thursday would end on Saturday, so it starts a day earlier.
+  expect(visibleDays(days, '2030-01-03', '3day')).toEqual(tripDays('2030-01-02', '2030-01-04'))
+  expect(visibleDays(days, '2030-01-04', '3day')).toEqual(tripDays('2030-01-04', '2030-01-06'))
+  expect(visibleDays(days, '2030-01-06', '3day')).toEqual(tripDays('2030-01-05', '2030-01-07'))
+  expect(visibleDays(days, days[17], '3day')).toEqual(days.slice(15))
+})
+
+it('lays the whole trip out in weeks', () => {
+  const weeks = tripWeeks(days)
+  expect(weeks).toHaveLength(3)
+  expect(weeks[0][0]).toBe('2029-12-31')
+  expect(weeks[2][6]).toBe('2030-01-20')
 })
 
 it('stacks bars only where they overlap and clips them to the view', () => {

@@ -1,18 +1,31 @@
-import { addDays, daysBetween } from './dates'
+import { addDays, daysBetween, weekdayIndex, weekOf } from './dates'
 import { itemDays } from './items'
 import { shiftWhen, toMinutes } from './times'
 import type { Item, When } from './types'
 
-export type View = 'day' | '3day' | 'week' | 'agenda'
-const viewLength = { day: 1, '3day': 3, week: 7 }
+export type View = 'day' | '3day' | 'week' | 'trip' | 'agenda'
 
-/** The days a view shows around the focused day. Weeks count from the first day of the trip. */
+/**
+ * The days a view shows around the focused day. A week is Monday to Sunday, whatever day the trip starts,
+ * and three days never show a Saturday without its Sunday when they can help it.
+ */
 export function visibleDays(days: string[], focus: string, view: View): string[] {
-  if (view === 'agenda') return days
-  const size = viewLength[view]
+  if (view === 'agenda' || view === 'trip') return days
+  if (view === 'week') return weekOf(focus || days[0])
   const at = Math.max(0, days.indexOf(focus))
-  const from = view === 'week' ? at - (at % 7) : Math.max(0, Math.min(at, days.length - size))
-  return days.slice(from, from + size)
+  if (view === 'day') return days.slice(at, at + 1)
+  let from = Math.max(0, Math.min(at, days.length - 3))
+  const splitsAfter = weekdayIndex(days[Math.min(from + 2, days.length - 1)]) === 5 && days[from + 3] !== undefined
+  const splitsBefore = weekdayIndex(days[from]) === 6 && from > 0 && weekdayIndex(days[from - 1]) === 5
+  if ((splitsAfter || splitsBefore) && from > 0) from -= 1
+  return days.slice(from, from + 3)
+}
+
+/** The Monday-to-Sunday weeks that cover every day of the trip. */
+export function tripWeeks(days: string[]): string[][] {
+  const weeks: string[][] = []
+  for (let day = weekOf(days[0])[0]; day <= days[days.length - 1]; day = addDays(day, 7)) weeks.push(weekOf(day))
+  return weeks
 }
 
 /** Stays, and anything that ends on a later day, run along the top. */

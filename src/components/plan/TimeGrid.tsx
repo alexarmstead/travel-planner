@@ -1,6 +1,6 @@
 import { useEffect, useRef, type MouseEvent } from 'react'
 import type { Planner } from '../../hooks/usePlanner'
-import { dayNumber, formatDay, formatShortWeekday } from '../../lib/dates'
+import { dayNumber, formatDay, formatShortWeekday, isWeekend } from '../../lib/dates'
 import { isBar, layoutBars, layoutBlocks, visibleDays } from '../../lib/grid'
 import { formatTime, toMinutes, toTime } from '../../lib/times'
 import { busyText } from './BusyRows'
@@ -8,11 +8,14 @@ import { GridItem } from './GridItem'
 import { TravelTag } from './TravelTag'
 import { HOUR_PX, LABEL_PX, useGridDrag } from './useGridDrag'
 
-/** The Day, 3-day and Week views. */
+/** The Day, 3-day and Week views. A week is Monday to Sunday, with the weekend shaded as one. */
 export function TimeGrid({ plan }: { plan: Planner }) {
   const scroller = useRef<HTMLDivElement>(null)
   const days = visibleDays(plan.days, plan.focusDay, plan.view)
-  const { shown, start, ignoreClick } = useGridDrag(plan, days, scroller)
+  const { shown, start, lifted, ignoreClick } = useGridDrag(plan, days, scroller)
+  /** A week runs Monday to Sunday, so it can show days on which the trip has not begun or is over. */
+  const outside = (day: string) => !plan.days.includes(day)
+  const weekend = (day: string) => (isWeekend(day) && days.length > 1) || undefined
   const bars = layoutBars(shown, days)
   const blocks = days.map((day) => layoutBlocks(shown, day))
   const anyTime = days.map((day) => shown.filter((i) => !isBar(i) && !i.start.time && i.start.date === day))
@@ -31,7 +34,7 @@ export function TimeGrid({ plan }: { plan: Planner }) {
     const minutes = ((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR_PX) * 60
     plan.openAdd({ date, time: toTime(Math.min(1410, Math.floor(minutes / 30) * 30)) })
   }
-  const props = { plan, onDrag: start, ignoreClick }
+  const props = { plan, onDrag: start, ignoreClick, lifted }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col select-none">
@@ -40,10 +43,14 @@ export function TimeGrid({ plan }: { plan: Planner }) {
         {days.length > 1 && days.map((day, i) => (
           <button
             key={day}
-            className={`row-start-1 flex min-h-11 flex-col items-center justify-center rounded-lg leading-tight ${day === plan.day ? 'bg-line/60 font-semibold' : ''} ${day === plan.today ? 'text-accent' : ''}`}
+            className={`day-head row-start-1 flex min-h-11 flex-col items-center justify-center leading-tight ${day === plan.day ? 'font-semibold' : ''} ${day === plan.today ? 'text-accent' : ''}`}
             style={{ gridColumn: i + 2 }}
             aria-label={formatDay(day)}
+            aria-pressed={day === plan.day}
             data-day={day}
+            data-weekend={weekend(day)}
+            data-outside={outside(day) || undefined}
+            disabled={outside(day)}
             onClick={() => plan.pickDay(day === plan.day ? '' : day)}
           >
             <span className="text-xs">{formatShortWeekday(day)}</span>
@@ -61,6 +68,7 @@ export function TimeGrid({ plan }: { plan: Planner }) {
             key={day}
             className="min-h-8 min-w-0 space-y-0.5 border-l border-line px-px pb-1"
             data-drop-day={day}
+            data-weekend={weekend(day)}
             style={{ gridColumn: i + 2, gridRow: anyRow }}
             onClick={(e) => e.target === e.currentTarget && !plan.offline && !ignoreClick() && plan.openAdd({ date: day })}
           >
@@ -82,7 +90,7 @@ export function TimeGrid({ plan }: { plan: Planner }) {
             ))}
           </div>
           {days.map((day, i) => (
-            <div key={day} data-slots={day} className="slots relative min-w-0 border-l border-line" onClick={(e) => addAt(e, day)}>
+            <div key={day} data-slots={day} data-weekend={weekend(day)} data-outside={outside(day) || undefined} className="slots relative min-w-0 border-l border-line" onClick={(e) => addAt(e, day)}>
               {plan.busyOn(day).filter((b) => b.time).map((b) => {
                 const top = toMinutes(b.time)
                 const length = Math.max(30, (b.endTime ? toMinutes(b.endTime) : top + 60) - top)

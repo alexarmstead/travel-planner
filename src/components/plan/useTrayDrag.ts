@@ -1,18 +1,21 @@
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import type { Planner } from '../../hooks/usePlanner'
 import { toTime } from '../../lib/times'
-import type { Place } from '../../lib/types'
 import { HOUR_PX } from './useGridDrag'
 
 const HOLD_MS = 280
 const TARGETS = '[data-slots],[data-drop-day],[data-day]'
 
+/** What a drop does with the day it landed on, and the time when it landed on the clock. */
+export type Drop = (day: string, time: string) => void
+
 /**
- * Drags a saved place onto a day: any day in the strip, a day of the agenda, or a time in the grid.
- * A mouse drags at once. A finger must rest first, so that swiping still scrolls the row.
+ * Drags something onto a day: any day in the strip, a day of the agenda or of the whole trip, or a time in the grid.
+ * A saved place lands as a new plan, and a plan moves. A mouse drags at once. A finger must rest first, so that
+ * swiping still scrolls.
  */
-export function useTrayDrag(plan: Planner) {
-  const box = useRef<HTMLDivElement>(null)
+export function useTrayDrag<Box extends HTMLElement = HTMLDivElement>(plan: Planner) {
+  const box = useRef<Box>(null)
   const dragging = useRef(false)
   const justDragged = useRef(false)
   const latest = useRef(plan)
@@ -26,7 +29,7 @@ export function useTrayDrag(plan: Planner) {
     return () => row?.removeEventListener('touchmove', hold)
   })
 
-  const start = (e: ReactPointerEvent, place: Place) => {
+  const start = (e: ReactPointerEvent, label: string, drop: Drop) => {
     const touch = e.pointerType !== 'mouse'
     if (latest.current.offline || (!touch && e.button !== 0)) return
     const from = { x: e.clientX, y: e.clientY }
@@ -57,7 +60,7 @@ export function useTrayDrag(plan: Planner) {
       dragging.current = true
       ghost = document.body.appendChild(document.createElement('div'))
       ghost.className = 'drag-ghost'
-      ghost.textContent = place.name
+      ghost.textContent = label
       latest.current.setDragging(true)
       scroller = window.setInterval(scrollAtEdges, 16)
       paint()
@@ -72,13 +75,13 @@ export function useTrayDrag(plan: Planner) {
       if (!dragging.current && !touch && far > 5) begin()
       paint()
     }
-    const end = (drop: boolean) => {
+    const end = (landed: boolean) => {
       clearTimeout(timer)
       clearInterval(scroller)
       removeEventListener('pointermove', onMove)
       removeEventListener('pointerup', onUp)
       removeEventListener('pointercancel', onCancel)
-      const on = drop && dragging.current ? target() : undefined
+      const on = landed && dragging.current ? target() : undefined
       ghost?.remove()
       over?.removeAttribute('data-drop-over')
       if (!dragging.current) return
@@ -90,7 +93,7 @@ export function useTrayDrag(plan: Planner) {
       const slots = on.getAttribute('data-slots')
       const minutes = ((at.y - on.getBoundingClientRect().top) / HOUR_PX) * 60
       const time = slots ? toTime(Math.min(1410, Math.max(0, Math.floor(minutes / 30) * 30))) : ''
-      latest.current.dropPlace(place, slots ?? on.getAttribute('data-drop-day') ?? on.getAttribute('data-day')!, time)
+      drop(slots ?? on.getAttribute('data-drop-day') ?? on.getAttribute('data-day')!, time)
     }
     const onUp = () => end(true)
     const onCancel = () => end(false)

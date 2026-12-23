@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, type PointerEvent, type ReactNode } from 'react'
 import type { Planner } from '../../hooks/usePlanner'
 import { costSum } from '../../lib/costs'
 import { daysBetween, formatDay } from '../../lib/dates'
@@ -14,13 +14,23 @@ import { DayRoute } from './DayRoute'
 import { LockButton } from './LockButton'
 import { TravelRow } from './TravelRow'
 import { useScrollToSelected } from './useScrollToSelected'
+import { useTrayDrag, type Drop } from './useTrayDrag'
 
 /** Each day as one line of stops. The numbers on the line are the numbers on the map. */
 export function Agenda({ plan, children }: { plan: Planner; children?: ReactNode }) {
   const box = useScrollToSelected(plan.selection)
+  // A plan held and carried to another day's heading, or to a day in the strip above, moves there.
+  const drag = useTrayDrag(plan)
+  const carry: Carry = { start: drag.start, ignoreClick: drag.ignoreClick }
   if (plan.unknown && plan.offline) return <p className="px-4 py-6 text-muted">Connect to the internet to load this trip’s plans.</p>
   return (
-    <div ref={box} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8">
+    <div
+      ref={(el) => {
+        box.current = el
+        drag.box.current = el
+      }}
+      className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8"
+    >
       {children}
       {(plan.day ? [plan.day] : plan.days).map((day) => {
         const items = itemsOnDay(plan.items, day)
@@ -41,7 +51,7 @@ export function Agenda({ plan, children }: { plan: Planner; children?: ReactNode
                 return (
                   <Fragment key={item.id}>
                     {leg && <TravelRow plan={plan} leg={leg} />}
-                    <Row plan={plan} item={item} day={day} />
+                    <Row plan={plan} item={item} day={day} carry={carry} />
                   </Fragment>
                 )
               })}
@@ -54,7 +64,12 @@ export function Agenda({ plan, children }: { plan: Planner; children?: ReactNode
   )
 }
 
-function Row({ plan, item, day }: { plan: Planner; item: Item; day: string }) {
+interface Carry {
+  start: (e: PointerEvent, label: string, drop: Drop) => void
+  ignoreClick: () => boolean
+}
+
+function Row({ plan, item, day, carry }: { plan: Planner; item: Item; day: string; carry: Carry }) {
   const place = plan.placeMap.get(item.placeId)?.name
   const title = plan.titleOf(item)
   const numbers = itemNumbers(item, plan.pins)
@@ -67,8 +82,15 @@ function Row({ plan, item, day }: { plan: Planner; item: Item; day: string }) {
     <li className="stop" data-cat={itemCategory(item.type)}>
       <span className="when">{clock && <><b>{clock}</b> {half}</>}</span>
       <span className="node">{numbers ? <i>{numbers}</i> : <i data-empty />}</span>
-      <div className="plan @container flex min-w-0 flex-1 items-center rounded-xl" data-cat={itemCategory(item.type)} data-status={item.status} data-selected={plan.selection?.itemId === item.id || undefined}>
-        <button className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 pl-3 text-left" onClick={() => plan.openItem(item)}>
+      <div
+        className="plan grid-plan @container flex min-w-0 flex-1 items-center rounded-xl"
+        data-cat={itemCategory(item.type)}
+        data-status={item.status}
+        data-selected={plan.selection?.itemId === item.id || undefined}
+        onContextMenu={(e) => e.preventDefault()}
+        onPointerDown={(e) => plan.offline || (e.target as Element).closest('[data-lock]') || carry.start(e, title, (to) => plan.moveToDay(item, to))}
+      >
+        <button className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 pl-3 text-left" onClick={() => carry.ignoreClick() || plan.openItem(item)}>
           <KindIcon kind={itemCategory(item.type)} className="hidden size-5 opacity-80 @min-[15rem]:block" />
           <span className="min-w-0 flex-1">
             <span className="block leading-snug font-medium break-words">{title}</span>

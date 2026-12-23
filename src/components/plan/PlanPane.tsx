@@ -9,6 +9,7 @@ import { CostsPane } from './CostsPane'
 import { Overview } from './Overview'
 import { PlacesList } from './PlacesList'
 import { TimeGrid } from './TimeGrid'
+import { TripGrid } from './TripGrid'
 
 /** The calendar, the places or the costs, whichever tab is open. */
 export function PlanPane({ plan, finder, shared, assistant }: { plan: Planner; finder: PlaceFinder; shared: Shared; assistant: Assistant }) {
@@ -22,7 +23,7 @@ export function PlanPane({ plan, finder, shared, assistant }: { plan: Planner; f
   return (
     <>
       {arrival}
-      <TimeGrid plan={plan} />
+      {plan.view === 'trip' ? <TripGrid plan={plan} /> : <TimeGrid plan={plan} />}
     </>
   )
 }

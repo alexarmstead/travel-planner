@@ -1,14 +1,14 @@
 import { useMemo, useRef, useState } from 'react'
 import { assistant as assistantStore, items as itemStore, places as placeStore, removeItem, updateOrder } from '../data/records'
 import type { Trip } from '../data/trips'
-import { addDays, formatDay, todayIso } from '../lib/dates'
+import { addDays, daysBetween, formatDay, todayIso } from '../lib/dates'
 import type { View } from '../lib/grid'
 import { blankItem } from '../lib/draft'
 import type { AssistantMemory } from '../lib/memory'
 import { busyOnDay } from '../lib/gcal'
 import { deviceZone, zoneAt } from '../lib/zones'
 import { zoneOnDay } from '../lib/items'
-import { hasTwoPlaces, itemDays, itemsOnDay, itemTitle, matchesStatus, planDays, reorder } from '../lib/items'
+import { hasTwoPlaces, itemDays, itemsOnDay, itemTitle, matchesStatus, moveItem, planDays, reorder } from '../lib/items'
 import { centerOf } from '../lib/near'
 import { findSaved } from '../lib/photon'
 import { clockNow, type SlotContext } from '../lib/slots'
@@ -156,6 +156,14 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove,
     const start = live.current.itemMap.get(id)?.start
     if (start?.date === to.date && start.time === to.time) void updateItem(id, from)
   }
+  /** Moves a plan to another day at the same time of day, and offers Undo. */
+  const moveToDay = (item: Item, date: string) => {
+    const by = daysBetween(item.start.date, date)
+    if (!by) return
+    const change = moveItem(item, by, 0)
+    void updateItem(item.id, change)
+    onDone(`${itemTitle(item, placeMap)} moved to ${formatDay(date)}`, () => moveBack(item.id, { start: item.start, end: item.end }, change.start))
+  }
   const addPlans = (plans: { fields: ItemFields; name: string }[]) => {
     const ids = plans.map(({ fields }, i) => addItem({ ...fields, sortOrder: fields.sortOrder + i }))
     const [{ fields, name }] = plans
@@ -200,6 +208,7 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove,
     addPlans,
     takeBack,
     moveBack,
+    moveToDay,
     withId,
     slotContext,
     /** Asks when to go, with suggested times. A saved airport or station goes straight to the form, which has both ends. */
