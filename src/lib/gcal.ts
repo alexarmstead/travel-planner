@@ -57,6 +57,14 @@ export interface BusyRow {
   endTime: string
 }
 
+const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+
+/** Leaves out events that only repeat something already planned that day: "Stay at Hill Hotel" beside the Hill Hotel stay. */
+export function withoutPlanned<T extends { title: string }>(rows: T[], planned: string[]): T[] {
+  const names = planned.map(plain).filter((name) => name.length > 3)
+  return rows.filter((row) => !names.some((name) => ` ${plain(row.title)} `.includes(` ${name} `)))
+}
+
 /** The events to show on a day, in the zone people are in that day. */
 export function busyOnDay(people: (BusyFields & { id: string })[], day: string, tz: string): BusyRow[] {
   return people.flatMap(({ id, name, events }) =>

@@ -8,7 +8,7 @@ import { NextUp } from './NextUp'
 import { PlanPane } from './PlanPane'
 import { SearchBox } from './SearchBox'
 import { SearchResults } from './SearchResults'
-import { PlanBar, Tabs } from './Toolbar'
+import { PlanBar, showingOnly, Tabs } from './Toolbar'
 import { WaitingPlaces } from './WaitingPlaces'
 
 const SAVED = 'divider'
@@ -52,7 +52,7 @@ export function WideLayout({ plan, map, finder, shared, assistant, searchInput }
         <a href="#/trips" aria-label="All trips" className="btn btn-quiet w-11 px-0"><Icon name="back" /></a>
         <div className="min-w-0 flex-1">
           <h1 className="truncate font-serif text-2xl leading-tight">{plan.trip.name || 'Untitled trip'}</h1>
-          <p className="truncate text-sm text-muted">{[soon, formatRange(plan.trip.startDate, plan.trip.endDate)].filter(Boolean).join(', ')}{plan.viewer && ' · View only'}</p>
+          <p className="truncate text-sm text-muted">{[soon, formatRange(plan.trip.startDate, plan.trip.endDate)].filter(Boolean).join(', ')}{plan.viewer && ' · View only'}{showingOnly(plan) && ` · ${showingOnly(plan)}`}</p>
         </div>
         <div className="flex w-1/2 max-w-xl"><SearchBox finder={finder} offline={plan.offline} input={searchInput} /></div>
         <button className="btn btn-quiet px-3" onClick={() => plan.setSheet({ kind: 'trip' })}>Details</button>

@@ -8,6 +8,7 @@ import { EditPlace, NewPlace } from './PlaceSheets'
 import { ScheduleSheet } from './ScheduleSheet'
 import { TableSheet } from './TableSheet'
 import { ToBookSheet } from './ToBookSheet'
+import { ShowChoice } from './Toolbar'
 import { TravelSheet } from './TravelSheet'
 
 interface Props {
@@ -24,7 +25,7 @@ export function Sheets({ plan, email, onDelete, onError }: Props) {
   const onClose = () => plan.setSheet((open) => (open === sheet ? undefined : open))
   switch (sheet?.kind) {
     case 'trip':
-      return <TripDetails trip={plan.trip} email={email} offline={plan.offline} onClose={onClose} onDelete={onDelete} onError={onError} />
+      return <TripDetails show={<ShowChoice plan={plan} />} trip={plan.trip} email={email} offline={plan.offline} onClose={onClose} onDelete={onDelete} onError={onError} />
     case 'toBook':
       return <ToBookSheet plan={plan} onClose={onClose} />
     case 'arrange':

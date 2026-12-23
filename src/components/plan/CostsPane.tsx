@@ -5,12 +5,14 @@ import { daysBetween, formatDay, formatRange } from '../../lib/dates'
 import { formatMoney } from '../../lib/money'
 import type { Cost } from '../../lib/types'
 import { LockIcon } from '../Icons'
+import { useToBook } from './ToBookSheet'
 import { ShowChoice } from './Toolbar'
 
 const sumOf = (costs: Cost[], value: (cost: Cost) => number) => costs.reduce((sum, cost) => sum + value(cost), 0)
 
 export function CostsPane({ plan }: { plan: Planner }) {
   const { costs, itemMap, status, today } = plan
+  const toBook = useToBook(plan)
   if (!plan.costsLoaded) return null
   if (plan.unknown && plan.offline) return <p className="px-4 py-6 text-muted">Connect to the internet to load this trip’s costs.</p>
   const shown = costsWith(costs, itemMap, status)
@@ -33,7 +35,10 @@ export function CostsPane({ plan }: { plan: Planner }) {
         <Figure label="Tentative" costs={costsWith(costs, itemMap, 'tentative')} />
         <Figure label="Combined" costs={costs} />
       </dl>
-      <div className="pb-2"><ShowChoice plan={plan} /></div>
+      <div className="flex flex-wrap items-center gap-2 pb-2">
+        <ShowChoice plan={plan} />
+        {toBook.length > 0 && <button className="chip ml-auto pl-3.5 font-medium text-accent" onClick={() => plan.setSheet({ kind: 'toBook' })}>{toBook.length} to book</button>}
+      </div>
       <dl className="grid grid-cols-2 gap-3 border-y border-line py-3">
         <Amount label="Paid so far" cents={sumOf(shown, paidOn)} />
         <Amount label="Balance due" cents={sumOf(shown, balanceOf)} />

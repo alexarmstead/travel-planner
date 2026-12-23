@@ -56,8 +56,8 @@ Phase 4 is built, changed from the spec at the owner's word (the Dec 23 notes fu
 - Google's rules, checked Dec 2026: its content is never saved (only `googleId`), always has "Google Maps" beside it, and
   may not share the screen with another company's map, so `Sheet` hides ours while any shows. Never show Google hours or
   ratings in the agenda, the assistant or the map. AI summaries keep their disclosure and links, photos their author.
-- The agenda is one line of stops with the numbers of the map's pins. `PlanBar` holds the view and the filter;
-  `NextUp` shows what is next today and when to leave. Directions and whole-day routes open in Google Maps.
+- The agenda is one line of stops with the numbers of the map's pins. `PlanBar` holds the view;
+  `NextUp` shows what is next today and when to leave. Directions open in Google Maps; whole-day routes are on the Overview.
 - `askNew` in `src/data/worker.ts` is for Worker paths that may not be pasted in yet: a 404 means an older Worker, and
   the app must do without. `/read` reads web pages and, with Workers AI, pasted text. Optional `GOOGLE_EMBED_KEY`: a
   separate browser key for the Maps Embed API only, which shows Google's own map of a place.
@@ -80,9 +80,8 @@ The Dec 23, 2026 redesign, on top of all that:
 - The whole-trip view (`TripGrid`, view `trip`) lays the trip out in weeks. Plans there, in the agenda and in the time grid
   can be carried to another day: a mouse drags at once, a finger must rest first (`useTrayDrag` for days, `useGridDrag`
   for the clock; both stop the page scrolling once something is held). Every such move offers Undo (`moveToDay`).
-- `tripBases` in `src/lib/nights.ts` groups the nights by hotel; `NightsStrip` shows them above the agenda and the
-  whole-trip view (the clock views already run stays along their top). "N to book" in the tray row opens `ToBookSheet`:
-  the checks about hotels, reservations, flights and payments. Costs show a figure per night.
+- "N to book" on the Costs tab opens `ToBookSheet`: the checks about hotels, reservations, flights and payments.
+  Costs show a figure per night.
 - `ArrangeSheet` fits every saved place without a day around what is planned, with `fallbackPicks`, on the device and
   without the assistant. It is reached from the tray row, from the places beside the calendar, and after a pasted list.
 - A pasted list of names, one to a line (`listLines`), is looked up line by line and saved (`ListAdd`).
@@ -95,6 +94,11 @@ The Dec 23, 2026 redesign, on top of all that:
   only hides them: the rules cannot hold back one field of a plan.
 - A new trip asks where, then when (`NewTrip`); an empty trip shows `StartCard`.
 - A bare hour is read as people mean it ("Spa Friday 7" is the evening, "Saturday night 12" the first minute of Sunday).
+
+The Dec 23 simplification of the Plan tab, at the owner's word: a hotel shows only as its card on the line (no row of
+nights above); a Google Calendar event that repeats a plan of the day is left out (`withoutPlanned`); the day strip has no
+dots; a day's heading has no buttons (the round + adds to the picked day); the locked-in/tentative filter lives in the trip
+details and on Costs, and the header says "Tentative only" while one is on. Do not add controls back to this screen unasked.
 
 "Save to Trips": an iPhone shortcut posts a shared Google Maps link and a personal key to the
 Worker's `/save`. It waits in the Worker's D1 database (binding `DB`) until `useShared` collects

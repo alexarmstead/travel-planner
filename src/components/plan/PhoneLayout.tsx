@@ -8,7 +8,7 @@ import { PhoneSheet, type Snap } from './PhoneSheet'
 import { PlanPane } from './PlanPane'
 import { SearchBox } from './SearchBox'
 import { SearchResults } from './SearchResults'
-import { PlanBar, Tabs } from './Toolbar'
+import { PlanBar, showingOnly, Tabs } from './Toolbar'
 
 const PEEK_PX = 124
 const HALF_MIN_PX = 320
@@ -73,7 +73,7 @@ export function PhoneLayout({ plan, map, finder, shared, assistant, searchInput 
             <div className="flex items-center gap-2 pr-3 pb-1.5 pl-4">
               <div className="min-w-0 flex-1">
                 <h1 className="truncate font-serif text-2xl leading-tight">{plan.trip.name || 'Untitled trip'}</h1>
-                {(soon || plan.viewer) && <p className="text-sm leading-tight text-muted">{[soon, plan.viewer && 'View only'].filter(Boolean).join(' · ')}</p>}
+                {(soon || plan.viewer || showingOnly(plan)) && <p className="text-sm leading-tight text-muted">{[soon, plan.viewer && 'View only', showingOnly(plan)].filter(Boolean).join(' · ')}</p>}
               </div>
               <button className="btn btn-quiet w-11 px-0" aria-label="Details" onClick={() => plan.setSheet({ kind: 'trip' })}><Icon name="more" /></button>
               {!plan.viewer && <button className="btn btn-primary w-11 rounded-full px-0" aria-label={plan.addNew.label} disabled={plan.offline} onClick={plan.addNew.open}><Icon name="plus" /></button>}

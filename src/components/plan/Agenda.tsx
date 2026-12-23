@@ -8,9 +8,8 @@ import { itemNumbers } from '../../lib/pins'
 import { formatTime } from '../../lib/times'
 import type { Item } from '../../lib/types'
 import { formatLength, lengthMinutes } from '../../lib/zones'
-import { Icon, KindIcon } from '../Icons'
+import { KindIcon } from '../Icons'
 import { BusyRows } from './BusyRows'
-import { DayRoute } from './DayRoute'
 import { LockButton } from './LockButton'
 import { TravelRow } from './TravelRow'
 import { useScrollToSelected } from './useScrollToSelected'
@@ -37,12 +36,8 @@ export function Agenda({ plan, children }: { plan: Planner; children?: ReactNode
         const legs = plan.travel.legsOn(day)
         return (
           <section key={day} data-day={day} className="pb-3">
-            <div className="sticky top-0 z-10 flex items-center bg-ground">
+            <div className="sticky top-0 z-10 flex min-h-11 items-center bg-ground">
               <h2 className={`flex-1 font-serif text-xl ${day === plan.today ? 'text-accent' : ''}`}>{formatDay(day)}</h2>
-              <DayRoute plan={plan} day={day} />
-              <button className="btn btn-quiet -mr-2.5 w-11 px-0" aria-label={`Add to ${formatDay(day)}`} disabled={plan.offline} onClick={() => plan.openAdd({ date: day })}>
-                <Icon name="plus" />
-              </button>
             </div>
             <BusyRows plan={plan} day={day} />
             <ul className="route">

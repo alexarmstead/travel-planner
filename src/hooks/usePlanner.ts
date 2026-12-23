@@ -5,7 +5,7 @@ import { addDays, daysBetween, formatDay, todayIso } from '../lib/dates'
 import type { View } from '../lib/grid'
 import { blankItem } from '../lib/draft'
 import type { AssistantMemory } from '../lib/memory'
-import { busyOnDay } from '../lib/gcal'
+import { busyOnDay, withoutPlanned } from '../lib/gcal'
 import { deviceZone, zoneAt } from '../lib/zones'
 import { zoneOnDay } from '../lib/items'
 import { hasTwoPlaces, itemDays, itemsOnDay, itemTitle, matchesStatus, moveItem, planDays, reorder } from '../lib/items'
@@ -99,7 +99,10 @@ export function usePlanner({ trip, offline: disconnected, viewer = false, hidden
 
   const google = useGoogleSync({ trip, items: records.items, placeMap, busy: records.busy, ready: records.loaded && !records.unknown, offline })
   /** Each person's own Google Calendar events on a day. */
-  const busyOn = (d: string) => busyOnDay(records.busy, d, zoneOnDay(records.items, d, deviceZone()))
+  const busyOn = (d: string) => {
+    const planned = itemsOnDay(records.items, d).flatMap((i) => [itemTitle(i, placeMap), placeMap.get(i.placeId)?.name ?? ''])
+    return withoutPlanned(busyOnDay(records.busy, d, zoneOnDay(records.items, d, deviceZone())), planned)
+  }
 
   const tripCenter = useMemo(() => centerOf(records.places), [records.places])
   const area = useTripArea(trip.name, records.loaded && !tripCenter && !offline)

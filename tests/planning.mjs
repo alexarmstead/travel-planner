@@ -171,10 +171,16 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
 
   await iphone.getByLabel('Locked in, City Museum').click()
   await computer.locator('.plan[data-status=locked]', { hasText: 'City Museum' }).waitFor()
-  await computer.getByLabel('Show').selectOption('tentative')
+  const show = async (which) => {
+    await computer.getByRole('button', { name: 'Details' }).click()
+    await sheet(computer).getByLabel('Show').selectOption(which)
+    await sheet(computer).getByRole('button', { name: 'Done' }).click()
+  }
+  await show('tentative')
+  await computer.getByText('Tentative only').waitFor()
   await computer.getByRole('button', { name: '1. City Museum' }).waitFor({ state: 'detached' })
   assert.equal(await computer.locator('.plan').count(), 0)
-  await computer.getByLabel('Show').selectOption('all')
+  await show('all')
   step('one tap locks a plan in, and the filter covers calendar and map')
 
   await search(iphone, 'https://maps.app.goo.gl/pinned')
@@ -274,7 +280,8 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   await onDay(iphone, '2030-03-30', 'City Museum').waitFor()
   step('simultaneous edits to different fields of one plan are both kept')
 
-  await iphone.getByRole('button', { name: 'Add to Fri, Mar 29' }).click()
+  await iphone.getByRole('group', { name: 'Days' }).getByRole('button', { name: 'Fri, Mar 29' }).click()
+  await iphone.getByRole('button', { name: 'Add to the plan' }).click()
   await sheet(iphone).getByRole('button', { name: 'Flight' }).click()
   await sheet(iphone).getByLabel('Flight number').fill('XX 1')
   for (const [label, text] of [['From', 'Los Angeles'], ['To', 'New York']]) {
@@ -286,6 +293,7 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   await sheet(iphone).getByText('5h 15m').waitFor()
   await sheet(iphone).getByRole('button', { name: 'Add', exact: true }).click()
   await onDay(iphone, '2030-03-29', /Until 5:15 PM · 5h 15m/).waitFor()
+  await iphone.getByRole('group', { name: 'Days' }).getByRole('button', { name: 'All' }).click()
   await computer.getByRole('button', { name: '1. Los Angeles Airport' }).waitFor()
   step('flight length comes from the time zones of both airports')
 

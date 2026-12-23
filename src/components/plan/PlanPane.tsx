@@ -6,7 +6,6 @@ import { ArrivalCard } from './ArrivalCard'
 import { AssistantPane } from './AssistantPane'
 import { Agenda } from './Agenda'
 import { CostsPane } from './CostsPane'
-import { NightsStrip } from './NightsStrip'
 import { Overview } from './Overview'
 import { PlacesList } from './PlacesList'
 import { StartCard } from './StartCard'
@@ -25,14 +24,11 @@ export function PlanPane({ plan, finder, shared, assistant }: { plan: Planner; f
       <StartCard plan={plan} />
     </>
   )
-  // The clock views already run each stay along their top, so the nights show where there is no such row.
-  const nights = <div className="px-4"><NightsStrip plan={plan} /></div>
   // In the agenda it scrolls away with the days, which leaves small screens room for the plan.
-  if (plan.view === 'agenda') return <Agenda plan={plan}><div className="-mx-4">{arrival}{!plan.day && nights}</div></Agenda>
+  if (plan.view === 'agenda') return <Agenda plan={plan}><div className="-mx-4">{arrival}</div></Agenda>
   return (
     <>
       {arrival}
-      {plan.view === 'trip' && nights}
       {plan.view === 'trip' ? <TripGrid plan={plan} /> : <TimeGrid plan={plan} />}
     </>
   )

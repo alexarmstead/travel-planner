@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { buildBackup, readBackup } from './backup'
 import { blankCost } from './costs'
-import { busyOnDay, toEvents } from './gcal'
+import { busyOnDay, toEvents, withoutPlanned } from './gcal'
 import { buildIcs } from './ics'
 import { costsTable, flightsTable, hotelsTable, toTsv } from './tables'
 import { testItem, testPlace, when } from './testItems'
@@ -71,4 +71,9 @@ it('shows a person’s own events on the right day in the trip’s zone', () => 
   expect(busyOnDay(people, '2030-01-02', 'America/Los_Angeles').map((r) => [r.title, r.time, r.endTime])).toEqual([['Leave', '', ''], ['Call', '18:00', '19:00']])
   expect(busyOnDay(people, '2030-01-03', 'America/Los_Angeles').map((r) => r.title)).toEqual(['Leave'])
   expect(busyOnDay(people, '2030-01-03', 'UTC').map((r) => r.time)).toEqual(['', '02:00'])
+})
+
+it('a calendar event that repeats a plan of the day is left out', () => {
+  const rows = [{ title: 'Stay at Hill Hotel' }, { title: 'Dentist' }, { title: 'Spare day' }]
+  expect(withoutPlanned(rows, ['Hill Hotel', '', 'Spa']).map((r) => r.title)).toEqual(['Dentist', 'Spare day'])
 })

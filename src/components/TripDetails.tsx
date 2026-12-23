@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { isViewer, updateTrip, type Trip, type TripFields } from '../data/trips'
 import { moveStart } from '../lib/dates'
 import { parseNames } from '../lib/people'
@@ -6,6 +7,8 @@ import { Members } from './Members'
 import { Sheet } from './Sheet'
 
 interface Props {
+  /** Which plans to show, chosen here instead of on the plan. */
+  show?: ReactNode
   trip: Trip
   email: string
   offline: boolean
@@ -14,7 +17,7 @@ interface Props {
   onError: (error: unknown) => void
 }
 
-export function TripDetails({ trip, email, offline: disconnected, onClose, onDelete, onError }: Props) {
+export function TripDetails({ show, trip, email, offline: disconnected, onClose, onDelete, onError }: Props) {
   // Someone who may only look reads these, and changes none.
   const viewer = isViewer(trip, email)
   const offline = disconnected || viewer
@@ -22,6 +25,7 @@ export function TripDetails({ trip, email, offline: disconnected, onClose, onDel
   return (
     <Sheet title="Trip details" closeLabel="Done" onClose={onClose}>
       <div className="space-y-4">
+        {show}
         <TextField label="Name" value={trip.name} disabled={offline} onSave={(name) => save({ name })} />
         <div className="grid grid-cols-2 gap-3">
           <DateField
