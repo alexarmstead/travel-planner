@@ -10,14 +10,17 @@ const FIRST = 5
 const icons: Partial<Record<CheckKind, IconName>> = { payment: 'coins', overlap: 'clock', tight: 'clock', empty: 'calendar', unplaced: 'bookmark' }
 
 /** What the trip still needs, each a tap away from where it is put right. */
-export function WorthALook({ plan, checks }: { plan: Planner; checks: Check[] }) {
-  const [all, setAll] = useState(false)
+export function WorthALook({ plan, checks, all: everything = false }: { plan: Planner; checks: Check[]; all?: boolean }) {
+  const [all, setAll] = useState(everything)
   const open = (check: Check) => {
     const item = plan.itemMap.get(check.itemId ?? '')
     if (item) return plan.openItem(item)
     if (check.costId) return plan.setSheet({ kind: 'cost', id: check.costId })
+    if (check.kind === 'hotel' && check.date && !plan.offline) return plan.newItem({ date: check.date, type: 'stay' })
     if (check.action === 'day' && check.date) plan.pickDay(check.date)
     plan.setTab(check.action === 'places' ? 'places' : 'plan')
+    // From the list of what is left to book, the list has done its work.
+    plan.setSheet((open) => (open?.kind === 'toBook' ? undefined : open))
   }
   return (
     <>

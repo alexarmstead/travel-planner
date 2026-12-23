@@ -58,6 +58,9 @@ const tabs: Record<Tab, [string, IconName]> = {
   plan: ['Plan', 'calendar'], places: ['Places', 'bookmark'], assistant: ['Assistant', 'spark'], costs: ['Costs', 'coins'], overview: ['Overview', 'book'],
 }
 
+/** Tabs that hold what is not shown to someone who may only look. */
+const PRIVATE: Tab[] = ['assistant', 'costs']
+
 /** Along the bottom of a phone each tab has its icon; beside a map, words are enough. */
 export function Tabs({ plan, className, icons, onPick, children }: {
   plan: Planner
@@ -68,7 +71,7 @@ export function Tabs({ plan, className, icons, onPick, children }: {
 }) {
   return (
     <div className={className}>
-      {(Object.keys(tabs) as Tab[]).map((tab) => (
+      {(Object.keys(tabs) as Tab[]).filter((tab) => !plan.viewer || !PRIVATE.includes(tab)).map((tab) => (
         <button
           key={tab}
           className={icons ? 'tab' : 'min-h-11 flex-1 shrink-0 border-b-2 border-transparent px-1 font-medium text-muted aria-pressed:border-accent aria-pressed:text-accent @max-[26rem]:px-2 @max-[26rem]:text-sm'}

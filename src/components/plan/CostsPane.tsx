@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Planner } from '../../hooks/usePlanner'
 import { addUp, balanceOf, costStatus, costsWith, costSum, groupCosts, groupNames, isOverdue, listPayments, paidOn, priceMissing } from '../../lib/costs'
-import { formatDay, formatRange } from '../../lib/dates'
+import { daysBetween, formatDay, formatRange } from '../../lib/dates'
 import { formatMoney } from '../../lib/money'
 import type { Cost } from '../../lib/types'
 import { LockIcon } from '../Icons'
@@ -15,6 +15,7 @@ export function CostsPane({ plan }: { plan: Planner }) {
   if (plan.unknown && plan.offline) return <p className="px-4 py-6 text-muted">Connect to the internet to load this trip’s costs.</p>
   const shown = costsWith(costs, itemMap, status)
   const payments = listPayments(shown)
+  const nights = daysBetween(plan.trip.startDate, plan.trip.endDate)
   const missing = priceMissing(plan.items, costs)
   const nameOf = (cost: Cost) => {
     const item = itemMap.get(cost.itemId)
@@ -36,6 +37,8 @@ export function CostsPane({ plan }: { plan: Planner }) {
       <dl className="grid grid-cols-2 gap-3 border-y border-line py-3">
         <Amount label="Paid so far" cents={sumOf(shown, paidOn)} />
         <Amount label="Balance due" cents={sumOf(shown, balanceOf)} />
+        {nights > 0 && <Amount label="Per night" cents={Math.round(addUp(shown).total / nights)} />}
+        {nights > 0 && <Amount label="Per night, each" cents={Math.round(addUp(shown).each / nights)} />}
       </dl>
 
       {payments.length > 0 && (

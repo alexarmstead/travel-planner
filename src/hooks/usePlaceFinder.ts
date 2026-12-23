@@ -19,6 +19,16 @@ export function usePlaceFinder(plan: Planner, near: () => Near | undefined) {
   const results = useMemo(() => mergeResults(findWebLink(text) ? '' : text, plan.places, found), [text, plan.places, found])
   useEffect(() => setPicked(undefined), [text])
   useEffect(() => () => clearTimeout(blur.current), [])
+  // Whichever way a result became a plan, the results have done their work.
+  const planned = plan.allItems.length
+  const before = useRef(planned)
+  useEffect(() => {
+    if (planned > before.current && text) {
+      setText('')
+      setTyping(false)
+    }
+    before.current = planned
+  }, [planned])
 
   const close = () => {
     setText('')

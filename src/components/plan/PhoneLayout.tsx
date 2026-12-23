@@ -4,6 +4,7 @@ import { Icon } from '../Icons'
 import { DayStrip } from './DayStrip'
 import type { LayoutProps } from './layout'
 import { NextUp } from './NextUp'
+import { NightsStrip } from './NightsStrip'
 import { PhoneSheet, type Snap } from './PhoneSheet'
 import { PlanPane } from './PlanPane'
 import { SearchBox } from './SearchBox'
@@ -73,10 +74,10 @@ export function PhoneLayout({ plan, map, finder, shared, assistant, searchInput 
             <div className="flex items-center gap-2 pr-3 pb-1.5 pl-4">
               <div className="min-w-0 flex-1">
                 <h1 className="truncate font-serif text-2xl leading-tight">{plan.trip.name || 'Untitled trip'}</h1>
-                {soon && <p className="text-sm leading-tight text-muted">{soon}</p>}
+                {(soon || plan.viewer) && <p className="text-sm leading-tight text-muted">{[soon, plan.viewer && 'View only'].filter(Boolean).join(' · ')}</p>}
               </div>
               <button className="btn btn-quiet w-11 px-0" aria-label="Details" onClick={() => plan.setSheet({ kind: 'trip' })}><Icon name="more" /></button>
-              <button className="btn btn-primary w-11 rounded-full px-0" aria-label={plan.addNew.label} disabled={plan.offline} onClick={plan.addNew.open}><Icon name="plus" /></button>
+              {!plan.viewer && <button className="btn btn-primary w-11 rounded-full px-0" aria-label={plan.addNew.label} disabled={plan.offline} onClick={plan.addNew.open}><Icon name="plus" /></button>}
             </div>
           }
         >
@@ -85,6 +86,7 @@ export function PhoneLayout({ plan, map, finder, shared, assistant, searchInput 
           ) : (
             <>
               {(plan.tab === 'plan' || plan.tab === 'places') && <DayStrip plan={plan} />}
+              {plan.tab === 'plan' && <NightsStrip plan={plan} />}
               {plan.tab === 'plan' && <NextUp plan={plan} />}
               {plan.tab === 'plan' && <PlanBar plan={plan} />}
               <PlanPane plan={plan} finder={finder} shared={shared} assistant={assistant} />

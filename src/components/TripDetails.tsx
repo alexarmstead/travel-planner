@@ -1,4 +1,4 @@
-import { updateTrip, type Trip, type TripFields } from '../data/trips'
+import { isViewer, updateTrip, type Trip, type TripFields } from '../data/trips'
 import { moveStart } from '../lib/dates'
 import { parseNames } from '../lib/people'
 import { DateField, TextField } from './Fields'
@@ -14,7 +14,10 @@ interface Props {
   onError: (error: unknown) => void
 }
 
-export function TripDetails({ trip, email, offline, onClose, onDelete, onError }: Props) {
+export function TripDetails({ trip, email, offline: disconnected, onClose, onDelete, onError }: Props) {
+  // Someone who may only look reads these, and changes none.
+  const viewer = isViewer(trip, email)
+  const offline = disconnected || viewer
   const save = (changes: Partial<TripFields>) => updateTrip(trip.id, changes).catch(onError)
   return (
     <Sheet title="Trip details" closeLabel="Done" onClose={onClose}>
@@ -42,7 +45,7 @@ export function TripDetails({ trip, email, offline, onClose, onDelete, onError }
           onSave={(text) => save({ travelerNames: parseNames(text) })}
         />
         <TextField label="Notes" multiline value={trip.notes} disabled={offline} onSave={(notes) => save({ notes })} />
-        <Members trip={trip} email={email} offline={offline} onError={onError} />
+        {viewer ? <p className="text-muted">Shared by {trip.ownerEmail} · view only</p> : <Members trip={trip} email={email} offline={offline} onError={onError} />}
         {trip.ownerEmail === email && (
           <button className="btn -ml-4 text-danger" disabled={offline} onClick={onDelete}>
             Delete trip

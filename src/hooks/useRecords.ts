@@ -13,9 +13,13 @@ interface Loaded<T> {
 }
 type Watch<T> = (tripId: string, onData: (records: T[], fromCache: boolean) => void, onError: () => void) => () => void
 
-function useWatched<T>(watch: Watch<T>, tripId: string, onLost: () => void) {
+/** `wanted` is false for what this person may not read: asking would be refused, and a refusal reads as a lost trip. */
+function useWatched<T>(watch: Watch<T>, tripId: string, onLost: () => void, wanted = true) {
   const [loaded, setLoaded] = useState<Loaded<T>>()
-  useEffect(() => watch(tripId, (records, fromCache) => setLoaded({ records, fromCache }), onLost), [watch, tripId, onLost])
+  useEffect(() => {
+    if (wanted) return watch(tripId, (records, fromCache) => setLoaded({ records, fromCache }), onLost)
+    setLoaded({ records: [], fromCache: false })
+  }, [watch, tripId, onLost, wanted])
   return loaded
 }
 
@@ -23,17 +27,18 @@ function useWatched<T>(watch: Watch<T>, tripId: string, onLost: () => void) {
  * Every record of a trip, live. Loading them all is what makes each day readable offline.
  * `onLost` runs when this account can no longer read them: the trip was deleted or is no longer shared.
  */
-export function useRecords(tripId: string, hiddenId: string | undefined, onLost: () => void) {
+export function useRecords(tripId: string, hiddenId: string | undefined, onLost: () => void, viewer = false) {
   const places = useWatched<Place>(placeStore.watch, tripId, onLost)
   const items = useWatched<Item>(itemStore.watch, tripId, onLost)
-  const costs = useWatched<Cost>(costStore.watch, tripId, onLost)
+  const costs = useWatched<Cost>(costStore.watch, tripId, onLost, !viewer)
   const legs = useWatched<RouteFields & { id: string }>(legStore.watch, tripId, onLost)
-  const busy = useWatched<BusyFields & { id: string }>(busyStore.watch, tripId, onLost)
-  const kept = useWatched<AssistantMemory & { id: string }>(assistantStore.watch, tripId, onLost)
+  const busy = useWatched<BusyFields & { id: string }>(busyStore.watch, tripId, onLost, !viewer)
+  const kept = useWatched<AssistantMemory & { id: string }>(assistantStore.watch, tripId, onLost, !viewer)
   const plan = useMemo(() => {
     const shown = <T extends { id: string }>(loaded?: Loaded<T>) => loaded?.records.filter((r) => r.id !== hiddenId) ?? []
     const list = shown(places)
-    const itemList = shown(items)
+    // Booking numbers are for the people who made the bookings.
+    const itemList = viewer ? shown(items).map((i) => ({ ...i, confirmation: '' })) : shown(items)
     return {
       places: list,
       placeMap: new Map(list.map((p) => [p.id, p])),
@@ -43,7 +48,7 @@ export function useRecords(tripId: string, hiddenId: string | undefined, onLost:
       // An empty cache says nothing about the server.
       unknown: Boolean(items?.fromCache && items.records.length === 0),
     }
-  }, [places, items, hiddenId])
+  }, [places, items, hiddenId, viewer])
   // A deleted plan takes its price along, and Undo brings both back.
   const costList = useMemo(
     () => (items && costs?.records.filter((c) => c.id !== hiddenId && (!c.itemId || c.itemId !== hiddenId))) || [],

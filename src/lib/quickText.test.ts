@@ -21,6 +21,15 @@ describe('a place with a day and a time', () => cases([
   ['Friday dinner at Long Table', { query: 'Long Table', date: FRI }],
   ['Long Table dinner friday 7pm', { query: 'Long Table', date: FRI, time: '19:00' }],
   ['Mill Creek tasting sat at 2', { query: 'Mill Creek', date: SAT, time: '14:00' }],
+  // A spa at seven is in the evening; a hike at seven is not.
+  ['Spa Friday 7', { query: 'Spa', date: FRI, time: '19:00' }],
+  ['Hot Springs Spa fri at 7', { query: 'Hot Springs Spa', date: FRI, time: '19:00' }],
+  ['Ridge Trail hike friday at 7', { query: 'Ridge Trail hike', date: FRI, time: '07:00' }],
+  ['City Museum sat at 10', { query: 'City Museum', date: SAT, time: '10:00' }],
+  // Twelve at night is the first minute of the next day.
+  ['Late Bar Saturday night 12', { query: 'Late Bar', date: SUN, time: '00:00' }],
+  ['Late Bar saturday night at 12:30', { query: 'Late Bar', date: SUN, time: '00:30' }],
+  ['lunch at Long Table saturday 12', { query: 'Long Table', date: SAT, time: '12:00' }],
   ['lunch at Long Table saturday 1', { query: 'Long Table', date: SAT, time: '13:00' }],
   ['breakfast at Quail Bakery sunday at 8', { query: 'Quail Bakery', date: SUN, time: '08:00' }],
   ['Long Table @ 8 fri', { query: 'Long Table', date: FRI, time: '20:00' }],

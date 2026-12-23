@@ -25,6 +25,8 @@ export interface TripFields {
 export interface Trip extends TripFields {
   id: string
   memberEmails: string[]
+  /** Members who may only look. Older trips have no such list. */
+  viewerEmails?: string[]
   ownerEmail: string
 }
 
@@ -75,8 +77,18 @@ export const updateTrip = (id: string, changes: Partial<TripFields>) =>
 export const addMember = (id: string, email: string) =>
   updateDoc(doc(trips, id), { memberEmails: arrayUnion(email), ...stamp() })
 
+/** Shares the trip with someone who may look and not change anything. */
+export const addViewer = (id: string, email: string) =>
+  updateDoc(doc(trips, id), { memberEmails: arrayUnion(email), viewerEmails: arrayUnion(email), ...stamp() })
+
+/** Lets a member edit, or only look. */
+export const setViewer = (id: string, email: string, viewer: boolean) =>
+  updateDoc(doc(trips, id), { viewerEmails: viewer ? arrayUnion(email) : arrayRemove(email), ...stamp() })
+
 export const removeMember = (id: string, email: string) =>
-  updateDoc(doc(trips, id), { memberEmails: arrayRemove(email), ...stamp() })
+  updateDoc(doc(trips, id), { memberEmails: arrayRemove(email), viewerEmails: arrayRemove(email), ...stamp() })
+
+export const isViewer = (trip: Pick<Trip, 'viewerEmails'>, email: string) => Boolean(trip.viewerEmails?.includes(email))
 
 // The rules look up the trip for each record, and one batch allows 20 lookups.
 const BATCH_LIMIT = 20

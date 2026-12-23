@@ -25,6 +25,7 @@ import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
 const OWNER = 'owner@example.com'
 const PARTNER = 'partner@example.com'
 const OUTSIDER = 'outsider@example.com'
+const VIEWER = 'viewer@example.com'
 let env: RulesTestEnvironment
 
 const as = (email: string, verified = true) =>
@@ -150,6 +151,51 @@ describe('costs and routes', () => {
     await assertFails(updateDoc(doc(as(PARTNER), 'trips/t1/costs/c1'), change))
     await assertFails(updateDoc(doc(as(PARTNER), 'trips/t1/costs/c1'), { ...change, ...stamp(OWNER) }))
   })
+})
+
+describe('a person who may only look', () => {
+  const change = (email: string, fields: object) => updateDoc(doc(as(email), 'trips/t1'), { ...fields, ...stamp(email) })
+  const item = (email: string) => ({ title: 'Museum', ...stamp(email) })
+  beforeEach(() =>
+    env.withSecurityRulesDisabled(async (admin) => {
+      const db = admin.firestore()
+      await updateDoc(doc(db, 'trips/t1'), { memberEmails: [OWNER, PARTNER, VIEWER], viewerEmails: [VIEWER] })
+      for (const kind of ['costs', 'busy', 'assistant', 'places', 'legs']) await setDoc(doc(db, `trips/t1/${kind}/r1`), { label: 'x' })
+    }),
+  )
+
+  it('is added by a member, with the trip still valid', async () => {
+    await assertSucceeds(change(PARTNER, { memberEmails: arrayUnion('friend@example.com'), viewerEmails: arrayUnion('friend@example.com') }))
+    await assertSucceeds(getDoc(doc(as('friend@example.com'), 'trips/t1')))
+  })
+  it('reads the trip, its plans, places and routes', async () => {
+    await assertSucceeds(getDocs(mine(VIEWER)))
+    await assertSucceeds(getDoc(doc(as(VIEWER), 'trips/t1')))
+    for (const kind of ['items', 'places', 'legs']) await assertSucceeds(getDocs(collection(as(VIEWER), `trips/t1/${kind}`)))
+  })
+  it('never sees prices, other people’s calendars or the assistant’s chats', async () => {
+    for (const kind of ['costs', 'busy', 'assistant']) {
+      await assertFails(getDoc(doc(as(VIEWER), `trips/t1/${kind}/r1`)))
+      await assertFails(getDocs(collection(as(VIEWER), `trips/t1/${kind}`)))
+      await assertSucceeds(getDoc(doc(as(PARTNER), `trips/t1/${kind}/r1`)))
+    }
+  })
+  it('changes nothing: not the trip, not a plan, not who may edit', async () => {
+    await assertFails(change(VIEWER, { name: 'Mine now' }))
+    await assertFails(change(VIEWER, { viewerEmails: [] }))
+    await assertFails(change(VIEWER, { memberEmails: arrayUnion(OUTSIDER) }))
+    await assertFails(setDoc(doc(as(VIEWER), 'trips/t1/items/i2'), item(VIEWER)))
+    await assertFails(updateDoc(doc(as(VIEWER), 'trips/t1/items/i1'), item(VIEWER)))
+    await assertFails(deleteDoc(doc(as(VIEWER), 'trips/t1/items/i1')))
+    await assertFails(setDoc(doc(as(VIEWER), 'trips/t1/legs/r2'), item(VIEWER)))
+  })
+  it('can be made an editor, or removed, by a member', async () => {
+    await assertSucceeds(change(OWNER, { viewerEmails: [] }))
+    await assertSucceeds(setDoc(doc(as(VIEWER), 'trips/t1/items/i2'), item(VIEWER)))
+    await assertSucceeds(change(PARTNER, { memberEmails: [OWNER, PARTNER], viewerEmails: [] }))
+    await assertFails(getDoc(doc(as(VIEWER), 'trips/t1')))
+  })
+  it('cannot be the owner', () => assertFails(change(PARTNER, { viewerEmails: [OWNER] })))
 })
 
 describe('deleting a trip', () => {

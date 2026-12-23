@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useRef } from 'react'
-import type { Trip } from '../data/trips'
+import { isViewer, type Trip } from '../data/trips'
 import type { Deletion } from '../hooks/useDelayedDelete'
 import { SIDE_BY_SIDE, useMedia } from '../hooks/useMedia'
 import { useAssistant } from '../hooks/useAssistant'
@@ -33,7 +33,7 @@ const MapView = lazy((): Promise<{ default: typeof MapViewType }> =>
 )
 
 export function TripPage({ email, onlyTrip, onDelete, ...options }: Props) {
-  const plan = usePlanner(options)
+  const plan = usePlanner({ ...options, viewer: isViewer(options.trip, email) })
   const wide = useMedia(SIDE_BY_SIDE)
   const searchInput = useRef<HTMLInputElement>(null)
   const center = useRef<() => LatLng | undefined>(undefined)

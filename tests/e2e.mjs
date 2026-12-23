@@ -67,7 +67,8 @@ try {
 
   await iphone.getByRole('button', { name: 'Details' }).click()
   await iphone.getByLabel('Share with').fill('Partner@Example.com')
-  await iphone.getByRole('button', { name: 'Add', exact: true }).click()
+  await iphone.getByLabel('What they can do').selectOption('edit')
+  await iphone.getByRole('button', { name: 'Share', exact: true }).click()
   await iphone.getByText(PARTNER).waitFor()
   await noSidewaysScroll(iphone)
 

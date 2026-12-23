@@ -22,6 +22,13 @@ export function OverviewTools({ plan }: { plan: Planner }) {
     }
   }
   const row = '-mx-3 flex flex-wrap'
+  const calendarFile = (
+    <button className="btn btn-quiet px-3" onClick={() => deliver(fileName(trip.name, 'ics'), 'text/calendar', buildIcs(trip.name, plan.items, plan.placeMap, plan.titleOf))}>
+      {plan.viewer ? 'Add to my calendar' : 'Calendar file'}
+    </button>
+  )
+  // Someone who may only look takes the dates along, and nothing else.
+  if (plan.viewer) return <section className={`${row} pt-4 select-none`} aria-label="Files">{calendarFile}</section>
   return (
     <section className="pt-4 select-none" aria-label="Tables and files">
       <h2 className="text-sm text-muted">Tables</h2>
@@ -47,9 +54,7 @@ export function OverviewTools({ plan }: { plan: Planner }) {
       )}
       <h2 className="pt-2 text-sm text-muted">Files</h2>
       <div className={row}>
-        <button className="btn btn-quiet px-3" onClick={() => deliver(fileName(trip.name, 'ics'), 'text/calendar', buildIcs(trip.name, plan.items, plan.placeMap, plan.titleOf))}>
-          Calendar file
-        </button>
+        {calendarFile}
         <button className="btn btn-quiet px-3" onClick={() => deliver(fileName(trip.name, 'json'), 'application/json', JSON.stringify(buildBackup(trip, plan.places, plan.allItems, plan.costs), null, 1))}>
           Export backup
         </button>

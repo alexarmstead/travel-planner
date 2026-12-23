@@ -26,6 +26,10 @@ import { useTripArea } from './useTripArea'
 
 export type OpenSheet =
   | { kind: 'trip' }
+  /** What is still to be booked or paid. */
+  | { kind: 'toBook' }
+  /** A draft that fits the saved places without a day around what is planned. */
+  | { kind: 'arrange' }
   | { kind: 'item' | 'place' | 'cost'; id: string }
   | { kind: 'newCost' }
   | { kind: 'table'; table: 'flights' | 'hotels' | 'costs' }
@@ -49,6 +53,8 @@ export interface Selection {
 interface Options {
   trip: Trip
   offline: boolean
+  /** True for someone the trip is only shown to. */
+  viewer?: boolean
   hiddenId?: string
   onError: (error: unknown) => void
   onLost: () => void
@@ -60,8 +66,10 @@ interface Options {
 const withoutId = ({ id: _, ...fields }: Place): PlaceFields => fields
 
 /** Everything the calendar, the map and the sheets share for one trip. */
-export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove, onDone }: Options) {
-  const records = useRecords(trip.id, hiddenId, onLost)
+export function usePlanner({ trip, offline: disconnected, viewer = false, hiddenId, onError, onLost, onRemove, onDone }: Options) {
+  // Whatever cannot be changed offline cannot be changed by someone who may only look.
+  const offline = disconnected || viewer
+  const records = useRecords(trip.id, hiddenId, onLost, viewer)
   const { placeMap } = records
   /** The records as they are now, for an Undo that comes later. */
   const live = useRef(records)
@@ -74,7 +82,7 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove,
   const [lastDay, setLastDay] = useState(picked || trip.startDate)
   const [chosenView, setView] = useState<View>()
   const [status, setStatus] = useState<StatusFilter>('all')
-  const [tab, setTab] = useState<Tab>('plan')
+  const [tab, setTab] = useState<Tab>(viewer ? 'overview' : 'plan')
   const [selection, setSelection] = useState<Selection>()
   const [sheet, setSheet] = useState<OpenSheet>()
   const [placing, setPlacing] = useState<string>()
@@ -164,12 +172,14 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove,
     void updateItem(item.id, change)
     onDone(`${itemTitle(item, placeMap)} moved to ${formatDay(date)}`, () => moveBack(item.id, { start: item.start, end: item.end }, change.start))
   }
-  const addPlans = (plans: { fields: ItemFields; name: string }[]) => {
+  /** `alsoUndo` takes back whatever else the same tap did, such as saving the place; it is told which plans are going. */
+  const addPlans = (plans: { fields: ItemFields; name: string }[], alsoUndo?: (ids: string[]) => void) => {
     const ids = plans.map(({ fields }, i) => addItem({ ...fields, sortOrder: fields.sortOrder + i }))
     const [{ fields, name }] = plans
     const when = [formatDay(fields.start.date), fields.start.time && formatTime(fields.start.time)].filter(Boolean).join(', ')
     onDone(plans.length > 1 ? `${plans.length} plans added` : `${name} added to ${when}`, () => {
       takeBack(ids)
+      alsoUndo?.(ids)
     })
     return ids
   }
@@ -177,8 +187,13 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove,
   const withId = (place: Place): Place => (place.id ? place : { ...place, id: savePlace(withoutId(place)) })
   /** Puts a place on the calendar at once, saving it first if needed, and offers Undo. */
   const schedulePlace = (place: Place, date: string, time = '', more: Partial<ItemFields> = {}) => {
+    // A place saved by this very tap goes again with Undo, unless another plan has come to use it meanwhile.
+    const fresh = !place.id && !findSaved(records.places, withoutId(place))
     const saved = withId(place)
-    return addPlans([{ name: saved.name, fields: { ...blankItem({ date, time, place: saved }, records.items), ...more } }])[0]
+    const unsave = (ids: string[]) => {
+      if (!live.current.items.some((i) => !ids.includes(i.id) && (i.placeId === saved.id || i.toPlaceId === saved.id))) placeStore.remove(trip.id, saved.id).catch(onError)
+    }
+    return addPlans([{ name: saved.name, fields: { ...blankItem({ date, time, place: saved }, records.items), ...more } }], fresh ? unsave : undefined)[0]
   }
   /** Books nights at a hotel, from a check-in day on. */
   const scheduleStay = (place: Place, date: string, nights: number, more: Partial<ItemFields> = {}, time = '') =>
@@ -187,7 +202,7 @@ export function usePlanner({ trip, offline, hiddenId, onError, onLost, onRemove,
   const slotContext: SlotContext = { items: records.items, days, placeMap, today, now: clockNow(new Date()), busyOn }
 
   return {
-    ...records, travel, pricing, google, busyOn, trip, offline, days, day, focusDay, today, items, allItems: records.items, pins, area, near,
+    ...records, travel, pricing, google, busyOn, trip, offline, viewer, days, day, focusDay, today, items, allItems: records.items, pins, area, near,
     status, setStatus, tab, setTab, selection, setSelection, sheet, setSheet, placing, setPlacing, dragging, setDragging,
     view: chosenView ?? (isComputer ? 'week' : 'agenda'), setView, pickDay, selectItem, selectPlace, savePlace, addShared, updateItem,
     titleOf: (item: ItemFields) => itemTitle(item, placeMap),

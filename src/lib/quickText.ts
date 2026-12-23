@@ -62,14 +62,20 @@ const kindWords: [ItemType, string][] = [
   ['activity', 'hike|tour|walk|visit'],
 ]
 
+/** Twelve at night: the first minute of the day after the one named. */
+const MIDNIGHT = 24
+/** Things people do at seven in the morning. A spa, a museum or a show at "7" is in the evening. */
+const EARLY = /\b(?:hike|hiking|trail|trailhead|sunrise|run|yoga|surf|surfing|fishing|golf|tee time|balloon|market|bakery|kayak|bike|ride)\b/i
+
 /** A clock hour written without AM or PM, read the way people mean it for this kind of plan. */
-function likelyHour(hour: number, hint: string, kind: ItemType | undefined): number {
+function likelyHour(hour: number, hint: string, kind: ItemType | undefined, text = ''): number {
+  if (hour === 12 && /night|drinks|cocktails|nightcap/.test(hint)) return MIDNIGHT
   if (hour === 0 || hour > 11) return hour
   if (/morning|breakfast|coffee|check/.test(hint)) return /check/.test(hint) && hour < 7 ? hour + 12 : hour
   if (/dinner|supper|evening|night|drinks|cocktails|happy/.test(hint)) return hour + 12
   if (/lunch|brunch|afternoon/.test(hint)) return hour < 8 ? hour + 12 : hour
   if (kind === 'flight' || kind === 'transfer') return hour
-  if (kind === 'activity') return hour < 6 ? hour + 12 : hour
+  if (kind === 'activity') return hour < (EARLY.test(text) ? 5 : 8) ? hour + 12 : hour
   if (kind === 'cocktails') return hour + 12
   // Nobody has wine at seven in the morning, and few names say more than "somewhere to eat".
   return hour < (kind === 'food' ? 11 : 9) ? hour + 12 : hour
@@ -198,7 +204,7 @@ export function readQuick(text: string, days: string[], today: string): Quick {
     })
   }
 
-  const hint = s.match(new RegExp(String.raw`\b(?:dinner|supper|lunch|brunch|breakfast|coffee|drinks|cocktails|happy hour|check[- ]?in|(?:${GAP}\s*|in the |this )(?:${PARTS}))\b`, 'i'))?.[0].toLowerCase() ?? (/\btonight\b/i.test(text) ? 'night' : '')
+  const hint = s.match(new RegExp(String.raw`(?:\b(?:dinner|supper|lunch|brunch|breakfast|coffee|drinks|cocktails|happy hour|check[- ]?in)|(?:${GAP}\s*|\bin the |\bthis )(?:${PARTS}))\b`, 'i'))?.[0].toLowerCase() ?? (/\btonight\b/i.test(text) ? 'night' : '')
   s = s.replace(new RegExp(String.raw`${GAP}\s*(?:${PARTS})\b|\bin the (?:morning|afternoon|evening)\b`, 'gi'), GAP)
 
   // The kind of plan. The word goes only where it is not part of a name.
@@ -220,6 +226,8 @@ export function readQuick(text: string, days: string[], today: string): Quick {
   // Times.
   const clock = String.raw`(\d{1,2})(?:[:.](\d\d))?(?::\d\d)?\s*(a\.?m\.?|p\.?m\.?|[ap])?(?![\p{L}\d])`
   type Clock = [string, string | undefined, string | undefined]
+  /** "Saturday night at 12" is the first minute of Sunday. */
+  let nextDay = false
   const toClock = ([h, m, half]: Clock, like = ''): string => {
     let hour = Number(h)
     if (hour > 23 || Number(m ?? 0) > 59) return ''
@@ -227,7 +235,11 @@ export function readQuick(text: string, days: string[], today: string): Quick {
     if (suffix) {
       if (hour > 12) return half ? '' : `${pad(hour)}:${m ?? '00'}`
       hour = (hour % 12) + (/^p/i.test(suffix) ? 12 : 0)
-    } else if (!(h.length === 2 && h[0] === '0')) hour = likelyHour(hour, hint, kind)
+    } else if (!(h.length === 2 && h[0] === '0')) hour = likelyHour(hour, hint, kind, text)
+    if (hour === MIDNIGHT) {
+      nextDay = true
+      hour = 0
+    }
     return `${pad(hour)}:${m ?? '00'}`
   }
   const lead = String.raw`(?:\b(?:at|from|between)\s+|@\s*)?`
@@ -257,6 +269,7 @@ export function readQuick(text: string, days: string[], today: string): Quick {
     )
   }
 
+  if (nextDay && found.time.startsWith('00:') && found.date) found.date = addDays(found.date, 1)
   if (found.time && !found.endTime && lasts) found.endTime = toTime((toMinutes(found.time) + lasts) % 1440)
 
   found.query = tidy(s, kept, text) || (found.flightNumber ? '' : kindWord)

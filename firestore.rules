@@ -15,6 +15,15 @@ service cloud.firestore {
       return verified() && email() in trip.memberEmails;
     }
 
+    // People who may only look: they are members too, so the trip reaches them, but they change nothing.
+    function isViewer(trip) {
+      return email() in trip.get('viewerEmails', []);
+    }
+
+    function isEditor(trip) {
+      return isMember(trip) && !isViewer(trip);
+    }
+
     // Every record says who changed it last, and when.
     function stamped() {
       return request.resource.data.updatedBy == email()
@@ -23,7 +32,7 @@ service cloud.firestore {
 
     function validTrip(trip) {
       return trip.keys().hasOnly(['name', 'startDate', 'endDate', 'travelerNames',
-          'memberEmails', 'ownerEmail', 'notes', 'updatedAt', 'updatedBy'])
+          'memberEmails', 'viewerEmails', 'ownerEmail', 'notes', 'updatedAt', 'updatedBy'])
         && trip.name is string
         && trip.startDate is string
         && trip.endDate is string
@@ -31,6 +40,8 @@ service cloud.firestore {
         && trip.travelerNames is list
         && trip.memberEmails is list
         && trip.ownerEmail in trip.memberEmails
+        && trip.get('viewerEmails', []) is list
+        && !(trip.ownerEmail in trip.get('viewerEmails', []))
         && trip.notes is string;
     }
 
@@ -46,7 +57,7 @@ service cloud.firestore {
         && request.resource.data.ownerEmail == email()
         && validTrip(request.resource.data)
         && stamped();
-      allow update: if isMember(resource.data)
+      allow update: if isEditor(resource.data)
         && request.resource.data.ownerEmail == resource.data.ownerEmail
         && validTrip(request.resource.data)
         && stamped();
@@ -56,8 +67,13 @@ service cloud.firestore {
         function parentTrip() {
           return get(/databases/$(database)/documents/trips/$(tripId)).data;
         }
-        allow read, delete: if isMember(parentTrip());
-        allow create, update: if isMember(parentTrip()) && stamped();
+        // Prices, the travelers' own calendars and their talk with the assistant are not for people who only look.
+        function isPrivate() {
+          return collection in ['costs', 'busy', 'assistant'];
+        }
+        allow read: if isMember(parentTrip()) && (!isPrivate() || isEditor(parentTrip()));
+        allow delete: if isEditor(parentTrip());
+        allow create, update: if isEditor(parentTrip()) && stamped();
       }
     }
   }
