@@ -28,14 +28,14 @@ it('has one dinner a day, and says what is near', () => {
   const dinner = testItem('d', 'food', '2030-01-01 19:00', '2030-01-01 20:30', { placeId: 'Long Table' })
   const slots = suggestSlots(bistro, context([stay, dinner]))
   expect(slots.filter((s) => s.date === '2030-01-01').map((s) => s.time)).toEqual(['12:30'])
-  expect(slots.find((s) => s.date === '2030-01-01')?.reason).toBe('~0.2 km from Long Table')
+  expect(slots.find((s) => s.date === '2030-01-01')?.reason).toBe('~0.1 mi from Long Table')
 })
 
 it('prefers the day spent nearby, and leaves time for the way there', () => {
   const tasting = testItem('t', 'winery', '2030-01-03 14:00', '2030-01-03 16:00', { placeId: 'Cellar' })
   const walk = place('River Walk', 1.29, 'activity')
   const [first] = suggestSlots(walk, context([stay, tasting]))
-  expect(first).toEqual({ date: '2030-01-03', time: '10:00', reason: '~1.1 km from Cellar' })
+  expect(first).toEqual({ date: '2030-01-03', time: '10:00', reason: '~0.7 mi from Cellar' })
   // Two o'clock is taken; four is too close after a tasting that ends at four.
   expect(nearestTimes(walk, '2030-01-03', context([stay, tasting]))).toEqual(['09:00', '10:00', '11:00', '12:00', '17:00'])
   // About an hour's drive away, the hours just before and after go too.

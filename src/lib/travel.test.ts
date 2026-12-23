@@ -98,7 +98,7 @@ it('gives a route a new id when a place or the mode changes', () => {
 })
 
 it('writes travel time', () => {
-  expect(travelText('drive', null, { minutes: 25, km: 14 })).toBe('~25 min drive · 14 km')
+  expect(travelText('drive', null, { minutes: 25, km: 14 })).toBe('~25 min drive · 8.7 mi')
   expect(travelText('walk', undefined, { minutes: 65, km: 4.32 })).toBe('~1h 5m walk · 4.3 km')
   expect(travelText('drive', 40, { minutes: 25, km: 14 })).toBe('40 min drive')
   expect(travelText('drive', null, undefined)).toBe('')

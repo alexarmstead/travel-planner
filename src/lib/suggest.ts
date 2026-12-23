@@ -1,3 +1,4 @@
+import { milesText } from './distance'
 import { isOpen, knowsHours, opensOn, weekdayName, windowsOn, type Hours } from './hours'
 import type { Gap } from './gaps'
 import { defaultMinutes, itemDays, itemsOnDay, takesReservation, typeForCategory, typeNames } from './items'
@@ -112,7 +113,7 @@ export function suggestRequest(days: DayInfo[], places: Place[], hours: HoursMap
       kind: typeNames[item.type],
       status: item.status,
       ...(takesReservation(item.type) && { reserved: Boolean(item.reserved) }),
-      ...(far !== undefined && day.base && { near: `~${far} km from ${day.base}` }),
+      ...(far !== undefined && day.base && { near: `~${milesText(far)} from ${day.base}` }),
     }
   }
   return {
@@ -298,7 +299,7 @@ export function fallbackPicks(days: DayInfo[], places: Place[], hours: HoursMap 
   return sortPicks(days.flatMap((day) =>
     [...arrange(day, chosen.get(day.date)!)!].map(([place, from]) => {
       const far = km(place, day)
-      return { placeId: place.id, date: day.date, time: toTime(from), reason: far === undefined ? '' : `~${far} km from ${day.base || 'that day’s plans'}` }
+      return { placeId: place.id, date: day.date, time: toTime(from), reason: far === undefined ? '' : `~${milesText(far)} from ${day.base || 'that day’s plans'}` }
     }),
   ))
 }

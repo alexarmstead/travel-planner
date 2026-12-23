@@ -1,3 +1,4 @@
+import { milesText } from './distance'
 import { daysBetween } from './dates'
 import { isOpen, knowsHours, opensOn, type Hours } from './hours'
 import { defaultMinutes, hasTwoPlaces, itemDays, itemTitle, typeForCategory } from './items'
@@ -52,7 +53,7 @@ const timesFor = ({ category, name }: Place) =>
 const meal = (minutes: number) => (minutes < 660 ? 'breakfast' : minutes < 960 ? 'lunch' : 'dinner')
 /** Rough minutes on the road: roads are longer than the straight line, and nothing takes no time at all. */
 export const roughMinutes = (a: LatLng | undefined, b: LatLng) => (a ? Math.max(10, Math.round(((kmBetween(a, b) * 1.4) / 50) * 60)) : 10)
-const kmText = (km: number) => (km < 0.1 ? 'Beside' : `~${km < 10 ? km.toFixed(1) : Math.round(km)} km from`)
+const kmText = (km: number) => (km < 0.1 ? 'Beside' : `~${milesText(km)} from`)
 
 /** A stretch of a day that is taken, and where people are before and after it. */
 interface Span {

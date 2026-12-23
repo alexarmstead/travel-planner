@@ -1,3 +1,4 @@
+import { milesText } from './distance'
 import { addDays } from './dates'
 import { hasTwoPlaces, itemDays, itemsOnDay } from './items'
 import type { Item, LatLng, Mode, Place, RouteFields, TravelChoice, When } from './types'
@@ -89,12 +90,11 @@ export const routeId = (from: LatLng, to: LatLng, mode: Mode) => `${mode}_${at(f
 export const isTight = ({ gap }: Leg, minutes: number | undefined) => gap !== null && minutes !== undefined && gap < minutes
 
 const minutesText = (minutes: number) => (minutes < 60 ? `${minutes} min` : formatLength(minutes))
-const kmText = (km: number) => `${km < 10 ? km.toFixed(1) : Math.round(km)} km`
 
-/** "~25 min drive · 14 km", or without "~" when someone typed the minutes. */
+/** "~25 min drive · 8.7 mi", or without "~" when someone typed the minutes. */
 export function travelText(mode: Mode, own: number | null | undefined, route: Pick<RouteFields, 'minutes' | 'km'> | undefined): string {
   if (own) return `${minutesText(own)} ${mode}`
-  return route ? `~${minutesText(route.minutes)} ${mode} · ${kmText(route.km)}` : ''
+  return route ? `~${minutesText(route.minutes)} ${mode} · ${milesText(route.km)}` : ''
 }
 
 /** Whole minutes from 1 up to a day, null for an emptied field, undefined for anything else. */

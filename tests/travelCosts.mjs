@@ -24,7 +24,7 @@ export async function checkTravel({ iphone, computer, step, noSidewaysScroll }) 
   await sheet(iphone).getByLabel('Exact time').fill('11:10')
   await sheet(iphone).getByRole('button', { name: 'Add to Sat, Mar 30, 11:10 AM' }).click()
   for (const page of [iphone, computer]) {
-    await onDay(page, DAY, '~25 min drive · 14 km').waitFor()
+    await onDay(page, DAY, '~25 min drive · 8.7 mi').waitFor()
     await onDay(page, DAY, 'Tight').waitFor()
   }
   await noSidewaysScroll(iphone)
@@ -32,7 +32,7 @@ export async function checkTravel({ iphone, computer, step, noSidewaysScroll }) 
 
   assert.match(await iphone.getByRole('link', { name: 'Directions to Hill Cafe in Google Maps' }).getAttribute('href'), /google\.com\/maps\/dir.*travelmode=driving/)
   await iphone.getByRole('button', { name: 'Switch to walk, Hill Cafe' }).click()
-  await onDay(computer, DAY, '~2h 20m walk · 11 km').waitFor()
+  await onDay(computer, DAY, '~2h 20m walk · 6.8 mi').waitFor()
   await computer.getByRole('button', { name: 'Edit travel to Hill Cafe' }).click()
   await sheet(computer).getByLabel('Your own time').fill('5')
   await onDay(iphone, DAY, /^5 min walk$/).waitFor()
