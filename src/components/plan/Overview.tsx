@@ -3,6 +3,7 @@ import { knownWiki } from '../../data/wiki'
 import type { Planner } from '../../hooks/usePlanner'
 import { costSum } from '../../lib/costs'
 import { formatDay, formatRange } from '../../lib/dates'
+import { isHome } from '../../lib/travel'
 import { dayRoutes } from '../../lib/dayRoutes'
 import { itemCategory, itemsOnDay, reservationText, typeNames } from '../../lib/items'
 import { kindNames, kindOf } from '../../lib/kinds'
@@ -55,13 +56,18 @@ function Day({ plan, day, number }: { plan: Planner; day: string; number: number
       {items.length === 0 && <p className="pt-1 text-muted">Nothing planned</p>}
       {items.map((item) => {
         const leg = legs.find((l) => l.item === item && l.edge !== 'back')
-        const way = leg && plan.travel.timeOf(leg).text
+        const text = leg && plan.travel.timeOf(leg).text
+        const way = text && leg && isHome(leg.from) ? `${text} from home` : text
         return (
           <div key={item.id}>
             {way && <p className="travel mt-3 ml-1 pl-11 text-sm text-muted">{way}</p>}
             <Entry plan={plan} item={item} day={day} />
           </div>
         )
+      })}
+      {legs.filter((l) => isHome(l.to)).map((leg) => {
+        const text = plan.travel.timeOf(leg).text
+        return text && <p key="home" className="travel mt-3 ml-1 pl-11 text-sm text-muted">{text} back home</p>
       })}
     </section>
   )

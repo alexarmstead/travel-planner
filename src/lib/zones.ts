@@ -41,6 +41,9 @@ export function wallClock(utcMs: number, tz: string): { date: string; time: stri
 export const lengthMinutes = (start: When, end: When) =>
   start.time && end.time ? Math.round((instant(end) - instant(start)) / 60_000) : null
 
+/** The wall-clock time so many minutes later, or earlier, in the same zone. */
+export const shiftWhen = (when: When, minutes: number): When => ({ ...wallClock(instant(when) + minutes * 60_000, when.tz), tz: when.tz })
+
 export function formatLength(minutes: number): string {
   const h = Math.floor(minutes / 60)
   const m = minutes % 60

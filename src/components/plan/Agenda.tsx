@@ -6,9 +6,10 @@ import { itemCategory, itemsOnDay, reservationText } from '../../lib/items'
 import { formatMoney } from '../../lib/money'
 import { itemNumbers } from '../../lib/pins'
 import { formatTime } from '../../lib/times'
+import { homeTime, isHome, type Leg } from '../../lib/travel'
 import type { Item } from '../../lib/types'
 import { formatLength, lengthMinutes } from '../../lib/zones'
-import { KindIcon } from '../Icons'
+import { Icon, KindIcon } from '../Icons'
 import { BusyRows } from './BusyRows'
 import { LockButton } from './LockButton'
 import { TravelRow } from './TravelRow'
@@ -41,6 +42,7 @@ export function Agenda({ plan, children }: { plan: Planner; children?: ReactNode
             </div>
             <BusyRows plan={plan} day={day} />
             <ul className="route">
+              {legs.filter((l) => isHome(l.from)).map((leg) => <HomeRow key="leave" plan={plan} leg={leg} />)}
               {items.map((item) => {
                 const leg = legs.find((l) => l.item === item && l.edge !== 'back')
                 return (
@@ -51,6 +53,7 @@ export function Agenda({ plan, children }: { plan: Planner; children?: ReactNode
                 )
               })}
               {legs.filter((l) => l.edge === 'back').map((leg) => <TravelRow key="back" plan={plan} leg={leg} />)}
+              {legs.filter((l) => isHome(l.to)).map((leg) => <HomeRow key="home" plan={plan} leg={leg} />)}
             </ul>
           </section>
         )
@@ -62,6 +65,21 @@ export function Agenda({ plan, children }: { plan: Planner; children?: ReactNode
 interface Carry {
   start: (e: PointerEvent, label: string, drop: Drop) => void
   ignoreClick: () => boolean
+}
+
+/** Home at the start of the first day and the end of the last, with when to leave or when to expect to be back. */
+function HomeRow({ plan, leg }: { plan: Planner; leg: Leg }) {
+  const at = homeTime(leg, plan.travel.timeOf(leg).minutes)
+  const [clock, half] = at ? formatTime(at.time).split(' ') : []
+  return (
+    <li className="stop text-sm text-muted">
+      <span className="when">{clock && <><b>{clock}</b> {half}</>}</span>
+      <span className="node"><i data-way><Icon name="home" className="size-4.5" /></i></span>
+      <button className="flex min-h-11 min-w-0 flex-1 items-center pl-3 text-left" onClick={() => plan.setSheet({ kind: 'trip' })}>
+        {isHome(leg.from) ? 'Leave home' : 'Back home'}
+      </button>
+    </li>
+  )
 }
 
 function Row({ plan, item, day, carry }: { plan: Planner; item: Item; day: string; carry: Carry }) {

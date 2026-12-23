@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { assistant as assistantStore, items as itemStore, places as placeStore, removeItem, updateOrder } from '../data/records'
+import { assistant as assistantStore, home as homeStore, items as itemStore, places as placeStore, removeItem, updateOrder } from '../data/records'
 import type { Trip } from '../data/trips'
 import { addDays, daysBetween, formatDay, todayIso } from '../lib/dates'
 import type { View } from '../lib/grid'
@@ -14,8 +14,8 @@ import { findSaved } from '../lib/photon'
 import { clockNow, type SlotContext } from '../lib/slots'
 import { formatTime } from '../lib/times'
 import { numberedPins } from '../lib/pins'
-import { pairKey, type Leg } from '../lib/travel'
-import type { CostFields, Item, ItemFields, ItemType, Place, PlaceFields, StatusFilter, TravelChoice } from '../lib/types'
+import { pairKey, type Leg, HOME_ID, homePlace } from '../lib/travel'
+import type { CostFields, Item, ItemFields, ItemType, Place, PlaceFields, StatusFilter, TravelChoice, HomeFields } from '../lib/types'
 import { useCosts } from './useCosts'
 import type { Deletion } from './useDelayedDelete'
 import { useMedia } from './useMedia'
@@ -94,7 +94,10 @@ export function usePlanner({ trip, offline: disconnected, viewer = false, hidden
   const items = useMemo(() => records.items.filter((i) => matchesStatus(i, status)), [records.items, status])
   const pins = useMemo(() => numberedPins(items, day ? [day] : days, placeMap), [items, day, days, placeMap])
 
-  const travel = useTravel({ tripId: trip.id, items, days, day, placeMap, routes: records.routes, ready: records.routesReady && records.loaded, offline })
+  /** Where the trip starts and ends, as a place the ways can lead from and to. */
+  const home = useMemo(() => records.home && homePlace(records.home), [records.home])
+  const homeEnds = useMemo(() => (home && days.length ? { place: home, first: days[0], last: days[days.length - 1] } : undefined), [home, days])
+  const travel = useTravel({ tripId: trip.id, items, days, day, placeMap, home: homeEnds, routes: records.routes, ready: records.routesReady && records.loaded, offline })
   const pricing = useCosts({ trip, costs: records.costs, onError, onRemove })
 
   const google = useGoogleSync({ trip, items: records.items, placeMap, busy: records.busy, ready: records.loaded && !records.unknown, offline })
@@ -240,6 +243,9 @@ export function usePlanner({ trip, offline: disconnected, viewer = false, hidden
     openAdd: (at: { date?: string; time?: string; text?: string; onAdd?: () => void } = {}) => setSheet({ kind: 'add', ...at }),
     /** What the header's "new" button makes: a cost beside the costs, otherwise a plan. */
     addNew: tab === 'costs' ? { label: 'New cost', open: () => setSheet({ kind: 'newCost' }) } : { label: 'Add to the plan', open: () => setSheet({ kind: 'add', date: day || undefined }) },
+    home,
+    /** Sets where the trip starts and ends, or forgets it. */
+    setHome: (fields: HomeFields | null) => (fields ? homeStore.put(trip.id, HOME_ID, fields) : homeStore.remove(trip.id, HOME_ID)).catch(onError),
     openTravel: ({ item, from, to }: Leg) => setSheet({ kind: 'travel', itemId: item.id, fromId: from.id, toId: to.id }),
     /** Replaces what the assistant keeps for this trip. */
     saveMemory: (memory: AssistantMemory) => assistantStore.put(trip.id, 'memory', memory).catch(onError),

@@ -10,6 +10,7 @@ const paths = {
   walk: 'M13 4.5h.01M10 21l2-6-2.5-2.5.8-4.5L7 10v3M10.3 8l2.2-.3 2 3 2.5.8M12 15l2.5 2 1 4',
   pin: 'M12 21c4.5-5 7-8.3 7-11.5a7 7 0 0 0-14 0C5 12.7 7.5 16 12 21zM12 7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
   route: 'M12 3l9 9-9 9-9-9zM9.5 14v-2.5h5M12.7 9.5l2 2-2 2',
+  home: 'M3.5 11.5L12 4l8.5 7.5M6 9.5V20h12V9.5M10 20v-5.5h4V20',
   phone: 'M7 4h3l1.5 4-2 1.5a11 11 0 0 0 5 5l1.5-2 4 1.5v3a2 2 0 0 1-2 2A15 15 0 0 1 5 6a2 2 0 0 1 2-2z',
   globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3.5 6 3.5 9s-.5 6-3.5 9c-3-3-3.5-6-3.5-9s.5-6 3.5-9z',
   paste: 'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 3.5h6v3.5H9z',
@@ -69,6 +70,9 @@ export function KindIcon({ kind, className = 'size-5' }: { kind: Category; class
     </svg>
   )
 }
+
+/** Home's pin on the map. */
+export const homeSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths.home}"/></svg>`
 
 /** The same drawing for the map's pins, which are made without React. */
 export const kindSvg = (kind: Category) =>

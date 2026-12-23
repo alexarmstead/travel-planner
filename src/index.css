@@ -588,6 +588,10 @@
   color: var(--ink);
   box-shadow: none;
 }
+.pin[data-kind='home'] span {
+  background: var(--ink);
+  color: var(--ground);
+}
 .pin svg {
   width: 0.95rem;
   height: 0.95rem;

@@ -244,3 +244,24 @@ export async function checkCosts({ iphone, computer, step, noSidewaysScroll }) {
   assert.equal(await iphone.getByText('not saved').count(), 0)
   step('a deleted plan takes its price along, and Undo brings both back')
 }
+
+export async function checkHome({ iphone, computer, step, noSidewaysScroll }) {
+  for (const page of [iphone, computer]) {
+    await tab(page, 'Plan')
+    await page.getByRole('group', { name: 'Days' }).getByRole('button', { name: 'All' }).click()
+  }
+  await computer.getByLabel('View').selectOption('agenda')
+  await computer.getByRole('button', { name: 'Details' }).click()
+  await sheet(computer).getByLabel('Home (start and end)').fill('5 test st, testville')
+  await sheet(computer).getByRole('list', { name: 'Home results' }).getByRole('button').first().click()
+  await done(computer)
+  for (const page of [iphone, computer]) await page.getByText(/^(Leave|Back) home$/).first().waitFor()
+  await noSidewaysScroll(iphone)
+  step('a home address adds the way from home and back to it on both devices')
+
+  await computer.getByRole('button', { name: 'Details' }).click()
+  await sheet(computer).getByRole('button', { name: 'Clear home' }).click()
+  await done(computer)
+  await iphone.getByText(/^(Leave|Back) home$/).first().waitFor({ state: 'detached' })
+  step('clearing home takes those ways away again')
+}

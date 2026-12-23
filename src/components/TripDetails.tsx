@@ -9,6 +9,8 @@ import { Sheet } from './Sheet'
 interface Props {
   /** Which plans to show, chosen here instead of on the plan. */
   show?: ReactNode
+  /** Where the trip starts and ends. */
+  home?: ReactNode
   trip: Trip
   email: string
   offline: boolean
@@ -17,7 +19,7 @@ interface Props {
   onError: (error: unknown) => void
 }
 
-export function TripDetails({ show, trip, email, offline: disconnected, onClose, onDelete, onError }: Props) {
+export function TripDetails({ show, home, trip, email, offline: disconnected, onClose, onDelete, onError }: Props) {
   // Someone who may only look reads these, and changes none.
   const viewer = isViewer(trip, email)
   const offline = disconnected || viewer
@@ -42,6 +44,7 @@ export function TripDetails({ show, trip, email, offline: disconnected, onClose,
             onSave={(endDate) => save({ endDate })}
           />
         </div>
+        {home}
         <TextField
           label="Travelers (separate with commas)"
           value={trip.travelerNames.join(', ')}

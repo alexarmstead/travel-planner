@@ -5,6 +5,7 @@ import type { Planner } from '../../hooks/usePlanner'
 import { useMedia } from '../../hooks/useMedia'
 import { flightLines, unscheduled } from '../../lib/pins'
 import { closeTogether } from '../../lib/results'
+import { isHome } from '../../lib/travel'
 import type { LatLng } from '../../lib/types'
 import type { MapPadding } from './layout'
 import { createMap, drawPins, drawResults, fitTo, setLines, setLook } from './mapSetup'
@@ -92,9 +93,10 @@ export default function MapView({ plan, finder, padding, onReady }: Props) {
   const isResult = (id: string) => results.some((r) => r.savedId === id)
   const hollow = status === 'all' ? unscheduled(places, allItems).filter((p) => !isResult(p.id)) : []
   const numbered = pins.filter((p) => !isResult(p.place.id))
-  const pinKey = JSON.stringify([numbered, hollow, selection?.placeIds])
+  const { home } = plan
+  const pinKey = JSON.stringify([numbered, hollow, selection?.placeIds, home])
   useEffect(() => {
-    if (map) return drawPins(map, numbered, hollow, selection?.placeIds ?? [], (id) => latest.current.selectPlace(id, 'map'))
+    if (map) return drawPins(map, numbered, hollow, selection?.placeIds ?? [], (id) => latest.current.selectPlace(id, 'map'), home && { place: home, onPick: () => latest.current.setSheet({ kind: 'trip' }) })
   }, [map, pinKey])
 
   const resultKey = JSON.stringify([results.map((r) => [r.letter, r.place.lat, r.place.lng, r.place.category]), finder.picked])
@@ -109,8 +111,10 @@ export default function MapView({ plan, finder, padding, onReady }: Props) {
   }, [map, resultKey])
 
   // The map frames the day when the day or filter changes, not on every edit.
-  const shown = pins.length ? pins.map((p) => p.place) : day ? [] : hollow
-  const fitKey = `${day} ${status} ${shown.length > 0} ${finder.active}`
+  // A day that leaves home or comes back to it shows the whole way; the trip as a whole stays on where it happens.
+  const homeDay = day && home && plan.travel.legsOn(day).some((l) => isHome(l.from) || isHome(l.to))
+  const shown = pins.length ? [...pins.map((p) => p.place), ...(homeDay ? [home] : [])] : day ? [] : hollow
+  const fitKey = `${day} ${status} ${shown.length > 0} ${finder.active} ${Boolean(homeDay)}`
   useEffect(() => {
     if (map && shown.length && !finder.active) fitTo(map, shown, pad, 13)
   }, [map, fitKey])

@@ -17,6 +17,14 @@ export interface Place extends PlaceFields {
   id: string
 }
 
+/** Where the trip starts and ends: one record per trip, kept apart from the places to visit. */
+export interface HomeFields {
+  name: string
+  lat: number
+  lng: number
+  address: string
+}
+
 export const itemTypes = ['flight', 'stay', 'transfer', 'activity', 'winery', 'food', 'cocktails', 'note'] as const
 export type ItemType = (typeof itemTypes)[number]
 export type Status = 'tentative' | 'locked'

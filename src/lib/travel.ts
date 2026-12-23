@@ -1,8 +1,8 @@
 import { milesText } from './distance'
 import { addDays } from './dates'
 import { hasTwoPlaces, itemDays, itemsOnDay } from './items'
-import type { Item, LatLng, Mode, Place, RouteFields, TravelChoice, When } from './types'
-import { formatLength, lengthMinutes } from './zones'
+import type { HomeFields, Item, LatLng, Mode, Place, RouteFields, TravelChoice, When } from './types'
+import { formatLength, lengthMinutes, shiftWhen } from './zones'
 
 /** The way from one stop to the next. */
 export interface Leg {
@@ -14,7 +14,20 @@ export interface Leg {
   edge?: 'out' | 'back'
   /** Minutes between two timed plans, or null. */
   gap: number | null
+  /** When the plan before is over, and when the next begins, where the clock knows. */
+  after?: When
+  before?: When
 }
+
+export const HOME_ID = 'home'
+/** Home, and the days the trip leaves it and comes back to it. */
+export interface HomeEnds {
+  place: Place
+  first: string
+  last: string
+}
+export const homePlace = ({ lat, lng, address }: HomeFields): Place => ({ id: HOME_ID, name: 'Home', lat, lng, address, category: 'other', url: '', notes: '' })
+export const isHome = (place: Place) => place.id === HOME_ID
 
 const WALK_KM = 1.5
 const SAME_SPOT_KM = 0.05
@@ -35,22 +48,27 @@ export const modeOf = (leg: Leg): Mode => choiceFor(leg).mode ?? (kmBetween(leg.
 /**
  * Every way to travel on a day, in order. The day starts at last night's stay and ends at tonight's.
  * Nothing leads into a flight that is landing, or out of one still in the air.
+ * The first day starts at home and the last one ends there, when home is known: by road to the first stop,
+ * or to the airport a flight leaves from.
  */
-export function dayLegs(items: Item[], day: string, places: Map<string, Place>): Leg[] {
+export function dayLegs(items: Item[], day: string, places: Map<string, Place>, home?: HomeEnds): Leg[] {
   const legs: Leg[] = []
   const lastNight = items.filter((i) => i.type === 'stay' && itemDays(i).includes(addDays(day, -1)))
-  let at = places.get((lastNight.find((i) => i.status === 'locked') ?? lastNight[0])?.placeId ?? '')
+  let last = lastNight.find((i) => i.status === 'locked') ?? lastNight[0]
+  let at = places.get(last?.placeId ?? '')
+  if (!at && home?.first === day) at = home.place
   /** When the plan before is over, if the clock knows. */
   let free: When | undefined
   const out = at
   const go = (to: Place | undefined, item: Item, by?: When, back?: boolean) => {
     if (!at || !to || kmBetween(at, to) < SAME_SPOT_KM) return
     const edge = back ? 'back' : at === out && !legs.length ? 'out' : undefined
-    legs.push({ from: at, to, item, gap: free && by ? lengthMinutes(free, by) : null, ...(edge && { edge }) })
+    legs.push({ from: at, to, item, gap: free && by ? lengthMinutes(free, by) : null, ...(edge && { edge }), ...(free?.time && { after: free }), ...(by?.time && { before: by }) })
   }
 
   let tonight: Item | undefined
   for (const item of itemsOnDay(items, day)) {
+    last = item
     const place = places.get(item.placeId)
     const begins = item.start.date === day
     const start = begins && item.start.time ? item.start : undefined
@@ -72,7 +90,24 @@ export function dayLegs(items: Item[], day: string, places: Map<string, Place>):
     at = next
   }
   if (tonight) go(places.get(tonight.placeId), tonight, undefined, true)
+  // The way home is kept with the last plan of the trip, since no plan comes after it.
+  else if (home?.last === day && last) go(home.place, last, undefined, true)
   return legs
+}
+
+const FIVE = 5
+const AIRPORT_EARLY = 120
+/** When to leave home for the first way, or when the last one gets back, to five minutes. */
+export function homeTime(leg: Leg, minutes: number | undefined): When | undefined {
+  if (!minutes) return undefined
+  const leaving = isHome(leg.from)
+  const known = leaving ? leg.before : leg.after
+  if (!known) return undefined
+  // A flight wants its passengers at the airport well before it leaves.
+  const early = leaving && leg.item.type === 'flight' ? AIRPORT_EARLY : 0
+  const exact = shiftWhen(known, leaving ? -minutes - early : minutes)
+  const over = Number(exact.time.slice(3)) % FIVE
+  return shiftWhen(exact, leaving ? -over : (FIVE - over) % FIVE)
 }
 
 /** A transfer's own way, when both ends are known. */

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { legs as legStore } from '../data/records'
 import { askRoute } from '../data/worker'
 import { decodeLine } from '../lib/polyline'
-import { choiceFor, dayLegs, isTight, modeOf, routeId, transferRoutes, travelText, type Leg } from '../lib/travel'
+import { choiceFor, dayLegs, isTight, modeOf, routeId, transferRoutes, travelText, type HomeEnds, type Leg } from '../lib/travel'
 import type { Item, LatLng, Mode, Place, RouteFields } from '../lib/types'
 
 interface Options {
@@ -12,6 +12,7 @@ interface Options {
   /** The picked day, or empty for all of them. */
   day: string
   placeMap: Map<string, Place>
+  home?: HomeEnds
   routes: Map<string, RouteFields>
   ready: boolean
   offline: boolean
@@ -28,11 +29,11 @@ const BUSY = 429
 const idOf = ({ from, to, mode }: Way) => routeId(from, to, mode)
 
 /** Travel times and route lines. Whatever is not saved with the trip yet is calculated one by one and saved. */
-export function useTravel({ tripId, items, days, day, placeMap, routes, ready, offline }: Options) {
+export function useTravel({ tripId, items, days, day, placeMap, home, routes, ready, offline }: Options) {
   /** Ways that could not be calculated, and whether asking again later might help. */
   const [failed, setFailed] = useState<ReadonlyMap<string, 'never' | 'later'>>(new Map())
 
-  const legs = useMemo(() => new Map(days.map((d) => [d, dayLegs(items, d, placeMap)])), [items, days, placeMap])
+  const legs = useMemo(() => new Map(days.map((d) => [d, dayLegs(items, d, placeMap, home)])), [items, days, placeMap, home])
   const waysOn = (d: string): Way[] => [
     ...(legs.get(d) ?? []).map((leg) => ({ from: leg.from, to: leg.to, mode: modeOf(leg) })),
     ...transferRoutes(items.filter((i) => i.start.date === d), placeMap),

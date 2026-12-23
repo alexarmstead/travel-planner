@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { chromium, devices } from 'playwright'
 import { build, preview } from 'vite'
-import { checkAdding, checkCosts, checkGoogle, checkOverview, checkTravel } from './travelCosts.mjs'
+import { checkAdding, checkCosts, checkGoogle, checkHome, checkOverview, checkTravel } from './travelCosts.mjs'
 import { checkPlanning, stubServices, WORKER_URL } from './planning.mjs'
 
 process.env.VITE_EMULATOR = '1'
@@ -125,6 +125,7 @@ try {
   await checkAdding({ iphone, computer, step, noSidewaysScroll })
   await checkGoogle({ iphone, computer, step })
   await checkOverview({ iphone, computer, step, noSidewaysScroll })
+  await checkHome({ iphone, computer, step, noSidewaysScroll })
 
   await iphone.getByRole('button', { name: 'Details' }).click()
   await iphone.getByLabel('Share with').fill('Viewer@Example.com')

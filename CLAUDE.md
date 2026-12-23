@@ -108,6 +108,14 @@ and keeps reporting it after turning back on its side. Side by side, `--safe-top
 4rem) or whenever there is a right inset, so nothing moves down; what sits in that corner keeps clear with
 `--corner-top` and `--corner-wide` (the search row, the rail, side panels, `page`). Use these, never the top inset itself.
 
+Home, where a trip starts and ends: the record `home/home` under the trip (`HomeFields`, set in the trip details by
+`HomeField`, which also keeps the last one on the device to offer to the next trip). It is not one of `places`, so no
+list of places has to leave it out; `homePlace` gives it the shape of one, with the id `home`. `dayLegs` starts the first
+day there and ends the last day there, so the way leads to the first stop, or to the airport a flight leaves from, and
+back from the last stop or the airport a flight lands at. Typed minutes and the mode are kept as for any way; the way
+home is kept on the trip's last plan. The agenda shows "Leave home" and "Back home" rows with a time (`homeTime`, to
+five minutes, and two hours early for a flight). Home is not in the backup.
+
 "Save to Trips": an iPhone shortcut posts a shared Google Maps link and a personal key to the
 Worker's `/save`. It waits in the Worker's D1 database (binding `DB`) until `useShared` collects
 it. A place saves itself when it is near the trip or this is the only trip coming up.

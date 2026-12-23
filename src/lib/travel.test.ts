@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { testItem, testPlace, when } from './testItems'
-import { dayLegs, isTight, kmBetween, modeOf, parseOwnMinutes, routeId, transferRoutes, travelText } from './travel'
+import { dayLegs, homePlace, homeTime, isTight, kmBetween, modeOf, parseOwnMinutes, routeId, transferRoutes, travelText } from './travel'
 import type { Item } from './types'
 
 // About 1.1 km apart for each 0.01 of latitude.
@@ -106,4 +106,44 @@ it('writes travel time', () => {
 
 it('reads typed minutes', () => {
   expect(['', '45', '0', '-5', '1.5', 'x', '1441'].map(parseOwnMinutes)).toEqual([null, 45, undefined, undefined, undefined, undefined, undefined])
+})
+
+describe('home, where the trip starts and ends', () => {
+  const place = homePlace({ name: 'Home', lat: 5, lng: 0, address: '1 Test St' })
+  const home = { place, first: '2030-01-01', last: '2030-01-03' }
+  const from = (items: Item[], day: string) => dayLegs(items, day, places, home).map((l) => `${l.from.id}>${l.to.id}`)
+
+  it('is left on the first day and reached again on the last', () => {
+    const items = [
+      testItem('a', 'winery', '2030-01-01 13:00', '2030-01-01 14:00', at('museum')),
+      hotel,
+      testItem('b', 'food', '2030-01-03 12:00', '2030-01-03 13:30', at('cafe')),
+    ]
+    expect(from(items, '2030-01-01')).toEqual(['home>museum', 'museum>hotel'])
+    expect(from(items, '2030-01-02')).toEqual([])
+    expect(from(items, '2030-01-03')).toEqual(['hotel>cafe', 'cafe>home'])
+    const [leave] = dayLegs(items, '2030-01-01', places, home)
+    expect(leave.edge).toBe('out')
+    expect(homeTime(leave, 293)).toMatchObject({ date: '2030-01-01', time: '08:05' })
+    const back = dayLegs(items, '2030-01-03', places, home).at(-1)!
+    expect([back.edge, back.item.id]).toEqual(['back', 'b'])
+    expect(homeTime(back, 293)).toMatchObject({ date: '2030-01-03', time: '18:25' })
+    expect(homeTime(back, undefined)).toBeUndefined()
+  })
+  it('leads to the airport a flight leaves from, and home from the one it lands at', () => {
+    const items = [
+      testItem('out', 'flight', '2030-01-01 09:00', '2030-01-01 11:00', at('port', 'far')),
+      testItem('in', 'flight', '2030-01-03 15:00', '2030-01-03 17:00', at('far', 'port')),
+    ]
+    expect(from(items, '2030-01-01')).toEqual(['home>port'])
+    expect(from(items, '2030-01-03')).toEqual(['port>home'])
+    // Two hours at the airport before the flight.
+    expect(homeTime(dayLegs(items, '2030-01-01', places, home)[0], 40)?.time).toBe('06:20')
+    expect(homeTime(dayLegs(items, '2030-01-03', places, home)[0], 40)?.time).toBe('17:40')
+  })
+  it('goes straight home from the last hotel when the last day is empty, and nowhere without plans', () => {
+    expect(from([hotel], '2030-01-03')).toEqual(['hotel>home'])
+    expect(from([], '2030-01-01')).toEqual([])
+    expect(dayLegs([hotel], '2030-01-03', places)).toEqual([])
+  })
 })

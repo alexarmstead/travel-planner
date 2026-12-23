@@ -1,7 +1,7 @@
 import { LngLat, Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl, type GeoJSONSource, type PaddingOptions } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { kindSvg } from '../Icons'
+import { homeSvg, kindSvg } from '../Icons'
 import type { Pin } from '../../lib/pins'
 import type { Result } from '../../lib/results'
 import type { LatLng, Place, PlaceFields } from '../../lib/types'
@@ -102,7 +102,7 @@ export function fitTo(map: MapLibreMap, places: LatLng[], padding: PaddingOption
 interface PinLook {
   text: string
   label: string
-  kind: 'stop' | 'hollow' | 'result'
+  kind: 'stop' | 'hollow' | 'result' | 'home'
   selected: boolean
 }
 
@@ -114,7 +114,7 @@ function addPin(map: MapLibreMap, place: PlaceFields, { text, label, kind, selec
   if (selected) element.dataset.selected = ''
   const face = element.appendChild(document.createElement('span'))
   if (text) face.textContent = text
-  else face.innerHTML = kindSvg(place.category)
+  else face.innerHTML = kind === 'home' ? homeSvg : kindSvg(place.category)
   element.addEventListener('click', (e) => {
     e.stopPropagation()
     onPick()
@@ -127,10 +127,11 @@ function addPin(map: MapLibreMap, place: PlaceFields, { text, label, kind, selec
 const removeAll = (markers: Marker[]) => () => markers.forEach((m) => m.remove())
 
 /** Replaces every pin; returns how to take them off again. Later pins sit on top, so stop 1 goes last. */
-export function drawPins(map: MapLibreMap, pins: Pin[], hollow: Place[], selected: string[], onPick: (id: string) => void) {
+export function drawPins(map: MapLibreMap, pins: Pin[], hollow: Place[], selected: string[], onPick: (id: string) => void, home?: { place: Place; onPick: () => void }) {
   const add = (place: Place, kind: PinLook['kind'], text: string) =>
     addPin(map, place, { kind, text, label: text ? `${text}. ${place.name}` : place.name, selected: selected.includes(place.id) }, () => onPick(place.id))
   return removeAll([
+    ...(home ? [addPin(map, home.place, { kind: 'home', text: '', label: 'Home', selected: false }, home.onPick)] : []),
     ...hollow.map((p) => add(p, 'hollow', '')),
     ...[...pins].reverse().map((p) => add(p.place, 'stop', String(p.number))),
   ])

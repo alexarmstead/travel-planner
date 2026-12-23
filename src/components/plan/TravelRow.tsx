@@ -1,6 +1,6 @@
 import type { Planner } from '../../hooks/usePlanner'
 import { directionsUrl } from '../../lib/results'
-import type { Leg } from '../../lib/travel'
+import { isHome, type Leg } from '../../lib/travel'
 import { Icon } from '../Icons'
 
 const other = { drive: 'walk', walk: 'drive' } as const
@@ -15,7 +15,8 @@ export function TravelRow({ plan, leg }: { plan: Planner; leg: Leg }) {
   // Without a connection nothing can be calculated or typed.
   if (!text && plan.offline) return null
   const open = () => plan.openTravel(leg)
-  const where = leg.edge === 'out' ? ` from ${leg.from.name}` : leg.edge === 'back' ? ` to ${leg.to.name}` : ''
+  // Home has a row of its own beside this one, so the way need not name it.
+  const where = isHome(leg.from) || isHome(leg.to) ? '' : leg.edge === 'out' ? ` from ${leg.from.name}` : leg.edge === 'back' ? ` to ${leg.to.name}` : ''
   return (
     <li className="stop way text-sm text-muted">
       <span className="when" />

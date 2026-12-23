@@ -1,8 +1,10 @@
 import type { Planner } from '../../hooks/usePlanner'
+import { HOME_ID } from '../../lib/travel'
 import { TripDetails } from '../TripDetails'
 import { AddSheet } from './AddSheet'
 import { ArrangeSheet } from './ArrangeSheet'
 import { EditCost, NewCost } from './CostSheets'
+import { HomeField } from './HomeField'
 import { EditItem, NewItem } from './ItemSheets'
 import { EditPlace, NewPlace } from './PlaceSheets'
 import { ScheduleSheet } from './ScheduleSheet'
@@ -25,7 +27,7 @@ export function Sheets({ plan, email, onDelete, onError }: Props) {
   const onClose = () => plan.setSheet((open) => (open === sheet ? undefined : open))
   switch (sheet?.kind) {
     case 'trip':
-      return <TripDetails show={<ShowChoice plan={plan} />} trip={plan.trip} email={email} offline={plan.offline} onClose={onClose} onDelete={onDelete} onError={onError} />
+      return <TripDetails show={<ShowChoice plan={plan} />} home={<HomeField plan={plan} />} trip={plan.trip} email={email} offline={plan.offline} onClose={onClose} onDelete={onDelete} onError={onError} />
     case 'toBook':
       return <ToBookSheet plan={plan} onClose={onClose} />
     case 'arrange':
@@ -48,7 +50,7 @@ export function Sheets({ plan, email, onDelete, onError }: Props) {
     }
     case 'travel': {
       const item = plan.itemMap.get(sheet.itemId)
-      const [from, to] = [plan.placeMap.get(sheet.fromId), plan.placeMap.get(sheet.toId)]
+      const [from, to] = [sheet.fromId, sheet.toId].map((id) => (id === HOME_ID ? plan.home : plan.placeMap.get(id)))
       return item && from && to && <TravelSheet plan={plan} leg={{ item, from, to, gap: null }} onClose={onClose} />
     }
     case 'item': {

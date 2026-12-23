@@ -2,7 +2,7 @@ import { collection, deleteDoc, deleteField, doc, onSnapshot, setDoc, updateDoc,
 import { db } from '../firebase'
 import type { AssistantMemory } from '../lib/memory'
 import type { BusyFields } from '../lib/gcal'
-import type { CostFields, ItemFields, PlaceFields, RouteFields } from '../lib/types'
+import type { CostFields, HomeFields, ItemFields, PlaceFields, RouteFields } from '../lib/types'
 import { stamp } from './stamp'
 
 const recordsOf = (tripId: string, kind: string) => collection(db, 'trips', tripId, kind)
@@ -49,6 +49,9 @@ export const legs = store<RouteFields>('legs')
 export const assistant = store<AssistantMemory>('assistant')
 /** Each person's own Google Calendar events on the trip's dates, by their user id. */
 export const busy = store<BusyFields>('busy')
+
+/** One record, `home`: where the trip starts and ends. */
+export const home = store<HomeFields>('home')
 
 /** A plan's price goes with it. */
 export function removeItem(tripId: string, id: string, costIds: string[]) {
