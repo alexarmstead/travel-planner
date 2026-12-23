@@ -47,14 +47,11 @@ export function WideLayout({ plan, map, finder, shared, assistant, searchInput }
   const soon = countdown(plan.trip.startDate, plan.trip.endDate, plan.today)
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="z-20 flex shrink-0 items-center gap-2 border-b border-line bg-ground pt-[calc(var(--safe-top)+0.375rem)] pr-[calc(env(safe-area-inset-right)+0.5rem)] pb-1.5 pl-[calc(env(safe-area-inset-left)+0.25rem)]">
-        <a href="#/trips" aria-label="All trips" className="btn btn-quiet w-11 px-0"><Icon name="back" /></a>
-        <SearchBox finder={finder} offline={plan.offline} input={searchInput} />
-      </header>
       <div className="relative flex min-h-0 flex-1">
         <section className="flex min-w-0 flex-col pr-2 pl-[env(safe-area-inset-left)]" style={{ width: `${share * 100}%` }}>
           {/* The same heading as the closed phone: the trip, its details and the round button that adds. */}
-          <div className="flex shrink-0 items-center gap-2 pt-2 pr-1 pb-1.5 pl-4">
+          <div className="flex shrink-0 items-center gap-1 pt-[calc(var(--safe-top)+0.5rem)] pr-1 pb-1.5 pl-1">
+            <a href="#/trips" aria-label="All trips" className="btn btn-quiet w-11 shrink-0 px-0"><Icon name="back" /></a>
             <div className="min-w-0 flex-1">
               <h1 className="truncate font-serif text-2xl leading-tight">{plan.trip.name || 'Untitled trip'}</h1>
               {(soon || plan.viewer || showingOnly(plan)) && <p className="truncate text-sm leading-tight text-muted">{[soon, plan.viewer && 'View only', showingOnly(plan)].filter(Boolean).join(' · ')}</p>}
@@ -88,15 +85,21 @@ export function WideLayout({ plan, map, finder, shared, assistant, searchInput }
           <span className="h-10 w-1 rounded-full bg-muted/50" />
         </div>
         <section aria-label={showing === 'map' ? 'Map' : 'Places without a day'} className="relative flex min-w-0 flex-1 flex-col">
-          {/* The map stays where it is underneath, so its view is the same on return. */}
-          <div className="absolute inset-0" style={showing === 'map' ? undefined : { visibility: 'hidden' }}>{map({ top: 0, bottom: 0, right: 0 })}</div>
-          {showing === 'places' && <WaitingPlaces plan={plan} />}
-          {!plan.viewer && (
-            <div role="group" aria-label="Beside the calendar" className="side-switch">
-              <button aria-pressed={showing === 'map'} onClick={() => setSide('map')}>Map</button>
-              <button aria-label="Places without a day" aria-pressed={showing === 'places'} onClick={() => setSide('places')}>Places</button>
-            </div>
-          )}
+          {/* Search sits over the half it searches, as it does over the closed phone's map. */}
+          <div className="z-10 flex shrink-0 border-b border-line bg-ground pt-[calc(var(--safe-top)+0.375rem)] pr-2 pb-1.5 pl-3">
+            <SearchBox finder={finder} offline={plan.offline} input={searchInput} />
+          </div>
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            {/* The map stays where it is underneath, so its view is the same on return. */}
+            <div className="absolute inset-0" style={showing === 'map' ? undefined : { visibility: 'hidden' }}>{map({ top: 0, bottom: 0, right: 0 })}</div>
+            {showing === 'places' && <WaitingPlaces plan={plan} />}
+            {!plan.viewer && (
+              <div role="group" aria-label="Beside the calendar" className="side-switch">
+                <button aria-pressed={showing === 'map'} onClick={() => setSide('map')}>Map</button>
+                <button aria-label="Places without a day" aria-pressed={showing === 'places'} onClick={() => setSide('places')}>Places</button>
+              </div>
+            )}
+          </div>
         </section>
         {/* The tabs of the closed phone, down the far edge where the right thumb rests. */}
         <Tabs plan={plan} icons onPick={finder.close} className="tabs rail z-10 flex shrink-0 flex-col justify-end border-l border-line bg-surface" />

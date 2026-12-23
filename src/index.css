@@ -522,10 +522,11 @@
 .tab[aria-pressed='true'] > span {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
-/* The same tabs down the right edge, gathered at the bottom for the thumb. */
+/* The same tabs down the right edge, gathered at the bottom for the thumb. On an open iPhone Duo they fill
+   the column the clock and Wi-Fi sit in, which is only taken at its top. */
 .rail {
-  width: calc(4rem + env(safe-area-inset-right));
-  padding: 0.25rem env(safe-area-inset-right) max(0.5rem, env(safe-area-inset-bottom)) 0;
+  width: max(4rem, env(safe-area-inset-right));
+  padding: calc(var(--safe-top) + 0.25rem) 0 max(0.5rem, env(safe-area-inset-bottom));
 }
 .rail .tab {
   flex: 0 0 auto;
