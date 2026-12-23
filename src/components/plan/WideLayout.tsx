@@ -86,7 +86,7 @@ export function WideLayout({ plan, map, finder, shared, assistant, searchInput }
         </div>
         <section aria-label={showing === 'map' ? 'Map' : 'Places without a day'} className="relative flex min-w-0 flex-1 flex-col">
           {/* Search sits over the half it searches, as it does over the closed phone's map. */}
-          <div className="z-10 flex shrink-0 border-b border-line bg-ground pt-[calc(var(--safe-top)+0.375rem)] pr-2 pb-1.5 pl-3">
+          <div className="z-10 flex min-h-(--corner-top) shrink-0 items-start border-b border-line bg-ground pt-[calc(var(--safe-top)+0.375rem)] pr-[max(0.5rem,calc(var(--corner-wide)-4rem))] pb-1.5 pl-3">
             <SearchBox finder={finder} offline={plan.offline} input={searchInput} />
           </div>
           <div className="relative flex min-h-0 flex-1 flex-col">

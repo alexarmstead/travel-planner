@@ -103,8 +103,10 @@ Beside the map (`WideLayout`) the navigation is the closed phone's: the same hea
 same icon tabs as a rail down the far right edge (`.rail`), gathered at the bottom for the thumb. The rail fills the
 right safe-area inset, in line with the Duo's clock and Wi-Fi, which take only the top of that column. There is no bar
 across the top: the back arrow is beside the trip's name and the search box is above the map.
-After a rotation the open Duo also reports a top inset though nothing is there; side by side, `--safe-top` is zero
-whenever there is a right inset. Use `var(--safe-top)`, never the top inset itself.
+Upright, the open Duo has its clock and Wi-Fi in the top right corner but reports a top inset across the whole width,
+and keeps reporting it after turning back on its side. Side by side, `--safe-top` is zero for such a tall inset (over
+4rem) or whenever there is a right inset, so nothing moves down; what sits in that corner keeps clear with
+`--corner-top` and `--corner-wide` (the search row, the rail, side panels, `page`). Use these, never the top inset itself.
 
 "Save to Trips": an iPhone shortcut posts a shared Google Maps link and a personal key to the
 Worker's `/save`. It waits in the Worker's D1 database (binding `DB`) until `useShared` collects

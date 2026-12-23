@@ -38,6 +38,8 @@
   --transport: #e2e6e5;
   --other: #e4e2dc;
   --safe-top: env(safe-area-inset-top);
+  --corner-top: 0px;
+  --corner-wide: 0px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -91,7 +93,7 @@
   min-height: 100dvh;
   max-width: var(--page-max, 44rem);
   margin-inline: auto;
-  padding: calc(var(--safe-top) + 0.75rem) calc(env(safe-area-inset-right) + 1.25rem)
+  padding: calc(max(var(--safe-top), var(--corner-top)) + 0.75rem) calc(env(safe-area-inset-right) + 1.25rem)
     calc(env(safe-area-inset-bottom) + 6rem) calc(env(safe-area-inset-left) + 1.25rem);
 }
 
@@ -137,7 +139,7 @@
     height: 100dvh;
     max-height: none;
     border-radius: 0;
-    padding-top: var(--safe-top);
+    padding-top: max(var(--safe-top), var(--corner-top));
     padding-left: 1.25rem;
   }
 }
@@ -153,11 +155,16 @@
   }
 }
 
-/* Beside the map, an open iPhone Duo keeps its clock and Wi-Fi in a column down the right edge, which the right inset
-   already clears. After a rotation it reports a top inset as well, which would leave an empty band across the top. */
+/* Beside the map, an open iPhone Duo keeps its clock and Wi-Fi in the top right corner only, yet reports an inset
+   across the whole top when upright, and goes on reporting it after turning back on its side, where the right inset
+   already clears them. A top inset that tall (over 4rem) is taken as that corner: nothing moves down for it, and only
+   what sits in the corner keeps clear, by `--corner-top` down and `--corner-wide` in from the right. */
 @media (min-width: 40rem), (min-width: 35rem) and (max-height: 30rem) {
   :root {
-    --safe-top: max(0px, calc(env(safe-area-inset-top) - env(safe-area-inset-right) * 1000));
+    --corner: max(0px, calc((env(safe-area-inset-top) - 4rem) * 1000 - env(safe-area-inset-right) * 1000));
+    --corner-top: min(env(safe-area-inset-top), var(--corner));
+    --corner-wide: min(calc(env(safe-area-inset-top) * 1.55), var(--corner));
+    --safe-top: max(0px, calc(env(safe-area-inset-top) - env(safe-area-inset-right) * 1000 - var(--corner)));
   }
 }
 /* The offline label already clears the status bar. */
@@ -533,7 +540,7 @@
    the column the clock and Wi-Fi sit in, which is only taken at its top. */
 .rail {
   width: max(4rem, env(safe-area-inset-right));
-  padding: calc(var(--safe-top) + 0.25rem) 0 max(0.5rem, env(safe-area-inset-bottom));
+  padding: calc(max(var(--safe-top), var(--corner-top)) + 0.25rem) 0 max(0.5rem, env(safe-area-inset-bottom));
 }
 .rail .tab {
   flex: 0 0 auto;
