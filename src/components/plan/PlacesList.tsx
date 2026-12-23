@@ -51,9 +51,12 @@ function Group({ plan, title, places, wanted }: { plan: Planner; title: string; 
                 <span className="block truncate text-sm text-muted">{wanted.has(place) ? place.address : 'On the plan'}</span>
               </span>
             </button>
-            <button className="btn btn-quiet shrink-0 px-3" disabled={plan.offline} onClick={() => plan.schedule(place)}>
-              Add to day
-            </button>
+            {/* Only for a place still waiting: one on the plan, tentative or locked in, gets another time from its own page. */}
+            {wanted.has(place) && (
+              <button className="btn btn-quiet shrink-0 px-3" disabled={plan.offline} onClick={() => plan.schedule(place)}>
+                Add to day
+              </button>
+            )}
           </li>
         ))}
       </ul>
