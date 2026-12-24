@@ -34,3 +34,15 @@ export async function findTripArea(tripName: string, signal: AbortSignal): Promi
   }
   return undefined
 }
+
+/** Where a typed address is, looking near the trip first. Undefined when the map knows no such address. */
+export async function findAddress(address: string, near: Near | undefined, signal: AbortSignal): Promise<{ lat: number; lng: number } | undefined> {
+  const bias: Record<string, string> = near ? { lat: near.lat.toFixed(3), lon: near.lng.toFixed(3), zoom: near.wide ? '6' : '10' } : {}
+  // The whole address first; then without what comes before the street's number, such as a suite or the place's name.
+  const tries = [...new Set([address, address.replace(/^[^\d,]*,\s*/, '')])].filter((q) => q.trim())
+  for (const q of tries) {
+    const [found] = await askPhoton({ q, limit: '1', ...bias }, signal)
+    if (found) return { lat: found.geometry.coordinates[1], lng: found.geometry.coordinates[0] }
+  }
+  return undefined
+}

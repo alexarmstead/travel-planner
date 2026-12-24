@@ -80,6 +80,8 @@ The Dec 23, 2026 redesign, on top of all that:
 - Beside the map the Plan tab starts on Trip days; a phone starts on the agenda.
 - The kind of a place is a picker in the heading of its page and of its plans' pages (`PlaceFacts`). Changing it also
   retypes the plans there that had their type from the place (`retyped`).
+- An address typed on a saved place moves its pin there (`moveToAddress`, `findAddress`), so travel times follow; when it
+  moves far, `googleId` is cleared and found again by name. "Move pin to this address" does the same for one typed earlier.
 - A plan is "removed" from the calendar, never "deleted": its place stays saved until it is deleted on the Places tab.
 - The clock views end each day with the way back to that night's hotel under the last plan (`wayBack`, `BackTag`);
   the agenda has it as the row above the hotel.

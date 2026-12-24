@@ -1,3 +1,6 @@
+import { findAddress } from '../data/search'
+import { milesText } from '../lib/distance'
+import { kmBetween } from '../lib/travel'
 import { useMemo, useRef, useState } from 'react'
 import { assistant as assistantStore, home as homeStore, items as itemStore, places as placeStore, removeItem, updateOrder } from '../data/records'
 import type { Trip } from '../data/trips'
@@ -214,6 +217,22 @@ export function usePlanner({ trip, offline: disconnected, viewer = false, hidden
     view: chosenView ?? (sideBySide ? '7day' : 'agenda'), setView, pickDay, selectItem, selectPlace, savePlace, addShared, updateItem,
     titleOf: (item: ItemFields) => itemTitle(item, placeMap),
 
+    /**
+     * A typed address moves the place's pin there, so that travel times follow. Without this the pin stays where the
+     * place was first found, and the way there is worked out to the old spot.
+     */
+    moveToAddress: async (place: Place, address: string): Promise<'moved' | 'same' | 'none'> => {
+      if (!address.trim()) return 'same'
+      const found = await findAddress(address, near, new AbortController().signal).catch(() => undefined)
+      if (!found) return 'none'
+      const km = kmBetween(place, found)
+      if (km < 0.05) return 'same'
+      // Google's listing belongs to the old spot; from the new one it is looked up afresh by name.
+      const before = { lat: place.lat, lng: place.lng, googleId: place.googleId ?? '' }
+      placeStore.update(trip.id, place.id, { ...found, ...(km > 1 && { googleId: '' }) }).catch(onError)
+      onDone(`${place.name || 'Place'} moved ${milesText(km)} to its new address`, () => placeStore.update(trip.id, place.id, before).catch(onError))
+      return 'moved'
+    },
     updatePlace: (id: string, changes: Partial<PlaceFields>) => {
       placeStore.update(trip.id, id, changes).catch(onError)
       // A place given another kind takes along the plans that had their type from it.

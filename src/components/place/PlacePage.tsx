@@ -64,7 +64,7 @@ export function PlacePage({ plan, place, onClose }: { plan: Planner; place: Plac
         <PlaceMap about={info.about} />
         <div className="border-b border-line">
           {info.hours && <PlaceHours hours={info.hours} date={plan.today} />}
-          <Fold title="Edit details"><PlaceForm place={place} offline={plan.offline} save={save} /></Fold>
+          <Fold title="Edit details"><PlaceForm place={place} offline={plan.offline} save={save} locate={(address) => plan.moveToAddress(place, address)} /></Fold>
         </div>
       </div>
       <button
