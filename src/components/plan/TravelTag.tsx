@@ -11,7 +11,7 @@ const TAG_MIN = 22
 
 /** Travel time in the space above a plan on the clock. A short gap has room for "Tight" only. */
 export function TravelTag({ plan, leg, block }: { plan: Planner; leg: Leg; block: Block }) {
-  const { text, tight } = plan.travel.timeOf(leg)
+  const { text, tight, mode } = plan.travel.timeOf(leg)
   const room = leg.gap === null ? block.top >= TAG_MIN : leg.gap >= TAG_MIN
   if (!text || (!room && !tight)) return null
   return (
@@ -22,6 +22,7 @@ export function TravelTag({ plan, leg, block }: { plan: Planner; leg: Leg; block
       onClick={() => plan.openTravel(leg)}
     >
       {tight && <Tight />}
+      {room && <Icon name={mode === 'walk' ? 'walk' : 'car'} className="size-3.5 shrink-0" />}
       {room && <span className="overflow-hidden">{text.split(' · ')[0]}</span>}
     </button>
   )
