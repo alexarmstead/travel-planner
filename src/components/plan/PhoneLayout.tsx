@@ -73,7 +73,8 @@ export function PhoneLayout({ plan, map, finder, shared, assistant, searchInput 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div ref={area} className="relative min-h-0 flex-1 overflow-clip">
-        {map({ top: size.top, bottom: mapOpen ? heights[Math.min(snap, 1)] : 0, right: size.right })}
+        {/* What the panel will cover once it has risen, so that results are fitted above it from the first moment. */}
+        {map({ top: size.top, bottom: mapOpen ? (more ? half : STRIP_PX) : 0, right: size.right })}
         <div ref={top} className={`absolute inset-x-0 top-0 z-20 gap-2 pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] pt-[calc(var(--safe-top)+0.5rem)] pb-2 ${mapOpen ? 'flex' : 'hidden'}`}>
           <button aria-label="Back to the plan" className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface" onClick={closeMap}><Icon name="back" /></button>
           <SearchBox finder={finder} offline={plan.offline} input={searchInput} />
