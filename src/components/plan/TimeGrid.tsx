@@ -114,7 +114,7 @@ export function TimeGrid({ plan }: { plan: Planner }) {
               })}
               {plan.travel.legsOn(day).map((leg) => {
                 // The way from home and back is long enough to take its own stretch of the clock; so does a drive put there by hand.
-                if (isHome(leg.from) || isHome(leg.to) || (choiceFor(leg).time && leg === wayBack(plan.travel.legsOn(day)))) return <HomeDriveBlock key={`drive-${leg.from.id}-${leg.to.id}`} {...drives} leg={leg} day={day} blocks={blocks[i]} />
+                if (isHome(leg.from) || isHome(leg.to) || (choiceFor(leg).time && leg.item.type === 'stay')) return <HomeDriveBlock key={`drive-${leg.from.id}-${leg.to.id}`} {...drives} leg={leg} day={day} blocks={blocks[i]} />
                 const block = leg.edge !== 'back' && blocks[i].find((b) => b.item === leg.item)
                 return block && <TravelTag key={leg.item.id} plan={plan} leg={leg} block={block} />
               })}

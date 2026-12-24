@@ -88,7 +88,7 @@ The Dec 23, 2026 redesign, on top of all that:
   travel time yet, it sits in the "Any time" row (`LooseDrives`), as does the way back to the hotel. Home's days are the first
   and last with anything planned, not the trip's dates.
   Such a drive can be carried to a time on its own day (`placeDrive`, kept as `time` in the way's `travel` entry, with Undo),
-  and carried back to the "Any time" row to find its own time again.
+  and carried back to the "Any time" row to find its own time again. The same time is "Leave at" in the travel sheet.
 - A row of the Places list is swiped left to archive it (`SwipeRow`), at the owner's word in place of a button on
   the row; the place's own page has an Archive button too.
 - A price is paid or not: one "Paid" tick (`paid` on the cost, `isPaid`), at the owner's word in place of deposits, due

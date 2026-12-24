@@ -1,6 +1,6 @@
 import type { Planner } from '../../hooks/usePlanner'
-import { parseOwnMinutes, travelText, type Leg } from '../../lib/travel'
-import { SelectField, TextField } from '../Fields'
+import { choiceFor, isHome, parseOwnMinutes, travelText, type Leg } from '../../lib/travel'
+import { SelectField, TextField, TimeField } from '../Fields'
 import { Sheet } from '../Sheet'
 
 export function TravelSheet({ plan, leg, onClose }: { plan: Planner; leg: Leg; onClose: () => void }) {
@@ -27,6 +27,10 @@ export function TravelSheet({ plan, leg, onClose }: { plan: Planner; leg: Leg; o
             if (minutes !== undefined) plan.chooseTravel(leg, { minutes })
           }}
         />
+        {/* The drives that have a stretch of the clock to themselves: from home, back to it, and to the hotel. */}
+        {(isHome(leg.from) || isHome(leg.to) || leg.item.type === 'stay') && (
+          <TimeField label="Leave at (blank to fit the plans)" value={choiceFor(leg).time ?? ''} disabled={plan.offline} onSave={(time) => plan.placeDrive(leg, time)} />
+        )}
       </div>
     </Sheet>
   )
