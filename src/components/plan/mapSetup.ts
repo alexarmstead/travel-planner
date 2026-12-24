@@ -13,7 +13,7 @@ export const styleFor = (dark: boolean) => `https://tiles.openfreemap.org/styles
 /** The map in the app's own colors: paper, sage and a gray-green sea, so the plan's pins stand out. */
 const tints = {
   light: { background: '#f4f6f5', water: '#cfe0e6', waterway: '#cfe0e6', park: '#dcebd8', landcover: '#e6efe3', landuse: '#eef1f0' },
-  dark: { background: '#161d1c', water: '#0d1719', waterway: '#0d1719', park: '#1d2b22', landcover: '#1a2620', landuse: '#19211f' },
+  dark: { background: '#171b14', water: '#0d1719', waterway: '#0d1719', park: '#1d2b22', landcover: '#1a2620', landuse: '#19211f' },
 }
 export function setLook(map: MapLibreMap, dark: boolean) {
   const tint: Record<string, string> = tints[dark ? 'dark' : 'light']
@@ -85,7 +85,7 @@ export function setLines(map: MapLibreMap, lines: Record<LineKind, [number, numb
         source: LINES,
         filter: ['==', ['get', 'kind'], kind],
         layout: { 'line-cap': cap, 'line-join': 'round' },
-        paint: { 'line-color': dark ? '#8fd0d6' : '#1d5c63', 'line-width': width, ...(dashes && { 'line-dasharray': dashes }) },
+        paint: { 'line-color': dark ? '#b5c99a' : '#3f5233', 'line-width': width, ...(dashes && { 'line-dasharray': dashes }) },
       })
     }
   }

@@ -73,7 +73,9 @@ Phase 4 is built, changed from the spec at the owner's word (the Dec 23 notes fu
   The Google consent screen must be "In production", or permissions lapse after a week.
 
 The Dec 23, 2026 redesign, on top of all that:
-- The look is white, near-black text and one deep teal accent, in the system sans throughout; `font-serif` is kept as the
+- The look is white, near-black text and one deep green accent ("Woodland, soft", chosen by the owner from mockups on
+  Dec 23: camouflage colors as light tints on a white page), in the system sans throughout; squared off at the owner's word
+  ("more angular"): the radius tokens in `index.css` are all a few pixels, and `rounded-full` is overridden to match; `font-serif` is kept as the
   name of the heading style and is the same face, heavier. Every plan and place carries its kind's drawing (`KindIcon`).
 - "Trip days" (view `7day`) is the clock from the trip's first day, up to seven days side by side; a longer trip shows
   the seven that hold the picked day.
@@ -189,9 +191,9 @@ Offered but not built: a "Search here" button on the map, importing Google Takeo
 - `SIDE_BY_SIDE` in `useMedia.ts` picks calendar-beside-map or the phone's map and sheet;
   `index.css` repeats the same query.
 - Details open in `Sheet`: a bottom sheet under 640 px, a side panel above.
-- The look: white, near-black text, thin lines, one deep teal accent, soft fills per kind with dark text, and a
-  drawing for every kind. The owner found serif headings and olive too much like Claude, and dislikes plum, tan
-  backgrounds and harsh, saturated colors.
+- The look: white, near-black text, thin lines, one deep woodland green accent, soft camouflage tints per kind (sage,
+  khaki, sand, grey-green) with dark text, and a drawing for every kind. The owner found serif headings too much like
+  Claude, and dislikes plum, tan backgrounds and harsh, saturated colors; the page itself stays white.
 - Colors are the tokens in `src/index.css`, light and dark. Targets are 44 px or more,
   inputs 16 px, and safe-area insets are respected everywhere.
 - iPhone Duo viewports to keep working (CSS px): 382x580 and 594x368 outer, 669x867 and
