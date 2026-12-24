@@ -125,7 +125,12 @@ export async function stubServices(context) {
 }
 
 export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }) {
-  const search = async (page, text) => page.getByLabel('Search places').fill(text)
+  // On a phone the search box is on the map, which is a screen of its own.
+  const search = async (page, text) => {
+    const box = page.getByLabel('Search places')
+    if (!(await box.isVisible())) await page.getByRole('button', { name: 'Map', exact: true }).click()
+    await box.fill(text)
+  }
   const onDay = (page, day, text) => page.locator(`[data-day="${day}"]`).getByText(text)
   const sheet = (page) => page.getByRole('dialog')
   const row = (page, name) => page.getByRole('listitem').getByRole('button', { name })

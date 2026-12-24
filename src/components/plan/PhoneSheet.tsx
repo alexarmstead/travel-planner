@@ -10,22 +10,26 @@ interface Props {
   onSnap: (snap: Snap) => void
   header: ReactNode
   children: ReactNode
+  /** The whole screen, with nothing to drag: the plan by itself, the map out of sight behind it. */
+  full?: boolean
 }
 
 const TAP_PX = 6
 const FLICK_PX_PER_MS = 0.4
 
 /** The phone's plan panel. It rests at three heights and follows a finger on its header. */
-export function PhoneSheet({ heights, snap, inset, onSnap, header, children }: Props) {
+export function PhoneSheet({ heights, snap, inset, onSnap, header, children, full }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const drag = useRef<{ y: number; height: number; time: number; moved: boolean }>(undefined)
   const height = heights[snap]
+  // With one height there is nothing to drag, so no handle.
+  const still = full || heights[0] === heights[2]
   useEffect(() => {
     if (box.current) box.current.style.height = `${height}px`
   }, [height])
 
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
-    if ((e.target as Element).closest('button:not([data-handle]), a')) return
+    if (still || (e.target as Element).closest('button:not([data-handle]), a, select')) return
     e.currentTarget.setPointerCapture(e.pointerId)
     drag.current = { y: e.clientY, height: box.current!.offsetHeight, time: e.timeStamp, moved: false }
   }
@@ -53,9 +57,9 @@ export function PhoneSheet({ heights, snap, inset, onSnap, header, children }: P
 
   // Clipped, not hidden: bringing a row into view must never scroll the panel's own header away.
   return (
-    <div ref={box} className="phone-sheet absolute inset-x-0 bottom-0 z-10 flex flex-col overflow-clip rounded-t-2xl bg-ground shadow-[0_-2px_12px_rgb(0_0_0/0.18)]" style={{ paddingRight: snap === 2 ? inset : 0 }}>
-      <div className="shrink-0 touch-none" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
-        <button
+    <div ref={box} className={`phone-sheet absolute inset-x-0 bottom-0 z-10 flex flex-col overflow-clip bg-ground ${full ? 'pt-[calc(var(--safe-top)+0.5rem)]' : 'rounded-t-2xl shadow-[0_-2px_12px_rgb(0_0_0/0.18)]'}`} style={{ paddingRight: snap === 2 ? inset : 0 }}>
+      <div className={`shrink-0 ${still ? '' : 'touch-none'}`} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+        {still ? !full && <span className="block h-2.5" /> : <button
           data-handle
           className="grid h-5 w-full place-items-center"
           aria-label={snap === 2 ? 'Show the map' : 'Show more of the plan'}
@@ -66,7 +70,7 @@ export function PhoneSheet({ heights, snap, inset, onSnap, header, children }: P
           }}
         >
           <span className="h-1 w-10 rounded-full bg-muted/50" />
-        </button>
+        </button>}
         {header}
       </div>
       {children}

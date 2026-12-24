@@ -123,6 +123,12 @@ The Dec 23 simplification of the Plan tab, at the owner's word: a hotel shows on
 nights above); a Google Calendar event that repeats a plan of the day is left out (`withoutPlanned`); the day strip has no
 dots; a day's heading has no buttons (the round + adds to the picked day); the locked-in/tentative filter lives in the trip
 details and on Costs, and the header says "Tentative only" while one is on. Do not add controls back to this screen unasked.
+On a phone (`PhoneLayout`) each tab has the whole screen, at the owner's word after finding map, search, tray and plan on
+one screen too much: the map is a screen of its own, opened by the map button beside the trip's name, with the search box
+above it and the days below; a picked pin or a search brings the list up under it. The back arrow there, or any tab,
+returns. The view choice sits at the end of the day strip. The tray of places is not on the phone's Plan tab: places
+waiting for a day are the first group of the Places tab, with Arrange. Several Google Calendar events on a day fold
+into one line ("2 from your calendar").
 Beside the map (`WideLayout`) the navigation is the closed phone's: the same heading with ••• and the round +, and the
 same icon tabs as a rail down the far right edge (`.rail`), gathered at the bottom for the thumb. The rail fills the
 right safe-area inset, in line with the Duo's clock and Wi-Fi, which take only the top of that column. There is no bar

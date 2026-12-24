@@ -12,11 +12,14 @@ const statuses: Record<StatusFilter, string> = { all: 'All plans', locked: 'Lock
 export function PlanBar({ plan }: { plan: Planner }) {
   return (
     <div className="flex shrink-0 items-center pl-3">
-      <IconChoice label="View" icon="views" options={views} value={plan.view} onChange={plan.setView} />
+      <ViewChoice plan={plan} />
       <PlaceTray plan={plan} />
     </div>
   )
 }
+
+/** How to look at the plan, behind one icon. */
+export const ViewChoice = ({ plan }: { plan: Planner }) => <IconChoice label="View" icon="views" options={views} value={plan.view} onChange={plan.setView} />
 
 /** A choice behind an icon. The list that opens is the phone's own. */
 function IconChoice<T extends string>({ label, icon, options, value, onChange }: ChoiceProps<T> & { icon: IconName }) {

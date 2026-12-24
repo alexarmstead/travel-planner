@@ -8,21 +8,26 @@ import { PhoneSheet, type Snap } from './PhoneSheet'
 import { PlanPane } from './PlanPane'
 import { SearchBox } from './SearchBox'
 import { SearchResults } from './SearchResults'
-import { PlanBar, showingOnly, Tabs } from './Toolbar'
+import { showingOnly, Tabs, ViewChoice } from './Toolbar'
 
-const PEEK_PX = 124
+const STRIP_PX = 76
 const HALF_MIN_PX = 320
 
+/**
+ * A phone shows one thing at a time. Each tab has the whole screen; the map is a screen of its own, opened from the
+ * button beside the trip's name, with the search box above it and the days below.
+ */
 export function PhoneLayout({ plan, map, finder, shared, assistant, searchInput }: LayoutProps) {
   const area = useRef<HTMLDivElement>(null)
   const top = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ area: 600, top: 60, right: 0 })
-  const [snap, setSnap] = useState<Snap>(1)
+  const [mapOpen, setMapOpen] = useState(false)
+  const [snap, setSnap] = useState<Snap>(0)
 
   useLayoutEffect(() => {
     const measure = () => {
       const { paddingRight } = getComputedStyle(top.current!)
-      setSize({ area: area.current!.offsetHeight, top: top.current!.offsetHeight, right: parseFloat(paddingRight) - 12 })
+      setSize((old) => ({ area: area.current!.offsetHeight, top: top.current!.offsetHeight || old.top, right: parseFloat(paddingRight) - 12 }))
     }
     measure()
     const watcher = new ResizeObserver(measure)
@@ -31,68 +36,89 @@ export function PhoneLayout({ plan, map, finder, shared, assistant, searchInput 
     return () => watcher.disconnect()
   }, [])
 
-  const full = Math.max(PEEK_PX, size.area - size.top)
-  const heights: [number, number, number] = [PEEK_PX, Math.min(full, Math.max(PEEK_PX, Math.round(size.area * 0.52), HALF_MIN_PX)), full]
+  // On the map the panel holds the days, and more only while there is more to show: search results, or a picked pin's day.
+  const more = finder.active || Boolean(plan.selection)
+  const under = Math.max(STRIP_PX, size.area - size.top)
+  const half = Math.min(under, Math.max(STRIP_PX, Math.round(size.area * 0.52), HALF_MIN_PX))
+  const heights: [number, number, number] = !mapOpen ? [size.area, size.area, size.area] : more ? [STRIP_PX, half, under] : [STRIP_PX, STRIP_PX, STRIP_PX]
 
   // The keyboard hides the lower half, so results fill the screen while typing and then share it with the map.
   useEffect(() => {
-    setSnap(finder.active && finder.typing ? 2 : 1)
+    setSnap(finder.active ? (finder.typing ? 2 : 1) : 0)
   }, [finder.active, finder.typing, finder.picked])
-
-  // Reading and talking need the room; planning needs the map.
+  // A picked pin shows its row under the map.
   useEffect(() => {
-    setSnap(plan.tab === 'plan' || plan.tab === 'places' ? 1 : 2)
-  }, [plan.tab])
-  // Picking something shows both the map and its row; placing a pin needs the map.
-  useEffect(() => {
-    if (plan.selection) setSnap(1)
+    if (plan.selection?.from === 'map') setSnap(1)
   }, [plan.selection])
-  // Dropping needs the days in view.
+  // Placing a pin needs the map, and all of it.
   useEffect(() => {
-    if (plan.dragging) setSnap((s) => (s === 0 ? 1 : s))
-  }, [plan.dragging])
-  useEffect(() => {
-    if (plan.placing !== undefined) setSnap(0)
+    if (plan.placing === undefined) return
+    setMapOpen(true)
+    setSnap(0)
   }, [plan.placing])
 
+  const openMap = () => {
+    plan.setSelection(undefined)
+    setSnap(0)
+    setMapOpen(true)
+  }
+  const closeMap = () => {
+    finder.close()
+    plan.setPlacing(undefined)
+    setMapOpen(false)
+  }
+
   const soon = countdown(plan.trip.startDate, plan.trip.endDate, plan.today)
+  const days = plan.tab === 'plan' || plan.tab === 'places'
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div ref={area} className="relative min-h-0 flex-1 overflow-clip">
-        {map({ top: size.top, bottom: heights[Math.min(snap, 1)], right: size.right })}
-        <div ref={top} className="absolute inset-x-0 top-0 z-20 flex gap-2 pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] pt-[calc(var(--safe-top)+0.5rem)] pb-2">
-          <a href="#/trips" aria-label="All trips" className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface"><Icon name="back" /></a>
+        {map({ top: size.top, bottom: mapOpen ? heights[Math.min(snap, 1)] : 0, right: size.right })}
+        <div ref={top} className={`absolute inset-x-0 top-0 z-20 gap-2 pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] pt-[calc(var(--safe-top)+0.5rem)] pb-2 ${mapOpen ? 'flex' : 'hidden'}`}>
+          <button aria-label="Back to the plan" className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface" onClick={closeMap}><Icon name="back" /></button>
           <SearchBox finder={finder} offline={plan.offline} input={searchInput} />
         </div>
         <PhoneSheet
           heights={heights}
           inset={size.right}
-          snap={snap}
+          snap={mapOpen ? snap : 2}
           onSnap={setSnap}
-          header={
-            <div className="flex items-center gap-2 pr-3 pb-1.5 pl-4">
+          full={!mapOpen}
+          header={!mapOpen && (
+            <div className="flex items-center gap-1 pr-3 pb-1.5 pl-1.5">
+              <a href="#/trips" aria-label="All trips" className="grid h-11 w-9 shrink-0 place-items-center text-muted"><Icon name="back" /></a>
               <div className="min-w-0 flex-1">
                 <h1 className="truncate font-serif text-2xl leading-tight">{plan.trip.name || 'Untitled trip'}</h1>
-                {(soon || plan.viewer || showingOnly(plan)) && <p className="text-sm leading-tight text-muted">{[soon, plan.viewer && 'View only', showingOnly(plan)].filter(Boolean).join(' · ')}</p>}
+                {(soon || plan.viewer || showingOnly(plan)) && <p className="truncate text-sm leading-tight text-muted">{[soon, plan.viewer && 'View only', showingOnly(plan)].filter(Boolean).join(' · ')}</p>}
               </div>
+              <button className="btn btn-quiet w-11 px-0" aria-label="Map" onClick={openMap}><Icon name="map" /></button>
               <button className="btn btn-quiet w-11 px-0" aria-label="Details" onClick={() => plan.setSheet({ kind: 'trip' })}><Icon name="more" /></button>
               {!plan.viewer && <button className="btn btn-primary w-11 rounded-full px-0" aria-label={plan.addNew.label} disabled={plan.offline} onClick={plan.addNew.open}><Icon name="plus" /></button>}
             </div>
-          }
+          )}
         >
-          {finder.active ? (
+          {mapOpen && finder.active ? (
             <SearchResults plan={plan} finder={finder} />
           ) : (
             <>
-              {(plan.tab === 'plan' || plan.tab === 'places') && <DayStrip plan={plan} />}
-              {plan.tab === 'plan' && <NextUp plan={plan} />}
-              {plan.tab === 'plan' && <PlanBar plan={plan} />}
-              <PlanPane plan={plan} finder={finder} shared={shared} assistant={assistant} />
+              {(days || mapOpen) && (
+                <div className="flex shrink-0 items-center">
+                  <div className="min-w-0 flex-1"><DayStrip plan={plan} /></div>
+                  {plan.tab === 'plan' && !mapOpen && <span className="pr-1.5"><ViewChoice plan={plan} /></span>}
+                </div>
+              )}
+              {plan.tab === 'plan' && !mapOpen && <NextUp plan={plan} />}
+              {(!mapOpen || more) && <PlanPane plan={plan} finder={finder} shared={shared} assistant={assistant} />}
             </>
           )}
         </PhoneSheet>
       </div>
-      <Tabs plan={plan} icons onPick={finder.close} className="tabs z-10 flex shrink-0 border-t border-line bg-surface pb-[max(0px,calc(env(safe-area-inset-bottom)-0.5rem))]" />
+      <Tabs
+        plan={plan}
+        icons
+        onPick={closeMap}
+        className={`tabs z-10 shrink-0 border-t border-line bg-surface pb-[max(0px,calc(env(safe-area-inset-bottom)-0.5rem))] ${mapOpen ? 'hidden' : 'flex'}`}
+      />
     </div>
   )
 }

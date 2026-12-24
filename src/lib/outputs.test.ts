@@ -76,4 +76,6 @@ it('shows a person’s own events on the right day in the trip’s zone', () => 
 it('a calendar event that repeats a plan of the day is left out', () => {
   const rows = [{ title: 'Stay at Hill Hotel' }, { title: 'Dentist' }, { title: 'Spare day' }]
   expect(withoutPlanned(rows, ['Hill Hotel', '', 'Spa']).map((r) => r.title)).toEqual(['Dentist', 'Spare day'])
+  // The saved place may carry the longer name.
+  expect(withoutPlanned([{ title: 'Stay at Hill Hotel' }, { title: 'Busy' }, { title: 'Sea' }], ['Hill Hotel, by the Sea']).map((r) => r.title)).toEqual(['Busy', 'Sea'])
 })

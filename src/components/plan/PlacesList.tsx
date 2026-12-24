@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Fold } from '../place/Fold'
 import type { PlaceFinder } from '../../hooks/usePlaceFinder'
 import type { Planner } from '../../hooks/usePlanner'
@@ -19,8 +20,16 @@ export function PlacesList({ plan, finder, shared }: { plan: Planner; finder: Pl
     <div ref={box} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
       <SharedList shared={shared} finder={finder} offline={plan.offline} />
       {plan.loaded && plan.places.length === 0 && <p className="py-6 text-muted">No saved places yet.</p>}
+      {/* Places still waiting for a day come first, whatever their kind, with one button to fit them all in. */}
+      <Group
+        plan={plan}
+        title={`Waiting for a day (${wanted.size})`}
+        wanted={wanted}
+        places={plan.places.filter((p) => wanted.has(p))}
+        action={wanted.size > 1 && !plan.viewer && <button className="chip px-3.5 font-medium text-accent" disabled={plan.offline} onClick={() => plan.setSheet({ kind: 'arrange' })}>Arrange</button>}
+      />
       {groupOrder.map((kind) => (
-        <Group key={kind} plan={plan} title={plurals[kindNames[kind]] ?? kindNames[kind]} wanted={wanted} places={plan.places.filter((p) => kindOf(p.category) === kind)} />
+        <Group key={kind} plan={plan} title={plurals[kindNames[kind]] ?? kindNames[kind]} wanted={wanted} places={plan.places.filter((p) => kindOf(p.category) === kind && !wanted.has(p))} />
       ))}
       {plan.archivedPlaces.length > 0 && (
         <div className="mt-4 border-y border-line">
@@ -43,13 +52,13 @@ export function PlacesList({ plan, finder, shared }: { plan: Planner; finder: Pl
   )
 }
 
-function Group({ plan, title, places, wanted }: { plan: Planner; title: string; places: Place[]; wanted: Set<Place> }) {
+function Group({ plan, title, places, wanted, action }: { plan: Planner; title: string; places: Place[]; wanted: Set<Place>; action?: ReactNode }) {
   if (places.length === 0) return null
   // Places still waiting for a day come first.
   const sorted = [...places].sort((a, b) => Number(wanted.has(b)) - Number(wanted.has(a)) || a.name.localeCompare(b.name))
   return (
     <section className="pt-3">
-      <h2 className="text-sm text-muted">{title}</h2>
+      <div className="flex min-h-7 items-center"><h2 className="flex-1 text-sm text-muted">{title}</h2>{action}</div>
       <ul aria-label={title} className="mt-1 divide-y divide-line rounded-xl bg-surface">
         {sorted.map((place) => (
           <SwipeRow

@@ -885,6 +885,27 @@ body:has(dialog[data-google][open]) [data-testid='map'] * {
 .fold[open] > summary > svg:last-child {
   rotate: 90deg;
 }
+/* Several Google Calendar events on a day, behind one quiet line. */
+.busy-fold > summary {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.busy-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.busy-fold > summary > svg:last-child {
+  margin-left: auto;
+  transition: rotate 0.15s;
+}
+.busy-fold[open] > summary > svg:last-child {
+  rotate: 90deg;
+}
 /* A row of buttons that runs on to the side when it does not fit. */
 .actions {
   display: flex;
