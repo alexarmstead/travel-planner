@@ -11,6 +11,8 @@ export interface PlaceFields {
   url: string
   notes: string
   /** Google's id for the place. It may be kept; what Google says about the place may not. */
+  /** Set aside: off the Places list, the map and every suggestion, and still there to bring back. */
+  archived?: boolean
   googleId?: string
 }
 export interface Place extends PlaceFields {

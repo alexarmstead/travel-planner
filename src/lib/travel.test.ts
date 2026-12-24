@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { testItem, testPlace, when } from './testItems'
-import { dayLegs, wayBack, homePlace, homeTime, isTight, kmBetween, modeOf, parseOwnMinutes, routeId, transferRoutes, travelText } from './travel'
+import { dayLegs, wayBack, homeDrive, homePlace, homeTime, isTight, kmBetween, modeOf, parseOwnMinutes, routeId, transferRoutes, travelText } from './travel'
 import type { Item } from './types'
 
 // About 1.1 km apart for each 0.01 of latitude.
@@ -145,6 +145,16 @@ describe('home, where the trip starts and ends', () => {
     expect([back.edge, back.item.id]).toEqual(['back', 'b'])
     expect(homeTime(back, 293)).toMatchObject({ date: '2030-01-03', time: '18:25' })
     expect(homeTime(back, undefined)).toBeUndefined()
+    // On the clock: the way back starts when the last plan is over and lasts as long as the drive.
+    expect(homeDrive(back, 293, '2030-01-03')).toMatchObject({ top: 13 * 60 + 30, height: 293, leaving: false })
+    expect(homeDrive(back, 293, '2030-01-02')).toBeUndefined()
+    expect(homeDrive(back, undefined, '2030-01-03')).toBeUndefined()
+    // The way out ends when the first plan begins: 13:00 less 293 minutes, rounded down to five.
+    const out = dayLegs(items, '2030-01-01', places, home)[0]
+    expect(homeDrive(out, 293, '2030-01-01')).toMatchObject({ top: 8 * 60 + 5, height: 293, leaving: true })
+    // Straight to a hotel with a check-in time: the drive ends then.
+    const toHotel = dayLegs([{ ...hotel, start: when('2030-01-01 15:00') }], '2030-01-01', places, home)[0]
+    expect(homeDrive(toHotel, 60, '2030-01-01')).toMatchObject({ top: 14 * 60, leaving: true })
   })
   it('leads to the airport a flight leaves from, and home from the one it lands at', () => {
     const items = [

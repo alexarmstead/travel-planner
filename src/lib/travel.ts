@@ -121,6 +121,28 @@ export function homeTime(leg: Leg, minutes: number | undefined): When | undefine
   return shiftWhen(exact, leaving ? -over : (FIVE - over) % FIVE)
 }
 
+/** The drive from home or back to it as a stretch of one day's clock: where it starts, and how long it shows. */
+export interface HomeDrive {
+  /** Minutes after midnight. */
+  top: number
+  height: number
+  /** When to leave home, or when to expect to be back. */
+  time: When
+  leaving: boolean
+}
+export function homeDrive(leg: Leg, minutes: number | undefined, day: string): HomeDrive | undefined {
+  const leaving = isHome(leg.from)
+  // Nobody has to be on time for a check-in, but its time still says when the drive there ends.
+  const checkIn = leaving && !leg.before && leg.item.start.date === day && leg.item.start.time ? leg.item.start : undefined
+  const time = homeTime(checkIn ? { ...leg, before: checkIn } : leg, minutes)
+  if (!time || !minutes) return undefined
+  const start = leaving ? time : leg.after!
+  if (start.date !== day) return undefined
+  const top = Number(start.time.slice(0, 2)) * 60 + Number(start.time.slice(3))
+  // A drive that runs past midnight is shown as far as the day goes.
+  return { top, height: Math.min(minutes, 1440 - top), time, leaving }
+}
+
 /** A transfer's own way, when both ends are known. */
 export function transferRoutes(items: Item[], places: Map<string, Place>): { from: Place; to: Place; mode: Mode }[] {
   return items.flatMap((item) => {

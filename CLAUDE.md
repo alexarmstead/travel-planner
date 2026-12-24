@@ -82,6 +82,11 @@ The Dec 23, 2026 redesign, on top of all that:
   retypes the plans there that had their type from the place (`retyped`).
 - An address typed on a saved place moves its pin there (`moveToAddress`, `findAddress`), so travel times follow; when it
   moves far, `googleId` is cleared and found again by name. "Move pin to this address" does the same for one typed earlier.
+- The clock views show the drive from home and back as a hatched stretch as long as the drive (`homeDrive`,
+  `HomeDriveBlock`): it ends when the first plan or check-in begins, and starts when the last plan is over.
+- A plan shows small signs beside its lock for a reservation made and a price paid, in full or in part (`Marks`, `paidState`).
+- A place can be archived (`archived`): off the Places list, the tray, the map and Arrange, listed under "Archived" at the
+  foot of the Places tab with Restore, and still found by plans made there. Saving the same place again restores it.
 - A plan is "removed" from the calendar, never "deleted": its place stays saved until it is deleted on the Places tab.
 - The clock views end each day with the way back to that night's hotel under the last plan (`wayBack`, `BackTag`);
   the agenda has it as the row above the hotel.

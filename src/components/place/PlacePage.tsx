@@ -67,16 +67,28 @@ export function PlacePage({ plan, place, onClose }: { plan: Planner; place: Plac
           <Fold title="Edit details"><PlaceForm place={place} offline={plan.offline} save={save} locate={(address) => plan.moveToAddress(place, address)} /></Fold>
         </div>
       </div>
-      <button
-        className="btn mt-2 -ml-4 text-danger"
-        disabled={plan.offline}
-        onClick={() => {
-          onClose()
-          plan.removePlace(place)
-        }}
-      >
-        Delete
-      </button>
+      <div className="mt-2 -ml-4 flex flex-wrap">
+        <button
+          className="btn btn-quiet"
+          disabled={plan.offline}
+          onClick={() => {
+            if (!place.archived) onClose()
+            plan.archivePlace(place, !place.archived)
+          }}
+        >
+          {place.archived ? 'Restore to Places' : 'Archive'}
+        </button>
+        <button
+          className="btn text-danger"
+          disabled={plan.offline}
+          onClick={() => {
+            onClose()
+            plan.removePlace(place)
+          }}
+        >
+          Delete
+        </button>
+      </div>
     </Sheet>
   )
 }

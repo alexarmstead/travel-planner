@@ -436,6 +436,23 @@
 .waiting:disabled {
   opacity: 0.55;
 }
+/* Reserved and paid, as small signs on a plan. */
+.marks {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.125rem;
+  pointer-events: none;
+}
+.marks [data-part] {
+  opacity: 0.5;
+}
+/* Time on the road from home and back: on the clock like a plan, but plainly not one. */
+.drive {
+  border: 1.5px dashed color-mix(in srgb, var(--muted) 60%, var(--ground));
+  background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--line) 70%, transparent) 6px 7px);
+  color: var(--muted);
+}
 /* One day of the whole-trip view: its number, then its plans as small bars. */
 .trip-cell {
   display: flex;

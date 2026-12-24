@@ -1,6 +1,7 @@
 import type { Planner } from '../../hooks/usePlanner'
 import type { Block } from '../../lib/grid'
-import type { Leg } from '../../lib/travel'
+import { homeDrive, type Leg } from '../../lib/travel'
+import { formatTime } from '../../lib/times'
 import { Icon } from '../Icons'
 import { Tight } from './TravelRow'
 import { HOUR_PX } from './useGridDrag'
@@ -40,6 +41,29 @@ export function BackTag({ plan, leg, block }: { plan: Planner; leg: Leg; block: 
       {tight && <Tight />}
       <Icon name={plan.travel.timeOf(leg).mode === 'walk' ? 'walk' : 'car'} className="size-3.5 shrink-0" />
       <span className="truncate">{way ? `${way} to ${leg.to.name}` : `To ${leg.to.name}`}</span>
+    </button>
+  )
+}
+
+/** The drive from home, or back to it, as a stretch of the clock as long as the drive itself. */
+export function HomeDriveBlock({ plan, leg, day }: { plan: Planner; leg: Leg; day: string }) {
+  const { text, minutes } = plan.travel.timeOf(leg)
+  const drive = homeDrive(leg, minutes, day)
+  if (!drive) return null
+  const way = text.split(' · ')[0]
+  const label = drive.leaving ? `Leave home ${formatTime(drive.time.time)}` : `Home ${formatTime(drive.time.time)}`
+  return (
+    <button
+      className="drive absolute inset-x-px z-[1] flex flex-col items-start overflow-hidden rounded-lg px-1.5 py-1 text-left text-[0.75rem] leading-tight"
+      style={{ top: (drive.top / 60) * HOUR_PX, height: Math.max(22, (drive.height / 60) * HOUR_PX) }}
+      aria-label={`${label}, ${way}`}
+      disabled={plan.offline}
+      onClick={() => plan.openTravel(leg)}
+    >
+      {/* A day's column can be narrow, so the time has a line to itself. */}
+      <span className="flex w-full items-center gap-1 font-medium"><Icon name="car" className="size-3.5 shrink-0" /><span className="truncate">{drive.leaving ? 'Leave home' : 'Home'}</span></span>
+      {drive.height >= 40 && <span className="w-full truncate font-medium">{formatTime(drive.time.time)}</span>}
+      {drive.height >= 65 && <span className="w-full truncate">{way.replace(' drive', '')}</span>}
     </button>
   )
 }

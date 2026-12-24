@@ -55,7 +55,7 @@ export function OverviewTools({ plan }: { plan: Planner }) {
       <h2 className="pt-2 text-sm text-muted">Files</h2>
       <div className={row}>
         {calendarFile}
-        <button className="btn btn-quiet px-3" onClick={() => deliver(fileName(trip.name, 'json'), 'application/json', JSON.stringify(buildBackup(trip, plan.places, plan.allItems, plan.costs), null, 1))}>
+        <button className="btn btn-quiet px-3" onClick={() => deliver(fileName(trip.name, 'json'), 'application/json', JSON.stringify(buildBackup(trip, [...plan.places, ...plan.archivedPlaces], plan.allItems, plan.costs), null, 1))}>
           Export backup
         </button>
         <button className="btn btn-quiet px-3" disabled={plan.offline} onClick={() => file.current?.click()}>Import backup (as a new trip)</button>

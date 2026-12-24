@@ -5,6 +5,7 @@ import { formatTime } from '../../lib/times'
 import type { Item } from '../../lib/types'
 import { KindIcon } from '../Icons'
 import { LockButton } from './LockButton'
+import { Marks } from './Marks'
 import type { DragMode } from './useGridDrag'
 
 interface Props {
@@ -38,6 +39,8 @@ export function GridItem({ plan, item, minutes = 0, resize, onDrag, ignoreClick,
         </span>
         {minutes >= 75 && <span className="block">{formatTime(item.start.time)}</span>}
       </button>
+      {/* On the clock the signs sit in the bottom corner, clear of the name; a bar has them beside its lock. */}
+      <Marks plan={plan} item={item} className={minutes ? 'absolute right-1 bottom-0.5' : 'self-center pr-0.5'} />
       <span className="hidden @min-[5.5rem]:block"><LockButton plan={plan} item={item} small /></span>
       {resize && !plan.offline && (
         <span

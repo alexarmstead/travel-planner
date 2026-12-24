@@ -12,6 +12,7 @@ import { formatLength, lengthMinutes } from '../../lib/zones'
 import { Icon, KindIcon } from '../Icons'
 import { BusyRows } from './BusyRows'
 import { LockButton } from './LockButton'
+import { Marks } from './Marks'
 import { TravelRow } from './TravelRow'
 import { useScrollToSelected } from './useScrollToSelected'
 import { useTrayDrag, type Drop } from './useTrayDrag'
@@ -110,6 +111,7 @@ function Row({ plan, item, day, carry }: { plan: Planner; item: Item; day: strin
             {details.length > 0 && <span className="block text-sm leading-snug break-words opacity-85">{details.join(' · ')}</span>}
           </span>
         </button>
+        <Marks plan={plan} item={item} />
         <LockButton plan={plan} item={item} />
       </div>
     </li>

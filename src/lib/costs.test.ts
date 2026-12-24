@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addUp, balanceOf, blankCost, blankPayment, costsWith, costSum, groupCosts, isOverdue, listPayments, paymentId, priceMissing, withPayment } from './costs'
+import { addUp, balanceOf, paidState, blankCost, blankPayment, costsWith, costSum, groupCosts, isOverdue, listPayments, paymentId, priceMissing, withPayment } from './costs'
 import { testItem } from './testItems'
 import type { Cost, CostFields, Item } from './types'
 
@@ -58,4 +58,15 @@ it('changes and removes one payment of a draft', () => {
   expect(withPayment(one, 'a', { amount: 5 }).payments).toEqual({ a: { ...blankPayment('Deposit'), amount: 5 } })
   expect(withPayment(one, 'a', null).payments).toEqual({})
   expect(paymentId(1_900_000_000_000) < paymentId(1_900_000_000_001)).toBe(true)
+})
+
+it('tells a plan paid in full from one with a deposit down', () => {
+  const cost = { ...blankCost(2), amount: 10000, basis: 'total' as const }
+  const pay = (amount: number, paidDate = '2030-01-01') => ({ label: '', amount, dueDate: '', paidDate })
+  expect(paidState(undefined)).toBeUndefined()
+  expect(paidState(cost)).toBeUndefined()
+  expect(paidState({ ...cost, payments: { a: pay(4000) } })).toBe('part')
+  expect(paidState({ ...cost, payments: { a: pay(4000), b: pay(6000, '') } })).toBe('part')
+  expect(paidState({ ...cost, payments: { a: pay(4000), b: pay(6000) } })).toBe('paid')
+  expect(paidState({ ...cost, amount: null, payments: { a: pay(4000) } })).toBeUndefined()
 })

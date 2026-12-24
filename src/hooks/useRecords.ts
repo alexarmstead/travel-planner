@@ -43,7 +43,9 @@ export function useRecords(tripId: string, hiddenId: string | undefined, onLost:
     // Booking numbers are for the people who made the bookings.
     const itemList = viewer ? shown(items).map((i) => ({ ...i, confirmation: '' })) : shown(items)
     return {
-      places: list,
+      // An archived place is in no list, but a plan made there before still finds it.
+      places: list.filter((p) => !p.archived),
+      archivedPlaces: list.filter((p) => p.archived),
       placeMap: new Map(list.map((p) => [p.id, p])),
       items: itemList,
       itemMap: new Map(itemList.map((i) => [i.id, i])),

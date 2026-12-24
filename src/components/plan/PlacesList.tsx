@@ -1,3 +1,4 @@
+import { Fold } from '../place/Fold'
 import type { PlaceFinder } from '../../hooks/usePlaceFinder'
 import type { Planner } from '../../hooks/usePlanner'
 import type { Shared } from '../../hooks/useShared'
@@ -20,6 +21,23 @@ export function PlacesList({ plan, finder, shared }: { plan: Planner; finder: Pl
       {groupOrder.map((kind) => (
         <Group key={kind} plan={plan} title={plurals[kindNames[kind]] ?? kindNames[kind]} wanted={wanted} places={plan.places.filter((p) => kindOf(p.category) === kind)} />
       ))}
+      {plan.archivedPlaces.length > 0 && (
+        <div className="mt-4 border-y border-line">
+          <Fold title={`Archived (${plan.archivedPlaces.length})`}>
+            <ul aria-label="Archived" className="divide-y divide-line pb-2">
+              {[...plan.archivedPlaces].sort((a, b) => a.name.localeCompare(b.name)).map((place) => (
+                <li key={place.id} className="flex items-center">
+                  <button className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 text-left" onClick={() => plan.setSheet({ kind: 'place', id: place.id })}>
+                    <span className="kind" data-cat={place.category}><KindIcon kind={place.category} className="size-4" /></span>
+                    <span className="min-w-0 break-words">{place.name || 'Unnamed place'}</span>
+                  </button>
+                  <button className="btn btn-quiet shrink-0 px-3" disabled={plan.offline} onClick={() => plan.archivePlace(place, false)}>Restore</button>
+                </li>
+              ))}
+            </ul>
+          </Fold>
+        </div>
+      )}
     </div>
   )
 }

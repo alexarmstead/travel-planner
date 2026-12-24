@@ -135,8 +135,12 @@ export function usePlanner({ trip, offline: disconnected, viewer = false, hidden
     if (item && !day) setLastDay(itemDays(item)[0])
   }
 
+  /** Saved places, archived ones too: a place found again is the same place, not a second one. */
+  const everyPlace = [...records.places, ...records.archivedPlaces]
+  const setArchived = (id: string, archived: boolean) => placeStore.update(trip.id, id, { archived }).catch(onError)
   const savePlace = (fields: PlaceFields): string => {
-    const saved = findSaved(records.places, fields)
+    const saved = findSaved(everyPlace, fields)
+    if (saved?.archived) setArchived(saved.id, false)
     if (saved) return saved.id
     const { id, saved: done } = placeStore.add(trip.id, fields)
     done.catch(onError)
@@ -145,7 +149,8 @@ export function usePlanner({ trip, offline: disconnected, viewer = false, hidden
 
   /** Adds a place shared from Google Maps and returns the id it is saved under. */
   const addShared = async (sharedId: string, fields: PlaceFields): Promise<string> => {
-    const saved = findSaved(records.places, fields)
+    const saved = findSaved(everyPlace, fields)
+    if (saved?.archived) setArchived(saved.id, false)
     if (!saved) await placeStore.put(trip.id, sharedId, fields)
     return saved?.id ?? sharedId
   }
@@ -198,7 +203,7 @@ export function usePlanner({ trip, offline: disconnected, viewer = false, hidden
   /** Puts a place on the calendar at once, saving it first if needed, and offers Undo. */
   const schedulePlace = (place: Place, date: string, time = '', more: Partial<ItemFields> = {}) => {
     // A place saved by this very tap goes again with Undo, unless another plan has come to use it meanwhile.
-    const fresh = !place.id && !findSaved(records.places, withoutId(place))
+    const fresh = !place.id && !findSaved(everyPlace, withoutId(place))
     const saved = withId(place)
     const unsave = (ids: string[]) => {
       if (!live.current.items.some((i) => !ids.includes(i.id) && (i.placeId === saved.id || i.toPlaceId === saved.id))) placeStore.remove(trip.id, saved.id).catch(onError)
@@ -286,6 +291,11 @@ export function usePlanner({ trip, offline: disconnected, viewer = false, hidden
     },
     removeItem: (item: Item) =>
       onRemove({ id: item.id, label: itemTitle(item, placeMap), removed: true, commit: () => removeItem(trip.id, item.id, records.costs.filter((c) => c.itemId === item.id).map((c) => c.id)) }),
+    /** Takes a place off the lists without deleting it, or brings it back. Its plans stay as they are. */
+    archivePlace: (place: Place, archived = true) => {
+      setArchived(place.id, archived)
+      if (archived) onDone(`${place.name || 'Place'} archived`, () => setArchived(place.id, false))
+    },
     removePlace: (place: Place) =>
       onRemove({ id: place.id, label: place.name || 'place', commit: () => placeStore.remove(trip.id, place.id) }),
   }

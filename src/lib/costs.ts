@@ -22,6 +22,13 @@ export const paidOn = ({ payments }: CostFields) =>
 export const balanceOf = (cost: CostFields) => (cost.amount === null ? 0 : costSum(cost).total - paidOn(cost))
 
 /** A linked cost follows its plan. One whose plan is gone stands on its own. */
+/** Paid in full, partly paid (a deposit), or not at all. A plan with no price has nothing to pay. */
+export function paidState(cost: CostFields | undefined): 'paid' | 'part' | undefined {
+  if (!cost || !cost.amount) return undefined
+  const paid = paidOn(cost)
+  return paid <= 0 ? undefined : balanceOf(cost) <= 0 ? 'paid' : 'part'
+}
+
 export const costStatus = (cost: Cost, items: Map<string, Item>): Status => items.get(cost.itemId)?.status ?? cost.status
 
 export const costsWith = (costs: Cost[], items: Map<string, Item>, filter: StatusFilter) =>
