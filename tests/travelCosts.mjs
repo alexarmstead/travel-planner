@@ -179,6 +179,8 @@ export async function checkOverview({ iphone, computer, step, noSidewaysScroll }
 }
 
 export async function checkGoogle({ iphone, computer, step }) {
+  // Several events on a day fold into one line, which opens with a tap.
+  for (const page of [computer, iphone]) await page.locator('section[data-day="2030-04-12"]').getByText(/^\d+ from your calendar$/).click()
   await computer.locator('section[data-day="2030-04-12"]').getByRole('list', { name: 'From Google Calendar' }).getByText(/Dentist · \d+:00 [AP]M – \d+:00 [AP]M/).first().waitFor()
   await onDay(iphone, '2030-04-12', /Dentist/).first().waitFor()
   await onDay(iphone, DAY, 'City Museum').click()
