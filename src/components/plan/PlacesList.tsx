@@ -5,7 +5,8 @@ import type { Shared } from '../../hooks/useShared'
 import { groupOrder, kindNames, kindOf } from '../../lib/kinds'
 import { unscheduled } from '../../lib/pins'
 import type { Place } from '../../lib/types'
-import { Icon, KindIcon } from '../Icons'
+import { KindIcon } from '../Icons'
+import { SwipeRow } from './SwipeRow'
 import { SharedList } from './SharedList'
 import { useScrollToSelected } from './useScrollToSelected'
 
@@ -51,9 +52,12 @@ function Group({ plan, title, places, wanted }: { plan: Planner; title: string; 
       <h2 className="text-sm text-muted">{title}</h2>
       <ul aria-label={title} className="mt-1 divide-y divide-line rounded-xl bg-surface">
         {sorted.map((place) => (
-          <li
+          <SwipeRow
             key={place.id}
-            className="flex items-center rounded-xl data-selected:outline-2 data-selected:outline-ink"
+            label="Archive"
+            disabled={plan.offline}
+            onSwipe={() => plan.archivePlace(place)}
+            className="rounded-xl data-selected:outline-2 data-selected:outline-ink"
             data-selected={plan.selection?.placeIds.includes(place.id) || undefined}
           >
             <button
@@ -75,10 +79,7 @@ function Group({ plan, title, places, wanted }: { plan: Planner; title: string; 
                 Add to day
               </button>
             )}
-            <button className="btn btn-quiet size-11 shrink-0 p-0 text-muted" aria-label="Archive" disabled={plan.offline} onClick={() => plan.archivePlace(place)}>
-              <Icon name="archive" className="size-5" />
-            </button>
-          </li>
+          </SwipeRow>
         ))}
       </ul>
     </section>

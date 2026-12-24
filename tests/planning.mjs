@@ -375,13 +375,24 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   newer.delete(computer.context())
   // A place is archived from its row, leaves the list on both devices, and comes back with Restore.
   const bakery = (page) => page.getByRole('listitem').filter({ hasText: 'Corner Bakery' })
-  await bakery(computer).getByRole('button', { name: 'Archive' }).click()
+  // Swiped left: a short pull slides back, a long one archives.
+  const swipe = async (far) => {
+    const at = await bakery(computer).boundingBox()
+    await computer.mouse.move(at.x + at.width - 30, at.y + at.height / 2)
+    await computer.mouse.down()
+    await computer.mouse.move(at.x + at.width - 30 - far, at.y + at.height / 2 + 2, { steps: 8 })
+    await computer.mouse.up()
+  }
+  await swipe(50)
+  await bakery(computer).waitFor()
+  assert.equal(await sheet(computer).count(), 0, 'a swipe does not open the place')
+  await swipe(160)
   await computer.getByText('Corner Bakery archived').waitFor()
   await bakery(computer).waitFor({ state: 'detached' })
   await computer.getByText('Archived (1)').click()
   await bakery(computer).getByRole('button', { name: 'Restore' }).click()
-  await bakery(computer).getByRole('button', { name: 'Archive' }).waitFor()
-  step('a place is archived from the Places list and restored')
+  await bakery(computer).getByRole('button', { name: 'Corner Bakery' }).waitFor()
+  step('a place is swiped left to archive it, and restored')
   const stored = async () => {
     const answer = await fetch('http://127.0.0.1:8080/v1/projects/demo-trips/databases/(default)/documents:runQuery', {
       method: 'POST',
