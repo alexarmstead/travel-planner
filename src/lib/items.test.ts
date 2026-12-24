@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changeEndTime, changeStart, itemDays, itemsOnDay, itemTitle, moveItem, planDays, reorder, zoneOnDay } from './items'
+import { changeEndTime, changeStart, itemDays, itemsOnDay, itemTitle, moveItem, planDays, reorder, retyped, zoneOnDay } from './items'
 import { testItem, testPlace, when } from './testItems'
 import { formatTime } from './times'
 
@@ -74,3 +74,18 @@ it('takes the zone from the latest earlier plan', () => {
 })
 
 it('writes times', () => expect(['00:05', '12:00', '14:01'].map(formatTime)).toEqual(['12:05 AM', '12:00 PM', '2:01 PM']))
+
+it('retypes the plans at a place when the place turns out to be another kind', () => {
+  const items = [
+    testItem('a', 'activity', '2030-01-01 17:00', undefined, { placeId: 'hilt' }),
+    testItem('b', 'food', '2030-01-02 19:00', undefined, { placeId: 'hilt' }),
+    testItem('c', 'activity', '2030-01-01 10:00', undefined, { placeId: 'museum' }),
+    testItem('d', 'stay', '2030-01-01', '2030-01-02', { placeId: 'hilt' }),
+  ]
+  // Saved as "other", which plans as an activity; it is a bar.
+  expect(retyped(items, 'hilt', 'other', 'cocktails')).toEqual([{ id: 'a', type: 'cocktails' }])
+  // The dinner there was given its own type, and keeps it.
+  expect(retyped(items, 'hilt', 'food', 'winery')).toEqual([{ id: 'b', type: 'winery' }])
+  expect(retyped(items, 'hilt', 'other', 'sight')).toEqual([])
+  expect(retyped(items, 'hilt', 'other', 'stay')).toEqual([])
+})

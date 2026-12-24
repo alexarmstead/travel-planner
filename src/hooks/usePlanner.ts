@@ -7,7 +7,7 @@ import { blankItem } from '../lib/draft'
 import type { AssistantMemory } from '../lib/memory'
 import { busyOnDay, withoutPlanned } from '../lib/gcal'
 import { deviceZone, zoneAt } from '../lib/zones'
-import { zoneOnDay } from '../lib/items'
+import { zoneOnDay, retyped } from '../lib/items'
 import { hasTwoPlaces, itemDays, itemsOnDay, itemTitle, matchesStatus, moveItem, planDays, reorder } from '../lib/items'
 import { centerOf } from '../lib/near'
 import { findSaved } from '../lib/photon'
@@ -18,7 +18,7 @@ import { pairKey, type Leg, HOME_ID, homePlace } from '../lib/travel'
 import type { CostFields, Item, ItemFields, ItemType, Place, PlaceFields, StatusFilter, TravelChoice, HomeFields } from '../lib/types'
 import { useCosts } from './useCosts'
 import type { Deletion } from './useDelayedDelete'
-import { useMedia } from './useMedia'
+import { SIDE_BY_SIDE, useMedia } from './useMedia'
 import { useRecords } from './useRecords'
 import { useGoogleSync } from './useGoogleSync'
 import { useTravel } from './useTravel'
@@ -76,7 +76,8 @@ export function usePlanner({ trip, offline: disconnected, viewer = false, hidden
   live.current = records
   const days = useMemo(() => planDays(trip.startDate, trip.endDate, records.items), [trip, records.items])
   const today = todayIso()
-  const isComputer = useMedia('(min-width: 64rem)')
+  // Beside the map there is room for the trip's days on the clock; a phone starts on the agenda.
+  const sideBySide = useMedia(SIDE_BY_SIDE)
 
   const [picked, setPicked] = useState(today >= trip.startDate && today <= trip.endDate ? today : '')
   const [lastDay, setLastDay] = useState(picked || trip.startDate)
@@ -210,10 +211,15 @@ export function usePlanner({ trip, offline: disconnected, viewer = false, hidden
   return {
     ...records, travel, pricing, google, busyOn, trip, offline, viewer, days, day, focusDay, today, items, allItems: records.items, pins, area, near,
     status, setStatus, tab, setTab, selection, setSelection, sheet, setSheet, placing, setPlacing, dragging, setDragging,
-    view: chosenView ?? (isComputer ? 'week' : 'agenda'), setView, pickDay, selectItem, selectPlace, savePlace, addShared, updateItem,
+    view: chosenView ?? (sideBySide ? '7day' : 'agenda'), setView, pickDay, selectItem, selectPlace, savePlace, addShared, updateItem,
     titleOf: (item: ItemFields) => itemTitle(item, placeMap),
 
-    updatePlace: (id: string, changes: Partial<PlaceFields>) => placeStore.update(trip.id, id, changes).catch(onError),
+    updatePlace: (id: string, changes: Partial<PlaceFields>) => {
+      placeStore.update(trip.id, id, changes).catch(onError)
+      // A place given another kind takes along the plans that had their type from it.
+      const was = placeMap.get(id)?.category
+      if (changes.category && was) for (const { id: itemId, type } of retyped(records.items, id, was, changes.category)) updateItem(itemId, { type })
+    },
     addItem,
     /** Says what was just done, with a way to take it back. */
     onDone,

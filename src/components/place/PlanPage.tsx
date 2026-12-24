@@ -46,7 +46,7 @@ export function PlanPage({ plan, item, onClose }: { plan: Planner; item: Item; o
             {whenText(item)}
             {length !== null && <span className={`font-normal whitespace-nowrap ${length > 0 ? 'text-muted' : 'text-danger'}`}> ({length > 0 ? formatLength(length) : 'ends before it starts'})</span>}
           </p>
-          {place && <PlaceFacts place={place} info={info} item={item} />}
+          {place && <PlaceFacts place={place} info={info} item={item} onKind={plan.offline ? undefined : (category) => plan.updatePlace(place.id, { category })} />}
         </header>
         {place && <PlaceActions place={place} about={info.about} />}
         {place && <PlaceRow place={place} named={place.name !== title} onOpen={() => plan.setSheet({ kind: 'place', id: place.id })} />}

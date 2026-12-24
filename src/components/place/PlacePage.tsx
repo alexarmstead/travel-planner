@@ -34,7 +34,7 @@ export function PlacePage({ plan, place, onClose }: { plan: Planner; place: Plac
       <div className="space-y-5 pt-4">
         <header className="space-y-2">
           <h2 className="font-serif text-3xl leading-tight break-words">{place.name || 'Place'}</h2>
-          <PlaceFacts place={place} info={info} />
+          <PlaceFacts place={place} info={info} onKind={plan.offline ? undefined : (category) => save({ category })} />
           {place.address && <p className="break-words text-muted select-text">{place.address}</p>}
         </header>
         <PlaceActions place={place} about={info.about} />

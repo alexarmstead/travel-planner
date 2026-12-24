@@ -77,6 +77,9 @@ The Dec 23, 2026 redesign, on top of all that:
   name of the heading style and is the same face, heavier. Every plan and place carries its kind's drawing (`KindIcon`).
 - "Trip days" (view `7day`) is the clock from the trip's first day, up to seven days side by side; a longer trip shows
   the seven that hold the picked day.
+- Beside the map the Plan tab starts on Trip days; a phone starts on the agenda.
+- The kind of a place is a picker in the heading of its page and of its plans' pages (`PlaceFacts`). Changing it also
+  retypes the plans there that had their type from the place (`retyped`).
 - A plan is "removed" from the calendar, never "deleted": its place stays saved until it is deleted on the Places tab.
 - The clock views end each day with the way back to that night's hotel under the last plan (`wayBack`, `BackTag`);
   the agenda has it as the row above the hotel.

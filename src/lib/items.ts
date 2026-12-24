@@ -29,6 +29,17 @@ export const itemCategory = (type: ItemType) => typeCategory[type]
 export const typeForCategory = (category: Category): ItemType =>
   category === 'transport' ? 'transfer' : category === 'other' || category === 'sight' ? 'activity' : category
 
+const VISITS: ItemType[] = ['activity', 'winery', 'food', 'cocktails']
+/**
+ * The plans to retype when a place turns out to be another kind: those at the place that had taken their type from it.
+ * A plan someone gave a type of its own keeps it, and so do hotels, flights, transfers and notes.
+ */
+export function retyped(items: Item[], placeId: string, was: Category, now: Category): { id: string; type: ItemType }[] {
+  const [from, to] = [typeForCategory(was), typeForCategory(now)]
+  if (from === to || !VISITS.includes(from) || !VISITS.includes(to)) return []
+  return items.filter((i) => i.placeId === placeId && i.type === from).map(({ id }) => ({ id, type: to }))
+}
+
 /** How long a plan is assumed to take once it has a start time. */
 export const defaultMinutes = (type: ItemType) => (type === 'winery' ? 120 : type === 'food' ? 90 : 60)
 
