@@ -44,6 +44,8 @@ export type Mode = 'drive' | 'walk'
 export interface TravelChoice {
   mode?: Mode
   minutes?: number | null
+  /** When this way sets off, once it has been carried onto the clock by hand (HH:MM). */
+  time?: string | null
 }
 
 export interface ItemFields {

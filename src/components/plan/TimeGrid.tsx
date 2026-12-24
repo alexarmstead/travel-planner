@@ -1,4 +1,4 @@
-import { isHome, wayBack } from '../../lib/travel'
+import { choiceFor, isHome, wayBack } from '../../lib/travel'
 import { useEffect, useRef, type MouseEvent } from 'react'
 import type { Planner } from '../../hooks/usePlanner'
 import { dayNumber, formatDay, formatShortWeekday, isWeekend } from '../../lib/dates'
@@ -8,12 +8,18 @@ import { busyText } from './BusyRows'
 import { GridItem } from './GridItem'
 import { BackTag, HomeDriveBlock, LooseDrives, TravelTag } from './TravelTag'
 import { HOUR_PX, LABEL_PX, useGridDrag } from './useGridDrag'
+import { useTrayDrag } from './useTrayDrag'
+import type { CarryDrive } from './TravelTag'
 
 /** The Day, 3-day and Week views. A week is Monday to Sunday, with the weekend shaded as one. */
 export function TimeGrid({ plan }: { plan: Planner }) {
   const scroller = useRef<HTMLDivElement>(null)
   const days = visibleDays(plan.days, plan.focusDay, plan.view)
-  const { shown, start, lifted, ignoreClick } = useGridDrag(plan, days, scroller)
+  const grid = useGridDrag(plan, days, scroller)
+  const { shown, start, lifted } = grid
+  const tray = useTrayDrag(plan)
+  // The click that ends carrying a plan or a drive must not add or open anything.
+  const ignoreClick = () => grid.ignoreClick() || tray.ignoreClick()
   /** A week runs Monday to Sunday, so it can show days on which the trip has not begun or is over. */
   const outside = (day: string) => !plan.days.includes(day)
   const weekend = (day: string) => (isWeekend(day) && days.length > 1) || undefined
@@ -36,9 +42,13 @@ export function TimeGrid({ plan }: { plan: Planner }) {
     plan.openAdd({ date, time: toTime(Math.min(1410, Math.floor(minutes / 30) * 30)) })
   }
   const props = { plan, onDrag: start, ignoreClick, lifted }
+  // A drive is carried to a time on its own day, or back to the row of plans without a time, where it finds its own.
+  const carry: CarryDrive = (e, leg, day) =>
+    tray.start(e, isHome(leg.from) ? 'Leave home' : isHome(leg.to) ? 'Home' : `To ${leg.to.name}`, (to, time) => to === day && plan.placeDrive(leg, time))
+  const drives = { plan, carry, ignoreClick }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col select-none">
+    <div ref={tray.box} className="flex min-h-0 flex-1 flex-col select-none">
       <div className="grid max-h-1/2 shrink-0 gap-y-0.5 overflow-y-auto border-b border-line pr-2 [scrollbar-gutter:stable]" style={columns}>
         {/* One day alone is already named in the row of days above. */}
         {days.length > 1 && days.map((day, i) => (
@@ -78,7 +88,7 @@ export function TimeGrid({ plan }: { plan: Planner }) {
               // The wrapper keeps each item at its own height instead of the whole cell's.
               <div key={item.id}><GridItem {...props} item={item} /></div>
             ))}
-            <LooseDrives plan={plan} day={day} blocks={blocks[i]} back={wayBack(plan.travel.legsOn(day))} />
+            <LooseDrives {...drives} day={day} blocks={blocks[i]} back={wayBack(plan.travel.legsOn(day))} />
           </div>
         ))}
       </div>
@@ -103,8 +113,8 @@ export function TimeGrid({ plan }: { plan: Planner }) {
                 )
               })}
               {plan.travel.legsOn(day).map((leg) => {
-                // The way from home and back is long enough to take its own stretch of the clock.
-                if (isHome(leg.from) || isHome(leg.to)) return <HomeDriveBlock key={`home-${leg.from.id}`} plan={plan} leg={leg} day={day} blocks={blocks[i]} />
+                // The way from home and back is long enough to take its own stretch of the clock; so does a drive put there by hand.
+                if (isHome(leg.from) || isHome(leg.to) || (choiceFor(leg).time && leg === wayBack(plan.travel.legsOn(day)))) return <HomeDriveBlock key={`drive-${leg.from.id}-${leg.to.id}`} {...drives} leg={leg} day={day} blocks={blocks[i]} />
                 const block = leg.edge !== 'back' && blocks[i].find((b) => b.item === leg.item)
                 return block && <TravelTag key={leg.item.id} plan={plan} leg={leg} block={block} />
               })}
@@ -112,7 +122,7 @@ export function TimeGrid({ plan }: { plan: Planner }) {
                 // The day ends at the hotel: under the last plan on the clock, the way back there.
                 const back = wayBack(plan.travel.legsOn(day))
                 const last = [...blocks[i]].sort((a, b) => b.top + b.height - (a.top + a.height))[0]
-                return back && last && <BackTag plan={plan} leg={back} block={last} />
+                return back && last && !choiceFor(back).time && <BackTag plan={plan} leg={back} block={last} />
               })()}
               {blocks[i].map(({ item, top, height, column, columns: count }) => (
                 <div

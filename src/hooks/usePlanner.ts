@@ -289,6 +289,15 @@ export function usePlanner({ trip, offline: disconnected, viewer = false, hidden
     /** Remembers a mode or typed minutes for one way, and nothing else about the plan. */
     chooseTravel: ({ item, from, to }: Leg, choice: TravelChoice) =>
       itemStore.updateEntry(trip.id, item.id, `travel.${pairKey(from, to)}`, choice).catch(onError),
+    /** Carries a drive onto the clock, or with no time back among the plans without one. */
+    placeDrive: (leg: Leg, time: string) => {
+      const key = `travel.${pairKey(leg.from, leg.to)}`
+      const before = leg.item.travel?.[pairKey(leg.from, leg.to)]?.time ?? null
+      if ((time || null) === before) return
+      const set = (value: string | null) => itemStore.updateEntry(trip.id, leg.item.id, key, { time: value }).catch(onError)
+      void set(time || null)
+      onDone('Drive moved', () => set(before))
+    },
     toggleStatus: (item: Item) => updateItem(item.id, { status: item.status === 'locked' ? 'tentative' : 'locked' }),
     move: (item: Item, step: 1 | -1) => {
       const changes = reorder(itemsOnDay(records.items, item.start.date), item.id, step)

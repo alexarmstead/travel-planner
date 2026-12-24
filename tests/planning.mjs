@@ -373,6 +373,15 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   await sheet(computer).waitFor({ state: 'detached' })
   assert.equal(await mapShows(), 'visible')
   newer.delete(computer.context())
+  // A place is archived from its row, leaves the list on both devices, and comes back with Restore.
+  const bakery = (page) => page.getByRole('listitem').filter({ hasText: 'Corner Bakery' })
+  await bakery(computer).getByRole('button', { name: 'Archive' }).click()
+  await computer.getByText('Corner Bakery archived').waitFor()
+  await bakery(computer).waitFor({ state: 'detached' })
+  await computer.getByText('Archived (1)').click()
+  await bakery(computer).getByRole('button', { name: 'Restore' }).click()
+  await bakery(computer).getByRole('button', { name: 'Archive' }).waitFor()
+  step('a place is archived from the Places list and restored')
   const stored = async () => {
     const answer = await fetch('http://127.0.0.1:8080/v1/projects/demo-trips/databases/(default)/documents:runQuery', {
       method: 'POST',

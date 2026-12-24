@@ -172,6 +172,23 @@ describe('home, where the trip starts and ends', () => {
     expect(homeDrive(back, 90, '2030-01-03')).toBeUndefined()
     expect(homeDrive(back, 90, '2030-01-03', 13 * 60)).toMatchObject({ top: 13 * 60, leaving: false })
   })
+  it('sets off when it was carried onto the clock by hand, whatever the plans say', () => {
+    const placed = (leg: ReturnType<typeof dayLegs>[number], time: string) => ({ ...leg, item: { ...leg.item, travel: { [`${leg.from.id}_${leg.to.id}`]: { time } } } })
+    const items = [{ ...hotel, start: when('2030-01-01 15:00') }, testItem('z', 'winery', '2030-01-03 10:00', '2030-01-03 12:00', at('cafe'))]
+    const out = placed(dayLegs(items, '2030-01-01', places, home)[0], '09:30')
+    expect(homeDrive(out, 120, '2030-01-01')).toMatchObject({ top: 9 * 60 + 30, height: 120, leaving: true, placed: true, time: { time: '09:30' } })
+    expect(homeTime(out, 120)).toMatchObject({ date: '2030-01-01', time: '09:30' })
+    // With no travel time yet it still has a place, an hour long.
+    expect(homeDrive(out, undefined, '2030-01-01')).toMatchObject({ top: 9 * 60 + 30, height: 60 })
+    const back = placed(dayLegs(items, '2030-01-03', places, home).at(-1)!, '14:00')
+    expect(homeDrive(back, 90, '2030-01-03')).toMatchObject({ top: 14 * 60, height: 90, leaving: false, time: { time: '15:30' } })
+    expect(homeTime(back, 90)).toMatchObject({ date: '2030-01-03', time: '15:30' })
+    // The way back to the hotel has a place on the clock only when it was given one.
+    const day = [hotel, testItem('a', 'food', '2030-01-02', undefined, at('museum'))]
+    const toHotel = wayBack(dayLegs(day, '2030-01-02', places, home))!
+    expect(homeDrive(toHotel, 20, '2030-01-02', 600)).toBeUndefined()
+    expect(homeDrive(placed(toHotel, '21:00'), 20, '2030-01-02')).toMatchObject({ top: 21 * 60, height: 20, leaving: true })
+  })
   it('leads to the airport a flight leaves from, and home from the one it lands at', () => {
     const items = [
       testItem('out', 'flight', '2030-01-01 09:00', '2030-01-01 11:00', at('port', 'far')),

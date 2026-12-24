@@ -87,6 +87,9 @@ The Dec 23, 2026 redesign, on top of all that:
   With no such time it goes by the day's first or last timed plan (`nearHome`), or check-out; with nothing on the clock, or no
   travel time yet, it sits in the "Any time" row (`LooseDrives`), as does the way back to the hotel. Home's days are the first
   and last with anything planned, not the trip's dates.
+  Such a drive can be carried to a time on its own day (`placeDrive`, kept as `time` in the way's `travel` entry, with Undo),
+  and carried back to the "Any time" row to find its own time again.
+- Every row of the Places list has an Archive button beside it; the place's own page has one too.
 - A price is paid or not: one "Paid" tick (`paid` on the cost, `isPaid`), at the owner's word in place of deposits, due
   dates and a list of payments. Older `payments` still count toward what is paid until the tick is touched, which clears them.
 - A plan shows small signs beside its lock for a reservation made and a price paid (`Marks`).

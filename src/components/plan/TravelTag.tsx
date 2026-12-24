@@ -1,3 +1,4 @@
+import type { PointerEvent } from 'react'
 import type { Planner } from '../../hooks/usePlanner'
 import type { Block } from '../../lib/grid'
 import { homeDrive, type Leg } from '../../lib/travel'
@@ -49,24 +50,32 @@ export function BackTag({ plan, leg, block }: { plan: Planner; leg: Leg; block: 
 export const nearHome = (leg: Leg, blocks: Block[]) =>
   blocks.length ? (leg.from.id === 'home' ? Math.min(...blocks.map((b) => b.top)) : Math.max(...blocks.map((b) => b.top + b.height))) : undefined
 
-/** The drive from home, or back to it, as a stretch of the clock as long as the drive itself. */
-export function HomeDriveBlock({ plan, leg, day, blocks }: { plan: Planner; leg: Leg; day: string; blocks: Block[] }) {
+const driveName = (leg: Leg) => (leg.from.id === 'home' ? 'Leave home' : leg.to.id === 'home' ? 'Home' : `To ${leg.to.name}`)
+/** How a drive is picked up and carried to a time on its own day, or back to the row of plans without one. */
+export type CarryDrive = (e: PointerEvent, leg: Leg, day: string) => void
+
+/** A drive as a stretch of the clock as long as the drive itself: from home, back to it, or one carried there by hand. */
+export function HomeDriveBlock({ plan, leg, day, blocks, carry, ignoreClick }: { plan: Planner; leg: Leg; day: string; blocks: Block[]; carry: CarryDrive; ignoreClick: () => boolean }) {
   const { text, minutes } = plan.travel.timeOf(leg)
   const drive = homeDrive(leg, minutes, day, nearHome(leg, blocks))
   if (!drive) return null
   const way = text.split(' · ')[0]
-  const label = drive.leaving ? `Leave home ${formatTime(drive.time.time)}` : `Home ${formatTime(drive.time.time)}`
+  const name = driveName(leg)
+  // Leaving shows when to set off; the way home, when to expect to be back.
+  const clock = formatTime(drive.time.time)
   return (
     <button
       className="drive absolute inset-x-px z-[1] flex flex-col items-start overflow-hidden rounded-lg px-1.5 py-1 text-left text-[0.75rem] leading-tight"
       style={{ top: (drive.top / 60) * HOUR_PX, height: Math.max(22, (drive.height / 60) * HOUR_PX) }}
-      aria-label={`${label}, ${way}`}
+      aria-label={`${name} ${clock}${way ? `, ${way}` : ''}`}
       disabled={plan.offline}
-      onClick={() => plan.openTravel(leg)}
+      onPointerDown={(e) => carry(e, leg, day)}
+      onContextMenu={(e) => e.preventDefault()}
+      onClick={() => ignoreClick() || plan.openTravel(leg)}
     >
       {/* A day's column can be narrow, so the time has a line to itself. */}
-      <span className="flex w-full items-center gap-1 font-medium"><Icon name="car" className="size-3.5 shrink-0" /><span className="truncate">{drive.leaving ? 'Leave home' : 'Home'}</span></span>
-      {drive.height >= 40 && <span className="w-full truncate font-medium">{formatTime(drive.time.time)}</span>}
+      <span className="flex w-full items-center gap-1 font-medium"><Icon name="car" className="size-3.5 shrink-0" /><span className="truncate">{name}</span></span>
+      {drive.height >= 40 && <span className="w-full truncate font-medium">{clock}</span>}
       {drive.height >= 65 && <span className="w-full truncate">{way.replace(' drive', '')}</span>}
     </button>
   )
@@ -74,25 +83,24 @@ export function HomeDriveBlock({ plan, leg, day, blocks }: { plan: Planner; leg:
 
 /**
  * A day's drives that the clock has no time for, in the row of plans without one: from home and back to it,
- * and back to the hotel on a day with nothing on the clock. So a drive shows whatever times are missing.
+ * and back to the hotel on a day with nothing on the clock. So a drive shows whatever times are missing,
+ * and can be carried from here to a time.
  */
-export function LooseDrives({ plan, day, blocks, back }: { plan: Planner; day: string; blocks: Block[]; back?: Leg }) {
-  const legs = plan.travel.legsOn(day)
-  const home = legs.filter((leg) => {
-    if (leg.from.id !== 'home' && leg.to.id !== 'home') return false
-    return !homeDrive(leg, plan.travel.timeOf(leg).minutes, day, nearHome(leg, blocks))
-  })
-  const shown = [...home, ...(back && !blocks.length ? [back] : [])]
+export function LooseDrives({ plan, day, blocks, back, carry, ignoreClick }: { plan: Planner; day: string; blocks: Block[]; back?: Leg; carry: CarryDrive; ignoreClick: () => boolean }) {
+  const legs = plan.travel.legsOn(day).filter((leg) => leg.from.id === 'home' || leg.to.id === 'home')
+  const shown = [...legs, ...(back && !blocks.length ? [back] : [])].filter((leg) => !homeDrive(leg, plan.travel.timeOf(leg).minutes, day, nearHome(leg, blocks)))
   return shown.map((leg) => {
     const way = plan.travel.timeOf(leg).text.split(' · ')[0]
-    const name = leg.from.id === 'home' ? 'Leave home' : leg.to.id === 'home' ? 'Home' : `To ${leg.to.name}`
+    const name = driveName(leg)
     return (
       <button
         key={`${leg.from.id}-${leg.to.id}`}
         className="drive flex min-h-7 w-full items-start gap-1 overflow-hidden rounded-lg px-1.5 py-1 text-left text-[0.75rem] leading-tight"
         aria-label={`${name}${way ? `, ${way}` : ''}`}
         disabled={plan.offline}
-        onClick={() => plan.openTravel(leg)}
+        onPointerDown={(e) => carry(e, leg, day)}
+        onContextMenu={(e) => e.preventDefault()}
+        onClick={() => ignoreClick() || plan.openTravel(leg)}
       >
         <Icon name="car" className="size-3.5 shrink-0" />
         {/* A day's column can be narrow: the words wrap rather than cut off. */}

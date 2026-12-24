@@ -5,7 +5,7 @@ import type { Shared } from '../../hooks/useShared'
 import { groupOrder, kindNames, kindOf } from '../../lib/kinds'
 import { unscheduled } from '../../lib/pins'
 import type { Place } from '../../lib/types'
-import { KindIcon } from '../Icons'
+import { Icon, KindIcon } from '../Icons'
 import { SharedList } from './SharedList'
 import { useScrollToSelected } from './useScrollToSelected'
 
@@ -75,6 +75,9 @@ function Group({ plan, title, places, wanted }: { plan: Planner; title: string; 
                 Add to day
               </button>
             )}
+            <button className="btn btn-quiet size-11 shrink-0 p-0 text-muted" aria-label="Archive" disabled={plan.offline} onClick={() => plan.archivePlace(place)}>
+              <Icon name="archive" className="size-5" />
+            </button>
           </li>
         ))}
       </ul>

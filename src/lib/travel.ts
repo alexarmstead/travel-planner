@@ -1,6 +1,6 @@
 import { milesText } from './distance'
 import { addDays } from './dates'
-import { toTime } from './times'
+import { toMinutes, toTime } from './times'
 import { hasTwoPlaces, itemDays, itemsOnDay } from './items'
 import type { HomeFields, Item, LatLng, Mode, Place, RouteFields, TravelChoice, When } from './types'
 import { formatLength, lengthMinutes, shiftWhen } from './zones'
@@ -113,6 +113,12 @@ const AIRPORT_EARLY = 120
 export function homeTime(leg: Leg, minutes: number | undefined): When | undefined {
   if (!minutes) return undefined
   const leaving = isHome(leg.from)
+  // A drive carried onto the clock by hand sets off then, whatever the plans say.
+  const placed = choiceFor(leg).time
+  if (placed) {
+    const off = { ...leg.item.start, date: leaving ? leg.item.start.date : (leg.after?.date ?? leg.item.end.date), time: placed }
+    return leaving ? off : shiftWhen(off, minutes)
+  }
   const known = leaving ? leg.before : leg.after
   if (!known) return undefined
   // A flight wants its passengers at the airport well before it leaves.
@@ -130,10 +136,21 @@ export interface HomeDrive {
   /** When to leave home, or when to expect to be back. */
   time: When
   leaving: boolean
+  /** True when it was put there by hand. */
+  placed?: boolean
 }
 export function homeDrive(leg: Leg, minutes: number | undefined, day: string, near?: number): HomeDrive | undefined {
-  const leaving = isHome(leg.from)
+  const leaving = !isHome(leg.to)
   const { item } = leg
+  // Carried onto the clock by hand: it sets off then, and shows an hour long until its length is known.
+  const placed = choiceFor(leg).time
+  if (placed) {
+    const off = { ...item.start, date: day, time: placed }
+    const top = toMinutes(placed)
+    return { top, height: Math.min(minutes || 60, 1440 - top), time: leaving ? off : shiftWhen(off, minutes ?? 0), leaving, placed: true }
+  }
+  // Only the drives from home and back find a time for themselves.
+  if (!isHome(leg.from) && !isHome(leg.to)) return undefined
   // Nobody has to be on time for a check-in, but its time still says when the drive there ends; checking out, when the drive home starts.
   const hotel = item.type === 'stay' ? (leaving ? item.start : item.end) : undefined
   // Failing all else, `near`: the minute of the day's first timed plan, or the end of its last.
