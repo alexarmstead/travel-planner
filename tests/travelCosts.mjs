@@ -4,7 +4,11 @@ import { readFile } from 'node:fs/promises'
 import { lastNotes, synced } from './planning.mjs'
 
 const sheet = (page) => page.getByRole('dialog')
-const tab = (page, name) => page.getByRole('button', { name, exact: true }).click()
+const tab = async (page, name) => {
+  const back = page.getByRole('button', { name: 'Back to the plan' })
+  if (await back.isVisible()) await back.click()
+  await page.getByRole('button', { name, exact: true }).click()
+}
 const done = (page) => sheet(page).getByRole('button', { name: 'Done' }).click()
 const onDay = (page, day, text) => page.locator(`section[data-day="${day}"]`).getByText(text)
 const DAY = '2030-03-30'

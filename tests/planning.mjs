@@ -134,9 +134,18 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   const onDay = (page, day, text) => page.locator(`[data-day="${day}"]`).getByText(text)
   const sheet = (page) => page.getByRole('dialog')
   const row = (page, name) => page.getByRole('listitem').getByRole('button', { name })
-  const tab = (page, name) => page.getByRole('button', { name, exact: true }).click()
+  // A phone's map is a screen of its own, without the tabs or the trip's heading.
+  const leaveMap = async (page) => {
+    const back = page.getByRole('button', { name: 'Back to the plan' })
+    if (await back.isVisible()) await back.click()
+  }
+  const tab = async (page, name) => {
+    await leaveMap(page)
+    await page.getByRole('button', { name, exact: true }).click()
+  }
 
   const rename = async (name) => {
+    await leaveMap(iphone)
     await iphone.getByRole('button', { name: 'Details' }).click()
     await sheet(iphone).getByLabel('Name').fill(name)
     await sheet(iphone).getByRole('button', { name: 'Done' }).click()
@@ -169,6 +178,7 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   await sheet(iphone).getByRole('group', { name: 'Day' }).getByRole('button', { name: 'Sat, Mar 30' }).click()
   await noSidewaysScroll(iphone)
   await sheet(iphone).getByRole('button', { name: 'Add to Sat, Mar 30', exact: true }).click()
+  await leaveMap(iphone)
   await onDay(iphone, '2030-03-30', 'City Museum').waitFor()
   await computer.locator('.plan').getByRole('button', { name: 'City Museum', exact: true }).waitFor()
   for (const page of [iphone, computer]) await page.getByRole('button', { name: '1. City Museum' }).waitFor()
