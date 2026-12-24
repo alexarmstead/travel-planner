@@ -1,3 +1,4 @@
+import { wayBack } from '../../lib/travel'
 import { useEffect, useRef, type MouseEvent } from 'react'
 import type { Planner } from '../../hooks/usePlanner'
 import { dayNumber, formatDay, formatShortWeekday, isWeekend } from '../../lib/dates'
@@ -5,7 +6,7 @@ import { isBar, layoutBars, layoutBlocks, visibleDays } from '../../lib/grid'
 import { formatTime, toMinutes, toTime } from '../../lib/times'
 import { busyText } from './BusyRows'
 import { GridItem } from './GridItem'
-import { TravelTag } from './TravelTag'
+import { BackTag, TravelTag } from './TravelTag'
 import { HOUR_PX, LABEL_PX, useGridDrag } from './useGridDrag'
 
 /** The Day, 3-day and Week views. A week is Monday to Sunday, with the weekend shaded as one. */
@@ -104,6 +105,12 @@ export function TimeGrid({ plan }: { plan: Planner }) {
                 const block = leg.edge !== 'back' && blocks[i].find((b) => b.item === leg.item)
                 return block && <TravelTag key={leg.item.id} plan={plan} leg={leg} block={block} />
               })}
+              {(() => {
+                // The day ends at the hotel: under the last plan on the clock, the way back there.
+                const back = wayBack(plan.travel.legsOn(day))
+                const last = [...blocks[i]].sort((a, b) => b.top + b.height - (a.top + a.height))[0]
+                return back && last && <BackTag plan={plan} leg={back} block={last} />
+              })()}
               {blocks[i].map(({ item, top, height, column, columns: count }) => (
                 <div
                   key={item.id}

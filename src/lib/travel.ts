@@ -95,6 +95,17 @@ export function dayLegs(items: Item[], day: string, places: Map<string, Place>, 
   return legs
 }
 
+/**
+ * The way back to tonight's hotel: the last way of a day, when it leads to a stay. Of two possible hotels, the booked one.
+ * There is none on a day that ends at the hotel already, or on the day of checking out for good.
+ */
+export function wayBack(legs: Leg[]): Leg | undefined {
+  const last = legs.at(-1)
+  if (!last || last.item.type !== 'stay') return undefined
+  const choices = legs.filter((l) => l.item.type === 'stay' && l.from === last.from)
+  return choices.find((l) => l.item.status === 'locked') ?? choices[0]
+}
+
 const FIVE = 5
 const AIRPORT_EARLY = 120
 /** When to leave home for the first way, or when the last one gets back, to five minutes. */

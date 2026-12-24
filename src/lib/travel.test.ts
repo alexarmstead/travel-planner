@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { testItem, testPlace, when } from './testItems'
-import { dayLegs, homePlace, homeTime, isTight, kmBetween, modeOf, parseOwnMinutes, routeId, transferRoutes, travelText } from './travel'
+import { dayLegs, wayBack, homePlace, homeTime, isTight, kmBetween, modeOf, parseOwnMinutes, routeId, transferRoutes, travelText } from './travel'
 import type { Item } from './types'
 
 // About 1.1 km apart for each 0.01 of latitude.
@@ -29,6 +29,22 @@ describe('the ways to travel on a day', () => {
     ]
     expect(ways(items, '2030-01-01')).toEqual(['museum>hotel', 'hotel>cafe', 'cafe>hotel'])
     expect(dayLegs(items, '2030-01-01', places).map((l) => l.edge)).toEqual([undefined, undefined, 'back'])
+  })
+  it('end with the way back to tonight’s hotel, after the last plan', () => {
+    const dinner = testItem('a', 'food', '2030-01-02 19:00', undefined, at('cafe'))
+    const back = (items: Item[], day: string) => {
+      const leg = wayBack(dayLegs(items, day, places))
+      return leg && `${leg.from.id}>${leg.to.id}`
+    }
+    // A hotel checked into the day before, one checked into this afternoon, and none on the last day.
+    expect(back([hotel, inn, dinner], '2030-01-02')).toBe('cafe>hotel')
+    expect(back([{ ...hotel, start: when('2030-01-02 15:00') }, dinner], '2030-01-02')).toBe('cafe>hotel')
+    expect(back([hotel, inn, testItem('b', 'activity', '2030-01-04 10:00', undefined, at('museum'))], '2030-01-04')).toBeUndefined()
+    // A day spent at the hotel has no way back to it.
+    expect(back([hotel], '2030-01-02')).toBeUndefined()
+    // Of two possible hotels, the booked one.
+    const other = { ...testItem('other', 'stay', '2030-01-01', '2030-01-03', at('inn')), status: 'locked' as const }
+    expect(back([hotel, other, dinner], '2030-01-02')).toBe('cafe>inn')
   })
   it('go on from the arrival place, and never into a landing flight or out of one in the air', () => {
     const flight = testItem('f', 'flight', '2030-01-03 22:00', '2030-01-04 08:00', at('port', 'far'))
