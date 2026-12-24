@@ -217,6 +217,7 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   await iphone.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await row(computer, 'River Walk').waitFor()
   const arrival = (page, name) => page.getByRole('region', { name: `Just shared: ${name}` })
+  await leaveMap(iphone)
   await arrival(iphone, 'River Walk').waitFor()
   await noSidewaysScroll(iphone)
   await arrival(iphone, 'River Walk').getByRole('button', { name: 'Not now' }).click()
