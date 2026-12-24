@@ -100,7 +100,12 @@ export function usePlanner({ trip, offline: disconnected, viewer = false, hidden
 
   /** Where the trip starts and ends, as a place the ways can lead from and to. */
   const home = useMemo(() => records.home && homePlace(records.home), [records.home])
-  const homeEnds = useMemo(() => (home && days.length ? { place: home, first: days[0], last: days[days.length - 1] } : undefined), [home, days])
+  const homeEnds = useMemo(() => {
+    if (!home || !days.length) return undefined
+    // The trip leaves home on the first day with anything planned and is back on the last, even when its dates are set wider.
+    const used = records.items.flatMap((i) => [i.start.date, i.end.date]).filter((d) => days.includes(d)).sort()
+    return { place: home, first: used[0] ?? days[0], last: used.at(-1) ?? days[days.length - 1] }
+  }, [home, days, records.items])
   const travel = useTravel({ tripId: trip.id, items, days, day, placeMap, home: homeEnds, routes: records.routes, ready: records.routesReady && records.loaded, offline })
   const pricing = useCosts({ trip, costs: records.costs, onError, onRemove })
 

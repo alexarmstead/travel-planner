@@ -156,6 +156,22 @@ describe('home, where the trip starts and ends', () => {
     const toHotel = dayLegs([{ ...hotel, start: when('2030-01-01 15:00') }], '2030-01-01', places, home)[0]
     expect(homeDrive(toHotel, 60, '2030-01-01')).toMatchObject({ top: 14 * 60, leaving: true })
   })
+  it('still has a place on the clock when the first or last stop has no time', () => {
+    // The first stop has no time, the next is at 14:00: the drive ends then rather than not showing.
+    const loose = [testItem('a', 'winery', '2030-01-01', undefined, at('cafe')), testItem('b', 'food', '2030-01-01 14:00', undefined, at('museum')), hotel]
+    const out = dayLegs(loose, '2030-01-01', places, home)[0]
+    expect(out.before).toBeUndefined()
+    expect(homeDrive(out, 120, '2030-01-01')).toBeUndefined()
+    expect(homeDrive(out, 120, '2030-01-01', 14 * 60)).toMatchObject({ top: 12 * 60, height: 120, leaving: true })
+    // A drive that would have to start the day before has no place on this day's clock.
+    expect(homeDrive(out, 120, '2030-01-01', 60)).toBeUndefined()
+    // Home from a last day with nothing but checking out at 11:00, and from one whose last plan has no time.
+    const [fromHotel] = dayLegs([{ ...hotel, end: when('2030-01-03 11:00') }], '2030-01-03', places, home)
+    expect(homeDrive(fromHotel, 90, '2030-01-03')).toMatchObject({ top: 11 * 60, height: 90, leaving: false, time: { time: '12:30' } })
+    const back = dayLegs([hotel, testItem('z', 'winery', '2030-01-03', undefined, at('cafe'))], '2030-01-03', places, home).at(-1)!
+    expect(homeDrive(back, 90, '2030-01-03')).toBeUndefined()
+    expect(homeDrive(back, 90, '2030-01-03', 13 * 60)).toMatchObject({ top: 13 * 60, leaving: false })
+  })
   it('leads to the airport a flight leaves from, and home from the one it lands at', () => {
     const items = [
       testItem('out', 'flight', '2030-01-01 09:00', '2030-01-01 11:00', at('port', 'far')),

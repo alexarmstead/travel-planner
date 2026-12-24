@@ -84,6 +84,9 @@ The Dec 23, 2026 redesign, on top of all that:
   moves far, `googleId` is cleared and found again by name. "Move pin to this address" does the same for one typed earlier.
 - The clock views show the drive from home and back as a hatched stretch as long as the drive (`homeDrive`,
   `HomeDriveBlock`): it ends when the first plan or check-in begins, and starts when the last plan is over.
+  With no such time it goes by the day's first or last timed plan (`nearHome`), or check-out; with nothing on the clock, or no
+  travel time yet, it sits in the "Any time" row (`LooseDrives`), as does the way back to the hotel. Home's days are the first
+  and last with anything planned, not the trip's dates.
 - A price is paid or not: one "Paid" tick (`paid` on the cost, `isPaid`), at the owner's word in place of deposits, due
   dates and a list of payments. Older `payments` still count toward what is paid until the tick is touched, which clears them.
 - A plan shows small signs beside its lock for a reservation made and a price paid (`Marks`).

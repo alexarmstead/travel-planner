@@ -1,5 +1,6 @@
 import { milesText } from './distance'
 import { addDays } from './dates'
+import { toTime } from './times'
 import { hasTwoPlaces, itemDays, itemsOnDay } from './items'
 import type { HomeFields, Item, LatLng, Mode, Place, RouteFields, TravelChoice, When } from './types'
 import { formatLength, lengthMinutes, shiftWhen } from './zones'
@@ -130,13 +131,19 @@ export interface HomeDrive {
   time: When
   leaving: boolean
 }
-export function homeDrive(leg: Leg, minutes: number | undefined, day: string): HomeDrive | undefined {
+export function homeDrive(leg: Leg, minutes: number | undefined, day: string, near?: number): HomeDrive | undefined {
   const leaving = isHome(leg.from)
-  // Nobody has to be on time for a check-in, but its time still says when the drive there ends.
-  const checkIn = leaving && !leg.before && leg.item.start.date === day && leg.item.start.time ? leg.item.start : undefined
-  const time = homeTime(checkIn ? { ...leg, before: checkIn } : leg, minutes)
-  if (!time || !minutes) return undefined
-  const start = leaving ? time : leg.after!
+  const { item } = leg
+  // Nobody has to be on time for a check-in, but its time still says when the drive there ends; checking out, when the drive home starts.
+  const hotel = item.type === 'stay' ? (leaving ? item.start : item.end) : undefined
+  // Failing all else, `near`: the minute of the day's first timed plan, or the end of its last.
+  const known =
+    (leaving ? leg.before : leg.after) ??
+    (hotel?.date === day && hotel.time ? hotel : undefined) ??
+    (near === undefined ? undefined : { ...item.start, date: day, time: toTime(Math.min(1439, Math.max(0, near))) })
+  if (!known || !minutes) return undefined
+  const time = homeTime(leaving ? { ...leg, before: known } : { ...leg, after: known }, minutes)!
+  const start = leaving ? time : known
   if (start.date !== day) return undefined
   const top = Number(start.time.slice(0, 2)) * 60 + Number(start.time.slice(3))
   // A drive that runs past midnight is shown as far as the day goes.

@@ -6,7 +6,7 @@ import { isBar, layoutBars, layoutBlocks, visibleDays } from '../../lib/grid'
 import { formatTime, toMinutes, toTime } from '../../lib/times'
 import { busyText } from './BusyRows'
 import { GridItem } from './GridItem'
-import { BackTag, HomeDriveBlock, TravelTag } from './TravelTag'
+import { BackTag, HomeDriveBlock, LooseDrives, TravelTag } from './TravelTag'
 import { HOUR_PX, LABEL_PX, useGridDrag } from './useGridDrag'
 
 /** The Day, 3-day and Week views. A week is Monday to Sunday, with the weekend shaded as one. */
@@ -78,6 +78,7 @@ export function TimeGrid({ plan }: { plan: Planner }) {
               // The wrapper keeps each item at its own height instead of the whole cell's.
               <div key={item.id}><GridItem {...props} item={item} /></div>
             ))}
+            <LooseDrives plan={plan} day={day} blocks={blocks[i]} back={wayBack(plan.travel.legsOn(day))} />
           </div>
         ))}
       </div>
@@ -103,7 +104,7 @@ export function TimeGrid({ plan }: { plan: Planner }) {
               })}
               {plan.travel.legsOn(day).map((leg) => {
                 // The way from home and back is long enough to take its own stretch of the clock.
-                if (isHome(leg.from) || isHome(leg.to)) return <HomeDriveBlock key={`home-${leg.from.id}`} plan={plan} leg={leg} day={day} />
+                if (isHome(leg.from) || isHome(leg.to)) return <HomeDriveBlock key={`home-${leg.from.id}`} plan={plan} leg={leg} day={day} blocks={blocks[i]} />
                 const block = leg.edge !== 'back' && blocks[i].find((b) => b.item === leg.item)
                 return block && <TravelTag key={leg.item.id} plan={plan} leg={leg} block={block} />
               })}

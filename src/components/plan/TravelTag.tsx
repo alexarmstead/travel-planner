@@ -45,10 +45,14 @@ export function BackTag({ plan, leg, block }: { plan: Planner; leg: Leg; block: 
   )
 }
 
+/** The minute of a day that the drive from home, or back to it, can go by when its own stop has no time. */
+export const nearHome = (leg: Leg, blocks: Block[]) =>
+  blocks.length ? (leg.from.id === 'home' ? Math.min(...blocks.map((b) => b.top)) : Math.max(...blocks.map((b) => b.top + b.height))) : undefined
+
 /** The drive from home, or back to it, as a stretch of the clock as long as the drive itself. */
-export function HomeDriveBlock({ plan, leg, day }: { plan: Planner; leg: Leg; day: string }) {
+export function HomeDriveBlock({ plan, leg, day, blocks }: { plan: Planner; leg: Leg; day: string; blocks: Block[] }) {
   const { text, minutes } = plan.travel.timeOf(leg)
-  const drive = homeDrive(leg, minutes, day)
+  const drive = homeDrive(leg, minutes, day, nearHome(leg, blocks))
   if (!drive) return null
   const way = text.split(' · ')[0]
   const label = drive.leaving ? `Leave home ${formatTime(drive.time.time)}` : `Home ${formatTime(drive.time.time)}`
@@ -66,4 +70,34 @@ export function HomeDriveBlock({ plan, leg, day }: { plan: Planner; leg: Leg; da
       {drive.height >= 65 && <span className="w-full truncate">{way.replace(' drive', '')}</span>}
     </button>
   )
+}
+
+/**
+ * A day's drives that the clock has no time for, in the row of plans without one: from home and back to it,
+ * and back to the hotel on a day with nothing on the clock. So a drive shows whatever times are missing.
+ */
+export function LooseDrives({ plan, day, blocks, back }: { plan: Planner; day: string; blocks: Block[]; back?: Leg }) {
+  const legs = plan.travel.legsOn(day)
+  const home = legs.filter((leg) => {
+    if (leg.from.id !== 'home' && leg.to.id !== 'home') return false
+    return !homeDrive(leg, plan.travel.timeOf(leg).minutes, day, nearHome(leg, blocks))
+  })
+  const shown = [...home, ...(back && !blocks.length ? [back] : [])]
+  return shown.map((leg) => {
+    const way = plan.travel.timeOf(leg).text.split(' · ')[0]
+    const name = leg.from.id === 'home' ? 'Leave home' : leg.to.id === 'home' ? 'Home' : `To ${leg.to.name}`
+    return (
+      <button
+        key={`${leg.from.id}-${leg.to.id}`}
+        className="drive flex min-h-7 w-full items-start gap-1 overflow-hidden rounded-lg px-1.5 py-1 text-left text-[0.75rem] leading-tight"
+        aria-label={`${name}${way ? `, ${way}` : ''}`}
+        disabled={plan.offline}
+        onClick={() => plan.openTravel(leg)}
+      >
+        <Icon name="car" className="size-3.5 shrink-0" />
+        {/* A day's column can be narrow: the words wrap rather than cut off. */}
+        <span className="min-w-0"><span className="font-medium">{name}</span>{way ? ` ${way.replace(' drive', '')}` : ''}</span>
+      </button>
+    )
+  })
 }
