@@ -1,4 +1,3 @@
-import { isOverdue, listPayments } from './costs'
 import { addDays, daysBetween, formatDay, tripDays } from './dates'
 import { isOpen, knowsHours, type Hours } from './hours'
 import { itemDays, itemTitle, takesReservation } from './items'
@@ -63,24 +62,12 @@ function runs(dates: string[]): string[][] {
 const minutesText = (minutes: number) => (minutes < 60 ? `${minutes} min` : formatLength(minutes))
 
 /** What deserves attention, worked out on the device. The most urgent come first, then the earliest; days gone by are left out. */
-export function tripChecks({ trip, items, days, placeMap, costs, hours, tight = [], today }: Options): Check[] {
+export function tripChecks({ trip, items, days, placeMap, hours, tight = [], today }: Options): Check[] {
   const found: (Check & { rank: number })[] = []
   const add = (check: Omit<Check, 'action'> & { action?: Check['action'] }, order = rank[check.kind]) =>
     found.push({ action: check.itemId ? 'item' : 'day', ...check, rank: order })
   const title = (item: Item) => itemTitle(item, placeMap)
   const ahead = days.filter((d) => d >= today)
-
-  for (const cost of listPayments(costs)) {
-    const { dueDate, paidDate } = cost
-    if (paidDate || !dueDate || daysBetween(today, dueDate) > SOON_DAYS) continue
-    const item = items.find((i) => i.id === cost.cost.itemId)
-    const what = [cost.label || 'Payment', item ? title(item) : cost.cost.label].filter(Boolean).join(' for ')
-    const late = isOverdue(cost, today)
-    add({
-      id: `payment-${cost.cost.id}-${cost.id}`, kind: 'payment', date: dueDate, text: `${what} ${late ? 'is overdue' : dueDate === today ? 'is due today' : 'is due soon'}`,
-      ...(item ? { itemId: item.id } : { action: 'cost' as const, costId: cost.cost.id }),
-    }, late ? 0 : undefined)
-  }
 
   for (const date of ahead) {
     const spans = spansOn(items, date, placeMap)

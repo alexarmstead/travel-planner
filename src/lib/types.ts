@@ -104,7 +104,9 @@ export interface CostFields {
   basis: Basis
   people: number
   status: Status
-  /** Kept by id, so two people can edit different payments at once. */
+  /** Ticked when the whole price is paid. */
+  paid?: boolean
+  /** From when payments were entered one by one, with deposits and due dates. Still counted; no longer edited. */
   payments: Record<string, Payment>
 }
 export interface Cost extends CostFields {

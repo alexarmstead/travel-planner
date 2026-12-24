@@ -1,9 +1,8 @@
 import { expect, it } from 'vitest'
-import { checkLines, tripChecks } from './checks'
-import { blankCost } from './costs'
+import { tripChecks } from './checks'
 import { planDays } from './items'
 import { testItem, testPlace } from './testItems'
-import type { Cost, Item } from './types'
+import type { Item } from './types'
 
 const trip = { startDate: '2030-01-01', endDate: '2030-01-04' }
 const places = [{ ...testPlace('table'), name: 'Long Table', category: 'food' as const }, { ...testPlace('beach', 1), category: 'activity' as const }, { ...testPlace('inn'), category: 'stay' as const }]
@@ -49,12 +48,3 @@ it('counts nights without a hotel and days with nothing planned, in runs', () =>
   ])
 })
 
-it('brings up payments that are overdue or due within two weeks, and keeps them from the assistant', () => {
-  const cost = (id: string, dueDate: string, more: Partial<Cost> = {}): Cost => ({ ...blankCost(2, { label: 'Car', payments: { p: { label: '', amount: 5, dueDate, paidDate: '' } } }), id, ...more })
-  const costs = [cost('a', '2029-12-10'), cost('b', '2029-11-01', { itemId: 'inn' }), cost('c', '2029-12-20'), cost('d', '2029-11-01', { payments: { p: { label: '', amount: 5, dueDate: '2029-11-01', paidDate: '2029-11-01' } } })]
-  const checks = run(calm, { costs })
-  expect(seen(checks).slice(0, 2)).toEqual([['payment', '01', 'Payment for inn is overdue'], ['payment', '10', 'Payment for Car is due soon']])
-  expect(checks[0]).toMatchObject({ itemId: 'inn', action: 'item' })
-  expect(checks[1]).toMatchObject({ costId: 'a', action: 'cost' })
-  expect(checkLines(checks)).toEqual(['1 saved place without a day'])
-})

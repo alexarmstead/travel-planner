@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Planner } from '../../hooks/usePlanner'
-import { addUp, balanceOf, costStatus, costsWith, costSum, groupCosts, groupNames, isOverdue, listPayments, paidOn, priceMissing } from '../../lib/costs'
-import { daysBetween, formatDay, formatRange } from '../../lib/dates'
+import { addUp, balanceOf, isPaid, costStatus, costsWith, costSum, groupCosts, groupNames, paidOn, priceMissing } from '../../lib/costs'
+import { daysBetween, formatDay } from '../../lib/dates'
 import { formatMoney } from '../../lib/money'
 import type { Cost } from '../../lib/types'
 import { LockIcon } from '../Icons'
@@ -11,12 +11,11 @@ import { ShowChoice } from './Toolbar'
 const sumOf = (costs: Cost[], value: (cost: Cost) => number) => costs.reduce((sum, cost) => sum + value(cost), 0)
 
 export function CostsPane({ plan }: { plan: Planner }) {
-  const { costs, itemMap, status, today } = plan
+  const { costs, itemMap, status } = plan
   const toBook = useToBook(plan)
   if (!plan.costsLoaded) return null
   if (plan.unknown && plan.offline) return <p className="px-4 py-6 text-muted">Connect to the internet to load this trip’s costs.</p>
   const shown = costsWith(costs, itemMap, status)
-  const payments = listPayments(shown)
   const nights = daysBetween(plan.trip.startDate, plan.trip.endDate)
   const missing = priceMissing(plan.items, costs)
   const nameOf = (cost: Cost) => {
@@ -46,27 +45,13 @@ export function CostsPane({ plan }: { plan: Planner }) {
         {nights > 0 && <Amount label="Per night, each" cents={Math.round(addUp(shown).each / nights)} />}
       </dl>
 
-      {payments.length > 0 && (
-        <Section title="Payments">
-          {payments.map((p) => (
-            <Row key={p.cost.id + p.id} onClick={() => open(p.cost)} right={p.amount === null ? '' : formatMoney(p.amount)}>
-              <span className="block break-words">{[p.label, nameOf(p.cost)].filter(Boolean).join(', ')}</span>
-              <span className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
-                {p.paidDate ? `Paid ${formatRange(p.paidDate, p.paidDate)}` : p.dueDate ? `Due ${formatRange(p.dueDate, p.dueDate)}` : 'No due date'}
-                {isOverdue(p, today) && <span className="font-semibold text-danger">Overdue</span>}
-              </span>
-            </Row>
-          ))}
-        </Section>
-      )}
-
       {groupCosts(shown, itemMap).map(({ group, costs: list }) => (
         <Section key={group} title={groupNames[group]} sum={list.length > 1 ? formatMoney(addUp(list).total) : undefined}>
           {list.map((cost) => {
             const { total, each } = costSum(cost)
             const locked = costStatus(cost, itemMap) === 'locked'
             return (
-              <Row key={cost.id} onClick={() => open(cost)} right={cost.amount === null ? 'No price' : formatMoney(total)} under={cost.amount === null ? '' : `${formatMoney(each)} each`}>
+              <Row key={cost.id} onClick={() => open(cost)} right={cost.amount === null ? 'No price' : formatMoney(total)} under={cost.amount === null ? '' : `${formatMoney(each)} each${isPaid(cost) ? ' · Paid' : ''}`}>
                 <span className="flex items-center gap-2">
                   <LockIcon locked={locked} className="size-4 text-muted" />
                   <span className="sr-only">{locked ? 'Locked in' : 'Tentative'}</span>

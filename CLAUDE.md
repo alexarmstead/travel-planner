@@ -84,7 +84,9 @@ The Dec 23, 2026 redesign, on top of all that:
   moves far, `googleId` is cleared and found again by name. "Move pin to this address" does the same for one typed earlier.
 - The clock views show the drive from home and back as a hatched stretch as long as the drive (`homeDrive`,
   `HomeDriveBlock`): it ends when the first plan or check-in begins, and starts when the last plan is over.
-- A plan shows small signs beside its lock for a reservation made and a price paid, in full or in part (`Marks`, `paidState`).
+- A price is paid or not: one "Paid" tick (`paid` on the cost, `isPaid`), at the owner's word in place of deposits, due
+  dates and a list of payments. Older `payments` still count toward what is paid until the tick is touched, which clears them.
+- A plan shows small signs beside its lock for a reservation made and a price paid (`Marks`).
 - A place can be archived (`archived`): off the Places list, the tray, the map and Arrange, listed under "Archived" at the
   foot of the Places tab with Restore, and still found by plans made there. Saving the same place again restores it.
 - A plan is "removed" from the calendar, never "deleted": its place stays saved until it is deleted on the Places tab.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addUp, balanceOf, paidState, blankCost, blankPayment, costsWith, costSum, groupCosts, isOverdue, listPayments, paymentId, priceMissing, withPayment } from './costs'
+import { addUp, balanceOf, isPaid, paidOn, blankCost, blankPayment, costsWith, costSum, groupCosts, isOverdue, listPayments, paymentId, priceMissing, withPayment } from './costs'
 import { testItem } from './testItems'
 import type { Cost, CostFields, Item } from './types'
 
@@ -60,13 +60,15 @@ it('changes and removes one payment of a draft', () => {
   expect(paymentId(1_900_000_000_000) < paymentId(1_900_000_000_001)).toBe(true)
 })
 
-it('tells a plan paid in full from one with a deposit down', () => {
-  const cost = { ...blankCost(2), amount: 10000, basis: 'total' as const }
+it('counts a price as paid once it is ticked, and still counts older payments', () => {
+  const cost = { ...blankCost(2), amount: 5000, basis: 'perPerson' as const }
   const pay = (amount: number, paidDate = '2030-01-01') => ({ label: '', amount, dueDate: '', paidDate })
-  expect(paidState(undefined)).toBeUndefined()
-  expect(paidState(cost)).toBeUndefined()
-  expect(paidState({ ...cost, payments: { a: pay(4000) } })).toBe('part')
-  expect(paidState({ ...cost, payments: { a: pay(4000), b: pay(6000, '') } })).toBe('part')
-  expect(paidState({ ...cost, payments: { a: pay(4000), b: pay(6000) } })).toBe('paid')
-  expect(paidState({ ...cost, amount: null, payments: { a: pay(4000) } })).toBeUndefined()
+  expect([isPaid(undefined), isPaid(cost), paidOn(cost), balanceOf(cost)]).toEqual([false, false, 0, 10000])
+  const ticked = { ...cost, paid: true }
+  expect([isPaid(ticked), paidOn(ticked), balanceOf(ticked)]).toEqual([true, 10000, 0])
+  // A deposit from before the tick is still money paid, but not the whole price.
+  const deposit = { ...cost, payments: { a: pay(4000), b: pay(6000, '') } }
+  expect([isPaid(deposit), paidOn(deposit), balanceOf(deposit)]).toEqual([false, 4000, 6000])
+  expect(isPaid({ ...cost, payments: { a: pay(4000), b: pay(6000) } })).toBe(true)
+  expect(isPaid({ ...cost, amount: null, paid: true })).toBe(false)
 })

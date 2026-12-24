@@ -444,9 +444,6 @@
   gap: 0.125rem;
   pointer-events: none;
 }
-.marks [data-part] {
-  opacity: 0.5;
-}
 /* Time on the road from home and back: on the clock like a plan, but plainly not one. */
 .drive {
   border: 1.5px dashed color-mix(in srgb, var(--muted) 60%, var(--ground));

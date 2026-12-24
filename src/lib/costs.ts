@@ -15,19 +15,16 @@ export function costSum({ amount, basis, people }: Pick<CostFields, 'amount' | '
 export const addUp = (costs: CostFields[]): Sum =>
   costs.map(costSum).reduce((a, b) => ({ total: a.total + b.total, each: a.each + b.each }), { total: 0, each: 0 })
 
-export const paidOn = ({ payments }: CostFields) =>
-  Object.values(payments).reduce((sum, p) => sum + (p.paidDate ? (p.amount ?? 0) : 0), 0)
+/** What has been paid: all of it once "Paid" is ticked, else whatever older payments were marked paid. */
+export const paidOn = (cost: CostFields) =>
+  cost.paid ? costSum(cost).total : Object.values(cost.payments).reduce((sum, p) => sum + (p.paidDate ? (p.amount ?? 0) : 0), 0)
 
 /** What is left to pay. A cost with no price yet has no balance. */
 export const balanceOf = (cost: CostFields) => (cost.amount === null ? 0 : costSum(cost).total - paidOn(cost))
 
 /** A linked cost follows its plan. One whose plan is gone stands on its own. */
-/** Paid in full, partly paid (a deposit), or not at all. A plan with no price has nothing to pay. */
-export function paidState(cost: CostFields | undefined): 'paid' | 'part' | undefined {
-  if (!cost || !cost.amount) return undefined
-  const paid = paidOn(cost)
-  return paid <= 0 ? undefined : balanceOf(cost) <= 0 ? 'paid' : 'part'
-}
+/** Whether a price is paid in full. A plan with no price has nothing to pay. */
+export const isPaid = (cost: CostFields | undefined) => Boolean(cost?.amount && balanceOf(cost) <= 0)
 
 export const costStatus = (cost: Cost, items: Map<string, Item>): Status => items.get(cost.itemId)?.status ?? cost.status
 

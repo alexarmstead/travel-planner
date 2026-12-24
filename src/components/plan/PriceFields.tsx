@@ -1,19 +1,18 @@
 import type { CostEditor } from '../../hooks/useCosts'
-import { balanceOf, costSum, paidOn } from '../../lib/costs'
+import { balanceOf, costSum, isPaid, paidOn } from '../../lib/costs'
 import { formatMoney, moneyInput, parseMoney } from '../../lib/money'
 import type { Basis } from '../../lib/types'
 import { TextField } from '../Fields'
-import { Payments } from './Payments'
 
 const bases: [Basis, string][] = [['perPerson', 'Per person'], ['total', 'Total']]
 
-/** Price, who it is for, and its payments. */
+/** Price, who it is for, and whether it is paid. */
 export function PriceFields({ editor, offline }: { editor: CostEditor; offline: boolean }) {
   const { cost, save } = editor
   const { total, each } = costSum(cost)
   const paid = paidOn(cost)
   // Who a price is for only matters once there is one.
-  const blank = cost.amount === null && Object.keys(cost.payments).length === 0
+  const blank = cost.amount === null
   return (
     <section className="space-y-3" aria-label="Price">
       <div className="grid grid-cols-2 items-end gap-3">
@@ -27,7 +26,7 @@ export function PriceFields({ editor, offline }: { editor: CostEditor; offline: 
             if (amount !== undefined) save({ amount })
           }}
         />
-        {blank ? <Payments editor={editor} offline={offline} /> : (
+        {!blank && (
           <TextField
             label="People"
             inputMode="numeric"
@@ -52,10 +51,14 @@ export function PriceFields({ editor, offline }: { editor: CostEditor; offline: 
         ))}
       </div>}
       {cost.amount !== null && <p>{formatMoney(each)} per person · {formatMoney(total)} total</p>}
-      {!blank && <Payments editor={editor} offline={offline} />}
-      {cost.amount !== null && Object.keys(cost.payments).length > 0 && (
-        <p>{formatMoney(paid)} paid · {formatMoney(balanceOf(cost))} balance due</p>
+      {!blank && (
+        <label className="flex min-h-11 items-center gap-2.5">
+          {/* The tick settles the whole price, and takes the place of any payments entered one by one before. */}
+          <input type="checkbox" className="size-5 accent-accent" checked={isPaid(cost)} disabled={offline} onChange={(e) => save({ paid: e.target.checked, payments: {} })} />
+          Paid
+        </label>
       )}
+      {!blank && paid > 0 && !isPaid(cost) && <p>{formatMoney(paid)} paid · {formatMoney(balanceOf(cost))} balance due</p>}
     </section>
   )
 }
