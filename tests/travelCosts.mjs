@@ -47,6 +47,7 @@ export async function checkTravel({ iphone, computer, step, noSidewaysScroll }) 
 }
 
 export async function checkAdding({ iphone, computer, step, noSidewaysScroll }) {
+  await tab(computer, 'Plan')
   // A day before the trip: a place someone has been to goes on the day they went, and the trip's dates stay.
   await tab(iphone, 'Places')
   const cove = iphone.getByRole('listitem').filter({ hasText: 'Quiet cove' })
