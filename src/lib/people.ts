@@ -6,3 +6,6 @@ export function parseEmail(text: string): string | null {
   const email = text.trim().toLowerCase()
   return /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(email) ? email : null
 }
+
+/** A code nobody can guess, for a trip's link: 128 random bits. */
+export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')

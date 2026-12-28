@@ -1,11 +1,11 @@
-import { collection, deleteDoc, deleteField, doc, onSnapshot, setDoc, updateDoc, writeBatch } from 'firebase/firestore'
+import { collection, deleteDoc, deleteField, doc, onSnapshot, setDoc, updateDoc, writeBatch, type WriteBatch } from 'firebase/firestore'
 import { db } from '../firebase'
 import type { AssistantMemory } from '../lib/memory'
 import type { BusyFields } from '../lib/gcal'
-import type { CostFields, HomeFields, ItemFields, PlaceFields, RouteFields } from '../lib/types'
+import type { BookingFields, CostFields, HomeFields, ItemFields, LinkFields, PlaceFields, RouteFields } from '../lib/types'
 import { stamp } from './stamp'
 
-const recordsOf = (tripId: string, kind: string) => collection(db, 'trips', tripId, kind)
+export const recordsOf = (tripId: string, kind: string) => collection(db, 'trips', tripId, kind)
 
 function store<Fields extends object>(kind: string) {
   return {
@@ -42,7 +42,44 @@ function store<Fields extends object>(kind: string) {
 }
 
 export const places = store<PlaceFields>('places')
-export const items = store<ItemFields>('items')
+const itemStore = store<ItemFields>('items')
+/** A plan's booking number, under the plan's id. Kept apart because the rules can hide a whole record, not one field. */
+export const bookings = store<BookingFields>('bookings')
+
+/** Sets a plan without its booking number, and the number beside it. */
+export function setItem(batch: WriteBatch, tripId: string, id: string, { confirmation, ...fields }: ItemFields) {
+  batch.set(doc(recordsOf(tripId, 'items'), id), { ...fields, confirmation: '', ...stamp() })
+  if (confirmation) batch.set(doc(recordsOf(tripId, 'bookings'), id), { confirmation, ...stamp() })
+}
+
+export const items = {
+  watch: itemStore.watch,
+  updateEntry: itemStore.updateEntry,
+  add: (tripId: string, fields: ItemFields) => {
+    const { id } = doc(recordsOf(tripId, 'items'))
+    const batch = writeBatch(db)
+    setItem(batch, tripId, id, fields)
+    return { id, saved: batch.commit() }
+  },
+  update: (tripId: string, id: string, changes: Partial<ItemFields>) => {
+    const { confirmation } = changes
+    if (confirmation === undefined) return itemStore.update(tripId, id, changes)
+    const batch = writeBatch(db)
+    batch.update(doc(recordsOf(tripId, 'items'), id), { ...changes, confirmation: '', ...stamp() })
+    batch.set(doc(recordsOf(tripId, 'bookings'), id), { confirmation, ...stamp() })
+    return batch.commit()
+  },
+}
+
+/** Moves the numbers that older versions of the app kept in the plan itself. */
+export async function moveBookings(tripId: string, old: { id: string; confirmation: string }[]) {
+  for (const { id, confirmation } of old) await items.update(tripId, id, { confirmation })
+}
+
+/** One record, `view`: the code in the trip's link. Without it there is no link. */
+export const link = store<LinkFields>('link')
+/** Who came by the link, by email. */
+export const joins = store<LinkFields>('joins')
 export const costs = store<CostFields>('costs')
 export const legs = store<RouteFields>('legs')
 /** One record, `memory`: what the assistant keeps for this trip. */
@@ -53,10 +90,11 @@ export const busy = store<BusyFields>('busy')
 /** One record, `home`: where the trip starts and ends. */
 export const home = store<HomeFields>('home')
 
-/** A plan's price goes with it. */
+/** A plan's price and booking number go with it. */
 export function removeItem(tripId: string, id: string, costIds: string[]) {
   const batch = writeBatch(db)
   batch.delete(doc(recordsOf(tripId, 'items'), id))
+  batch.delete(doc(recordsOf(tripId, 'bookings'), id))
   for (const costId of costIds) batch.delete(doc(recordsOf(tripId, 'costs'), costId))
   return batch.commit()
 }

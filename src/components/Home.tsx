@@ -5,6 +5,7 @@ import { useOffline } from '../hooks/useOffline'
 import { tripHref, useRoute } from '../hooks/useRoute'
 import { useTrips } from '../hooks/useTrips'
 import { todayIso } from '../lib/dates'
+import { JoinTrip } from './JoinTrip'
 import { Notice, NoticeStack, UpdateNotice } from './Notices'
 import { TripList } from './TripList'
 import { TripPage } from './TripPage'
@@ -52,6 +53,7 @@ export function Home({ email }: { email: string }) {
     if (error) return <Message>Trips could not be loaded. Close the app and open it again.</Message>
     if (!loaded) return <Message>{offline ? 'Connect to the internet to load your trips.' : ''}</Message>
     if (only) return null
+    if (route.page === 'join') return <JoinTrip key={`${route.id}/${route.code}`} {...route} joined={trips.some((t) => t.id === route.id)} offline={offline} />
     if (route.page !== 'trip') return <TripList trips={trips} email={email} offline={offline} />
     const trip = trips.find((t) => t.id === openId)
     if (!trip || lost) return <Message>This trip is not available.</Message>
@@ -105,7 +107,7 @@ export function Home({ email }: { email: string }) {
   )
 }
 
-function Message({ children }: { children: string }) {
+export function Message({ children }: { children: string }) {
   return (
     <main className="page">
       {children && (

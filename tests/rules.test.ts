@@ -160,7 +160,7 @@ describe('a person who may only look', () => {
     env.withSecurityRulesDisabled(async (admin) => {
       const db = admin.firestore()
       await updateDoc(doc(db, 'trips/t1'), { memberEmails: [OWNER, PARTNER, VIEWER], viewerEmails: [VIEWER] })
-      for (const kind of ['costs', 'busy', 'assistant', 'places', 'legs']) await setDoc(doc(db, `trips/t1/${kind}/r1`), { label: 'x' })
+      for (const kind of ['costs', 'bookings', 'busy', 'assistant', 'link', 'joins', 'places', 'legs']) await setDoc(doc(db, `trips/t1/${kind}/r1`), { label: 'x' })
     }),
   )
 
@@ -173,8 +173,8 @@ describe('a person who may only look', () => {
     await assertSucceeds(getDoc(doc(as(VIEWER), 'trips/t1')))
     for (const kind of ['items', 'places', 'legs']) await assertSucceeds(getDocs(collection(as(VIEWER), `trips/t1/${kind}`)))
   })
-  it('never sees prices, other people’s calendars or the assistant’s chats', async () => {
-    for (const kind of ['costs', 'busy', 'assistant']) {
+  it('never sees prices, booking numbers, the link, other people’s calendars or the assistant’s chats', async () => {
+    for (const kind of ['costs', 'bookings', 'busy', 'assistant', 'link', 'joins']) {
       await assertFails(getDoc(doc(as(VIEWER), `trips/t1/${kind}/r1`)))
       await assertFails(getDocs(collection(as(VIEWER), `trips/t1/${kind}`)))
       await assertSucceeds(getDoc(doc(as(PARTNER), `trips/t1/${kind}/r1`)))
@@ -196,6 +196,62 @@ describe('a person who may only look', () => {
     await assertFails(getDoc(doc(as(VIEWER), 'trips/t1')))
   })
   it('cannot be the owner', () => assertFails(change(PARTNER, { viewerEmails: [OWNER] })))
+})
+
+describe('joining by link', () => {
+  const CODE = 'c0de'
+  const FRIEND = 'friend@example.com'
+  const setLink = (code?: string) =>
+    env.withSecurityRulesDisabled(async (admin) => {
+      const link = doc(admin.firestore(), 'trips/t1/link/view')
+      await (code ? setDoc(link, { code }) : deleteDoc(link))
+    })
+  const join = (email: string, code: string, { fields = {}, shown = email, db = as(email) }: { fields?: object; shown?: string; db?: ReturnType<typeof as> } = {}) => {
+    const batch = writeBatch(db)
+    batch.set(doc(db, `trips/t1/joins/${shown}`), { code, ...stamp(email) })
+    batch.update(doc(db, 'trips/t1'), { memberEmails: arrayUnion(email), viewerEmails: arrayUnion(email), ...stamp(email), ...fields })
+    return batch.commit()
+  }
+  beforeEach(() => setLink(CODE))
+
+  it('lets someone with the code in, to look only', async () => {
+    await assertFails(getDoc(doc(as(FRIEND), 'trips/t1')))
+    await assertSucceeds(join(FRIEND, CODE))
+    await assertSucceeds(getDocs(mine(FRIEND)))
+    await assertSucceeds(getDocs(collection(as(FRIEND), 'trips/t1/items')))
+    for (const kind of ['costs', 'bookings', 'link', 'joins']) await assertFails(getDocs(collection(as(FRIEND), `trips/t1/${kind}`)))
+    await assertFails(updateDoc(doc(as(FRIEND), 'trips/t1'), { viewerEmails: [], ...stamp(FRIEND) }))
+    await assertSucceeds(join('second@example.com', CODE))
+  })
+  it('fails with a wrong or missing code, or without signing in', async () => {
+    await assertFails(join(FRIEND, 'wrong'))
+    await assertFails(updateDoc(doc(as(FRIEND), 'trips/t1'), { memberEmails: arrayUnion(FRIEND), viewerEmails: arrayUnion(FRIEND), ...stamp(FRIEND) }))
+    await assertFails(join(FRIEND, CODE, { db: as(FRIEND, false) }))
+    await assertFails(join(FRIEND, CODE, { db: nobody() }))
+  })
+  it('gives nothing more than looking', async () => {
+    const both = [OWNER, PARTNER, FRIEND]
+    await assertFails(join(FRIEND, CODE, { fields: { viewerEmails: [] } }))
+    await assertFails(join(FRIEND, CODE, { fields: { memberEmails: [...both, OUTSIDER], viewerEmails: [FRIEND] } }))
+    await assertFails(join(FRIEND, CODE, { fields: { memberEmails: [OWNER, FRIEND], viewerEmails: [FRIEND] } }))
+    await assertFails(join(FRIEND, CODE, { fields: { viewerEmails: [PARTNER, FRIEND] } }))
+    await assertFails(join(FRIEND, CODE, { fields: { name: 'Mine' } }))
+    await assertFails(join(FRIEND, CODE, { shown: OUTSIDER }))
+  })
+  it('stops when the link is replaced or turned off, even for someone who used it before', async () => {
+    await assertSucceeds(join(FRIEND, CODE))
+    await assertSucceeds(updateDoc(doc(as(OWNER), 'trips/t1'), { memberEmails: [OWNER, PARTNER], viewerEmails: [], ...stamp(OWNER) }))
+    await setLink('new')
+    await assertFails(join(FRIEND, CODE))
+    await assertFails(updateDoc(doc(as(FRIEND), 'trips/t1'), { memberEmails: arrayUnion(FRIEND), viewerEmails: arrayUnion(FRIEND), ...stamp(FRIEND) }))
+    await setLink()
+    await assertFails(join(FRIEND, 'new'))
+  })
+  it('is made and ended by people who can edit', async () => {
+    await assertSucceeds(setDoc(doc(as(PARTNER), 'trips/t1/link/view'), { code: 'x', ...stamp(PARTNER) }))
+    await assertSucceeds(deleteDoc(doc(as(PARTNER), 'trips/t1/link/view')))
+    await assertFails(setDoc(doc(as(OUTSIDER), 'trips/t1/link/view'), { code: 'x', ...stamp(OUTSIDER) }))
+  })
 })
 
 describe('deleting a trip', () => {

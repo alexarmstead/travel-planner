@@ -27,7 +27,7 @@ const phone = { ...devices['iPhone SE (3rd gen)'], viewport: { width: 375, heigh
 
 const logs = new Map()
 
-async function open(email, options = {}) {
+async function open(email, { startUrl = url, ...options } = {}) {
   const context = await browser.newContext(options)
   await stubServices(context)
   const page = await context.newPage()
@@ -35,7 +35,7 @@ async function open(email, options = {}) {
   logs.set(page, [])
   page.on('console', (m) => logs.get(page).push(m.text().slice(0, 300)))
   page.on('pageerror', (e) => logs.get(page).push(`${e}`))
-  await page.goto(url)
+  await page.goto(startUrl)
   await page.getByRole('button', { name: 'Sign in with Google' }).waitFor()
   await page.evaluate((e) => window.testSignIn(e), email)
   return page
@@ -147,6 +147,43 @@ try {
   assert.equal(await viewer.getByText('This trip is not available.').count(), 0)
   await viewer.context().close()
   step('someone the trip is only shown to reads the plan, sees no prices and can change nothing')
+
+  // Records as the rules' owner sees them, and a booking number as an older version of the app kept it.
+  const api = 'http://127.0.0.1:8080/v1/projects/demo-trips/databases/(default)/documents'
+  const admin = (path, options = {}) => fetch(`${api}/${path}`, { ...options, headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' } }).then((r) => r.json())
+  const tripPath = `trips/${(await iphone.evaluate(() => location.hash)).split('/')[2]}`
+  const numbers = async (kind) => ((await admin(`${tripPath}/${kind}?pageSize=300`)).documents ?? []).map((d) => [d.name.split('/').pop(), d.fields.confirmation?.stringValue]).filter(([, n]) => n)
+  const [[bookedId]] = await numbers('bookings')
+  assert.deepEqual(await numbers('items'), [], 'no booking number is left in a plan')
+  await admin(`${tripPath}/items/${bookedId}?updateMask.fieldPaths=confirmation`, { method: 'PATCH', body: JSON.stringify({ fields: { confirmation: { stringValue: 'OLD123' } } }) })
+  for (const end = Date.now() + 15_000; (await numbers('items')).length; await iphone.waitForTimeout(100)) assert.ok(Date.now() < end, 'an old booking number was not moved')
+  assert.equal(Object.fromEntries(await numbers('bookings'))[bookedId], 'OLD123')
+  step('booking numbers are kept apart from the plans, and older ones move there')
+
+  await iphone.getByRole('button', { name: 'Details' }).click()
+  await iphone.getByLabel('View-only link').click()
+  const firstLink = await iphone.getByLabel('Trip link').inputValue()
+  await noSidewaysScroll(iphone)
+  const guest = await open('guest@example.com', { ...phone, startUrl: firstLink })
+  await heading(guest, 'Both kept').waitFor()
+  await guest.getByText('View only').waitFor()
+  assert.equal(await guest.getByRole('button', { name: 'Costs', exact: true }).count(), 0)
+  await iphone.getByText('Joined by link').waitFor()
+  await guest.goto('about:blank')
+  await guest.goto(firstLink)
+  await heading(guest, 'Both kept').waitFor()
+  await guest.context().close()
+  step('the link signs someone in and opens the trip to look at, and opens it again later')
+
+  await iphone.getByRole('button', { name: 'Replace link' }).click()
+  await iphone.waitForFunction((old) => document.querySelector('[aria-label="Trip link"]')?.value !== old, firstLink)
+  const late = await open('late@example.com', { startUrl: firstLink })
+  await late.getByText('This link no longer works.').waitFor()
+  await late.context().close()
+  await iphone.getByLabel('View-only link').click()
+  await iphone.getByLabel('Trip link').waitFor({ state: 'detached' })
+  await iphone.getByRole('button', { name: 'Done' }).click()
+  step('a replaced link lets nobody in, and the link can be turned off')
 
   await iphone.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
   await iphone.context().setOffline(true)

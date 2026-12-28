@@ -24,6 +24,23 @@ service cloud.firestore {
       return isMember(trip) && !isViewer(trip);
     }
 
+    // Someone opening the trip's link adds themselves, as a person who may only look, and changes nothing else.
+    // The same batch must hold their `joins` record with the link's code. No link, or an old one, lets nobody in.
+    function joinsByLink(tripId) {
+      let trip = resource.data;
+      let next = request.resource.data;
+      return verified()
+        && !(email() in trip.memberEmails)
+        && next.diff(trip).affectedKeys().hasOnly(['memberEmails', 'viewerEmails', 'updatedAt', 'updatedBy'])
+        && next.memberEmails == trip.memberEmails.concat([email()])
+        && next.viewerEmails == trip.get('viewerEmails', []).concat([email()])
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)/joins/$(email())).data.code == linkCode(tripId);
+    }
+
+    function linkCode(tripId) {
+      return get(/databases/$(database)/documents/trips/$(tripId)/link/view).data.code;
+    }
+
     // Every record says who changed it last, and when.
     function stamped() {
       return request.resource.data.updatedBy == email()
@@ -57,19 +74,30 @@ service cloud.firestore {
         && request.resource.data.ownerEmail == email()
         && validTrip(request.resource.data)
         && stamped();
+      allow update: if joinsByLink(tripId) && validTrip(request.resource.data) && stamped();
       allow update: if isEditor(resource.data)
         && request.resource.data.ownerEmail == resource.data.ownerEmail
         && validTrip(request.resource.data)
         && stamped();
       allow delete: if verified() && resource.data.ownerEmail == email();
 
+      // What someone shows to join by the link: its code, under their own email.
+      match /joins/{joiner} {
+        allow create, update: if verified()
+          && joiner == email()
+          && request.resource.data.keys().hasOnly(['code', 'updatedAt', 'updatedBy'])
+          && request.resource.data.code is string
+          && request.resource.data.code == linkCode(tripId)
+          && stamped();
+      }
+
       match /{collection}/{recordId} {
         function parentTrip() {
           return get(/databases/$(database)/documents/trips/$(tripId)).data;
         }
-        // Prices, the travelers' own calendars and their talk with the assistant are not for people who only look.
+        // Prices, booking numbers, the travelers' own calendars, their talk with the assistant and the trip's link are not for people who only look.
         function isPrivate() {
-          return collection in ['costs', 'busy', 'assistant'];
+          return collection in ['costs', 'bookings', 'busy', 'assistant', 'link', 'joins'];
         }
         allow read: if isMember(parentTrip()) && (!isPrivate() || isEditor(parentTrip()));
         allow delete: if isEditor(parentTrip());

@@ -77,6 +77,16 @@ export interface LatLng {
   lng: number
 }
 
+/** Kept beside a plan, for the people who may edit the trip. */
+export interface BookingFields {
+  confirmation: string
+}
+
+/** The code in a trip's link, and in the record of whoever joined by it. */
+export interface LinkFields {
+  code: string
+}
+
 /** A calculated route, kept so that it is asked for only once. */
 export interface RouteFields {
   from: LatLng

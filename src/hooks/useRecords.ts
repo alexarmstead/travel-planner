@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
-import { assistant as assistantStore, busy as busyStore, costs as costStore, home as homeStore, items as itemStore, legs as legStore, places as placeStore } from '../data/records'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { assistant as assistantStore, bookings as bookingStore, busy as busyStore, costs as costStore, home as homeStore, items as itemStore, legs as legStore, moveBookings, places as placeStore } from '../data/records'
 import type { AssistantMemory } from '../lib/memory'
 import type { BusyFields } from '../lib/gcal'
 import { HOME_ID } from '../lib/travel'
-import type { Cost, HomeFields, Item, Place, RouteFields } from '../lib/types'
+import type { BookingFields, Cost, HomeFields, Item, Place, RouteFields } from '../lib/types'
 
 const noSessions: (AssistantMemory & { id: string })[] = []
 const noBusy: (BusyFields & { id: string })[] = []
@@ -31,6 +31,7 @@ function useWatched<T>(watch: Watch<T>, tripId: string, onLost: () => void, want
 export function useRecords(tripId: string, hiddenId: string | undefined, onLost: () => void, viewer = false) {
   const places = useWatched<Place>(placeStore.watch, tripId, onLost)
   const items = useWatched<Item>(itemStore.watch, tripId, onLost)
+  const bookings = useWatched<BookingFields & { id: string }>(bookingStore.watch, tripId, onLost, !viewer)
   const costs = useWatched<Cost>(costStore.watch, tripId, onLost, !viewer)
   const legs = useWatched<RouteFields & { id: string }>(legStore.watch, tripId, onLost)
   const busy = useWatched<BusyFields & { id: string }>(busyStore.watch, tripId, onLost, !viewer)
@@ -40,8 +41,9 @@ export function useRecords(tripId: string, hiddenId: string | undefined, onLost:
   const plan = useMemo(() => {
     const shown = <T extends { id: string }>(loaded?: Loaded<T>) => loaded?.records.filter((r) => r.id !== hiddenId) ?? []
     const list = shown(places)
-    // Booking numbers are for the people who made the bookings.
-    const itemList = viewer ? shown(items).map((i) => ({ ...i, confirmation: '' })) : shown(items)
+    // Booking numbers are for the people who made the bookings. One still in the plan itself is from an older version, and newer than any beside it.
+    const numbers = new Map(bookings?.records.map((b) => [b.id, b.confirmation]))
+    const itemList = shown(items).map((i) => ({ ...i, confirmation: viewer ? '' : i.confirmation || numbers.get(i.id) || '' }))
     return {
       // An archived place is in no list, but a plan made there before still finds it.
       places: list.filter((p) => !p.archived),
@@ -49,11 +51,20 @@ export function useRecords(tripId: string, hiddenId: string | undefined, onLost:
       placeMap: new Map(list.map((p) => [p.id, p])),
       items: itemList,
       itemMap: new Map(itemList.map((i) => [i.id, i])),
-      loaded: Boolean(places && items),
+      loaded: Boolean(places && items && bookings),
       // An empty cache says nothing about the server.
       unknown: Boolean(items?.fromCache && items.records.length === 0),
     }
-  }, [places, items, hiddenId, viewer])
+  }, [places, items, bookings, hiddenId, viewer])
+  const moving = useRef(false)
+  useEffect(() => {
+    if (viewer || moving.current || !items || items.fromCache) return
+    const old = items.records.filter((i) => i.confirmation)
+    if (!old.length) return
+    moving.current = true
+    // Whatever does not move now moves the next time the trip opens.
+    moveBookings(tripId, old).then(() => (moving.current = false), () => undefined)
+  }, [items, tripId, viewer])
   // A deleted plan takes its price along, and Undo brings both back.
   const costList = useMemo(
     () => (items && costs?.records.filter((c) => c.id !== hiddenId && (!c.itemId || c.itemId !== hiddenId))) || [],

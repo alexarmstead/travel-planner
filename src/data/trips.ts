@@ -12,6 +12,7 @@ import {
   writeBatch,
 } from 'firebase/firestore'
 import { db } from '../firebase'
+import { recordsOf } from './records'
 import { myEmail, stamp } from './stamp'
 
 export interface TripFields {
@@ -89,6 +90,14 @@ export const setViewer = (id: string, email: string, viewer: boolean) =>
 export const removeMember = ({ id, viewerEmails }: Pick<Trip, 'id' | 'viewerEmails'>, email: string) =>
   updateDoc(doc(trips, id), { memberEmails: arrayRemove(email), ...(viewerEmails && { viewerEmails: arrayRemove(email) }), ...stamp() })
 
+/** Joins a trip by its link, to look only. The rules check the code and refuse an old one. */
+export function joinTrip(id: string, code: string) {
+  const batch = writeBatch(db)
+  batch.set(doc(recordsOf(id, 'joins'), myEmail()), { code, ...stamp() })
+  batch.update(doc(trips, id), { memberEmails: arrayUnion(myEmail()), viewerEmails: arrayUnion(myEmail()), ...stamp() })
+  return batch.commit()
+}
+
 export const isViewer = (trip: Pick<Trip, 'viewerEmails'>, email: string) => Boolean(trip.viewerEmails?.includes(email))
 
 // The rules look up the trip for each record, and one batch allows 20 lookups.
@@ -97,7 +106,7 @@ const BATCH_LIMIT = 20
 /** Takes the trip's records with it. The trip itself goes last, because the rules read it for each record. */
 export async function deleteTrip(id: string) {
   const trip = doc(trips, id)
-  const kinds = await Promise.all(['places', 'items', 'costs', 'legs', 'busy', 'assistant', 'home'].map((kind) => getDocs(collection(trip, kind))))
+  const kinds = await Promise.all(['places', 'items', 'costs', 'bookings', 'legs', 'busy', 'assistant', 'home', 'joins', 'link'].map((kind) => getDocs(collection(trip, kind))))
   const refs = [...kinds.flatMap((s) => s.docs.map((d) => d.ref)), trip]
   for (let i = 0; i < refs.length; i += BATCH_LIMIT) {
     const batch = writeBatch(db)

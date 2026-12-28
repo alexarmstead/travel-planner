@@ -114,10 +114,16 @@ The Dec 23, 2026 redesign, on top of all that:
 - Beside the calendar (`WideLayout`) a switch shows the map, which is the default, or the saved places still waiting for
   a day (`WaitingPlaces`), each of which can be carried onto the calendar.
 - A trip can be shared to look at only: `viewerEmails` is a subset of `memberEmails`, so such a person still finds the
-  trip. The rules let them read the trip, plans, places and routes and change nothing, and keep `costs`, `busy` and
-  `assistant` from them. In the app `plan.viewer` hides the Costs and Assistant tabs and every way to add, and
-  `plan.offline` is true for them, which disables editing everywhere. Booking numbers are blanked in `useRecords`, which
-  only hides them: the rules cannot hold back one field of a plan.
+  trip. The rules let them read the trip, plans, places, routes and home and change nothing, and keep `costs`,
+  `bookings`, `busy`, `assistant`, `link` and `joins` from them. In the app `plan.viewer` hides the Costs and Assistant tabs and every way to add, and
+  `plan.offline` is true for them, which disables editing everywhere. A plan's
+  booking number is the record of the same id in `bookings`, because the rules cannot hold back one field of a plan;
+  `items` in `src/data/records.ts` splits it off on every write, and `useRecords` puts it back for editors and moves
+  the numbers older versions left in the plan (`moveBookings`).
+- A trip can have one view-only link (`ShareLink` in the trip details), `#/join/<trip>/<code>`: the code is `link/view`, and without
+  that record there is no link. `JoinTrip` writes `joins/<email>` with the code and adds the person to `memberEmails`
+  and `viewerEmails` in one batch, which `joinsByLink` in the rules checks. Google sign-in is required, at the owner's
+  word. Replacing or ending the link stops new people only; whoever joined stays until removed.
 - A new trip asks where, then when (`NewTrip`); an empty trip shows `StartCard`.
 - A bare hour is read as people mean it ("Spa Friday 7" is the evening, "Saturday night 12" the first minute of Sunday).
 
