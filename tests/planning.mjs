@@ -52,6 +52,22 @@ const PHOTO = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w
 /** What each person has shared from Google Maps and not yet collected, by browser. */
 const inboxes = new Map()
 
+/** The bar with the place being put on the calendar. */
+export const carrying = (page, name) => page.getByRole('region', { name: `Adding ${name}` })
+/** Drags the place in the bar onto a day, or `y` pixels down the part of a day's clock that shows. */
+export async function carry(page, name, target, y = 60) {
+  const from = await carrying(page, name).getByRole('button', { name: /^Drag / }).boundingBox()
+  const box = await page.locator(target).evaluate((el) => {
+    const [a, b] = [el.getBoundingClientRect(), (el.closest('.overflow-y-auto') ?? el).getBoundingClientRect()]
+    return { x: a.x, y: Math.max(a.y, b.y), width: a.width, height: Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y) }
+  })
+  await page.mouse.move(from.x + 20, from.y + 20)
+  await page.mouse.down()
+  await page.mouse.move(from.x + 30, from.y + 5, { steps: 3 })
+  await page.mouse.move(box.x + box.width / 2, box.y + Math.min(y, box.height / 2), { steps: 5 })
+  await page.mouse.up()
+}
+
 /** Stands in for the map tiles, place search and the Worker, so tests never depend on them. */
 export async function stubServices(context) {
   const style = { version: 8, sources: {}, layers: [{ id: 'land', type: 'background', paint: { 'background-color': '#dde6e8' } }] }
@@ -173,12 +189,9 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
 
   await search(iphone, 'City Museum')
   await iphone.getByRole('button', { name: 'Add to day' }).click()
-  assert.ok(await sheet(iphone).getByRole('list', { name: 'Suggested times' }).getByRole('button').count() > 1)
-  await sheet(iphone).getByRole('button', { name: 'Another time' }).click()
-  await sheet(iphone).getByRole('group', { name: 'Day' }).getByRole('button', { name: 'Sat, Mar 30' }).click()
   await noSidewaysScroll(iphone)
-  await sheet(iphone).getByRole('button', { name: 'Add to Sat, Mar 30', exact: true }).click()
-  await leaveMap(iphone)
+  await carry(iphone, 'City Museum', '[data-drop-day="2030-03-30"]')
+  await carrying(iphone, 'City Museum').getByRole('button', { name: 'Done' }).click()
   await onDay(iphone, '2030-03-30', 'City Museum').waitFor()
   await computer.locator('.plan').getByRole('button', { name: 'City Museum', exact: true }).waitFor()
   for (const page of [iphone, computer]) await page.getByRole('button', { name: '1. City Museum' }).waitFor()
@@ -246,9 +259,15 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   for (const end = Date.now() + 5_000; inboxes.get(iphone.context()).length && Date.now() < end; ) await iphone.waitForTimeout(50)
   assert.deepEqual(inboxes.get(iphone.context()), [])
   await arrival(iphone, 'Busy Diner').getByRole('button', { name: 'Not now' }).click()
-  await arrival(iphone, 'Late Bar').getByRole('button', { name: /^Add to / }).first().click()
+  await arrival(iphone, 'Late Bar').getByRole('button', { name: 'Add to calendar' }).click()
+  await carry(iphone, 'Late Bar', '[data-slots="2030-03-29"]')
   await iphone.locator('.plan', { hasText: 'Late Bar' }).waitFor()
-  await iphone.getByRole('button', { name: 'Undo' }).click()
+  await carrying(iphone, 'Late Bar').getByRole('button', { name: 'Undo' }).click()
+  await iphone.locator('.plan', { hasText: 'Late Bar' }).waitFor({ state: 'detached' })
+  await carry(iphone, 'Late Bar', '[data-slots="2030-03-29"]')
+  await carrying(iphone, 'Late Bar').getByRole('button', { name: 'Done' }).click()
+  await iphone.locator('.plan', { hasText: 'Late Bar' }).getByRole('button').first().click()
+  await sheet(iphone).getByRole('button', { name: 'Remove', exact: true }).click()
   await arrival(iphone, 'Late Bar').waitFor({ state: 'detached' })
   step('shared places survive a search that is too busy and a link that was not opened')
 
@@ -350,10 +369,13 @@ export async function checkPlanning({ iphone, computer, step, noSidewaysScroll }
   await openBox(computer)
   // This Worker cannot read pages yet, so the name comes from the address.
   await quick(computer).fill('https://www.opentable.com/r/copper-kettle')
-  await sheet(computer).getByRole('list', { name: 'Suggested times' }).getByRole('button').first().click()
-  await computer.locator('.plan', { hasText: 'Copper Kettle' }).waitFor()
-  await undo(computer, 'Copper Kettle')
-  step('a few words or a web link become a plan in one tap, also with the older Worker')
+  await sheet(computer).getByRole('button', { name: 'Add to calendar' }).click()
+  await carry(computer, 'Copper Kettle', '[data-slots="2030-04-01"]')
+  await carrying(computer, 'Copper Kettle').getByText(/^Mon, Apr 1, .* to /).waitFor()
+  await carrying(computer, 'Copper Kettle').getByRole('button', { name: 'Undo' }).click()
+  await computer.locator('.plan', { hasText: 'Copper Kettle' }).waitFor({ state: 'detached' })
+  await carrying(computer, 'Copper Kettle').getByRole('button', { name: 'Cancel' }).click()
+  step('a few words become a plan in one tap, and a web link one to carry onto the calendar, also with the older Worker')
 
   readers.add(iphone.context())
   await openBox(iphone)

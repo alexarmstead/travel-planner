@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Planner } from '../../hooks/usePlanner'
+import { defaultMinutes, typeForCategory } from '../../lib/items'
 import { kindNames, kindOf, kinds } from '../../lib/kinds'
 import { candidates } from '../../lib/suggest'
 import type { Category } from '../../lib/types'
@@ -8,7 +9,7 @@ import { useTrayDrag } from './useTrayDrag'
 
 /**
  * Saved places that have no day yet, beside the calendar. Each can be held and carried onto a day or a time,
- * tapped for suggested times, or all of them arranged at once.
+ * tapped to have the calendar to itself, or all of them arranged at once.
  */
 export function WaitingPlaces({ plan }: { plan: Planner }) {
   const { box, start, ignoreClick } = useTrayDrag(plan)
@@ -33,7 +34,7 @@ export function WaitingPlaces({ plan }: { plan: Planner }) {
               className="waiting grid-plan"
               disabled={plan.offline}
               onContextMenu={(e) => e.preventDefault()}
-              onPointerDown={(e) => start(e, place.name, (day, time) => plan.dropPlace(place, day, time))}
+              onPointerDown={(e) => start(e, place.name, (day, time) => plan.dropPlace(place, day, time), { minutes: defaultMinutes(typeForCategory(place.category)) })}
               onClick={() => ignoreClick() || plan.schedule(place)}
             >
               <span className="kind" data-cat={place.category}><KindIcon kind={place.category} className="size-4" /></span>

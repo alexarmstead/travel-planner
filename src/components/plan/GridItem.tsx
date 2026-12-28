@@ -24,7 +24,7 @@ export function GridItem({ plan, item, minutes = 0, resize, onDrag, ignoreClick,
   const title = plan.titleOf(item)
   return (
     <div
-      className="plan grid-plan @container relative flex h-full min-h-7 items-start overflow-hidden rounded-lg text-[0.8125rem] leading-tight"
+      className={`plan grid-plan @container relative flex h-full min-h-7 items-start overflow-hidden rounded-lg text-[0.8125rem] leading-tight ${resize === 'right' && plan.carried?.id === item.id ? 'pr-5' : ''}`}
       data-cat={itemCategory(item.type)}
       data-status={item.status}
       data-selected={plan.selection?.itemId === item.id || undefined}
@@ -44,7 +44,7 @@ export function GridItem({ plan, item, minutes = 0, resize, onDrag, ignoreClick,
       <span className="hidden @min-[5.5rem]:block"><LockButton plan={plan} item={item} small /></span>
       {resize && !plan.offline && (
         <span
-          className={`absolute hidden pointer-fine:block ${resize === 'right' ? 'inset-y-0 right-0 w-1.5 cursor-ew-resize' : 'inset-x-0 bottom-0 h-1.5 cursor-ns-resize'}`}
+          className={plan.carried?.id === item.id ? `pull ${resize === 'right' ? 'inset-y-0 right-0 w-5 cursor-ew-resize' : 'inset-x-0 bottom-0 h-5 cursor-ns-resize'}` : `absolute hidden pointer-fine:block ${resize === 'right' ? 'inset-y-0 right-0 w-1.5 cursor-ew-resize' : 'inset-x-0 bottom-0 h-1.5 cursor-ns-resize'}`}
           data-resize
           onPointerDown={(e) => {
             e.stopPropagation()

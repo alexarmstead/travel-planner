@@ -1,5 +1,6 @@
 import { choiceFor, isHome, wayBack } from '../../lib/travel'
 import { useEffect, useRef, type MouseEvent } from 'react'
+import { daysFrom } from '../../lib/carry'
 import type { Planner } from '../../hooks/usePlanner'
 import { dayNumber, formatDay, formatShortWeekday, isWeekend } from '../../lib/dates'
 import { isBar, layoutBars, layoutBlocks, visibleDays } from '../../lib/grid'
@@ -14,7 +15,8 @@ import type { CarryDrive } from './TravelTag'
 /** The Day, 3-day and Week views. A week is Monday to Sunday, with the weekend shaded as one. */
 export function TimeGrid({ plan }: { plan: Planner }) {
   const scroller = useRef<HTMLDivElement>(null)
-  const days = visibleDays(plan.days, plan.focusDay, plan.view)
+  const placing = plan.carry
+  const days = placing ? daysFrom(placing.from, placing.count) : visibleDays(plan.days, plan.focusDay, plan.view)
   const grid = useGridDrag(plan, days, scroller)
   const { shown, start, lifted } = grid
   const tray = useTrayDrag(plan)
@@ -36,10 +38,12 @@ export function TimeGrid({ plan }: { plan: Planner }) {
     // Only a change of days moves the view, never an edit.
   }, [key])
 
+  /** A tap puts the carried place there; without one it asks what to add. */
+  const addOn = (date: string, time?: string) => (placing ? plan.dropCarried(date, time ?? '') : plan.openAdd({ date, time }))
   const addAt = (e: MouseEvent<HTMLElement>, date: string) => {
     if (e.target !== e.currentTarget || plan.offline || ignoreClick()) return
     const minutes = ((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR_PX) * 60
-    plan.openAdd({ date, time: toTime(Math.min(1410, Math.floor(minutes / 30) * 30)) })
+    addOn(date, toTime(Math.min(1410, Math.floor(minutes / 30) * 30)))
   }
   const props = { plan, onDrag: start, ignoreClick, lifted }
   // A drive is carried to a time on its own day, or back to the row of plans without a time, where it finds its own.
@@ -81,7 +85,7 @@ export function TimeGrid({ plan }: { plan: Planner }) {
             data-drop-day={day}
             data-weekend={weekend(day)}
             style={{ gridColumn: i + 2, gridRow: anyRow }}
-            onClick={(e) => e.target === e.currentTarget && !plan.offline && !ignoreClick() && plan.openAdd({ date: day })}
+            onClick={(e) => e.target === e.currentTarget && !plan.offline && !ignoreClick() && addOn(day)}
           >
             {plan.busyOn(day).filter((b) => !b.time).map((b) => <div key={b.key} className="busy truncate rounded px-1 text-xs" title={busyText(b)}>{busyText(b)}</div>)}
             {anyTime[i].map((item) => (

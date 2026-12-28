@@ -1,7 +1,7 @@
 // Travel time and costs, on the phone and the computer that share the trip from planning.mjs.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { lastNotes, synced } from './planning.mjs'
+import { carry, carrying, lastNotes, synced } from './planning.mjs'
 
 const sheet = (page) => page.getByRole('dialog')
 const tab = async (page, name) => {
@@ -23,10 +23,11 @@ export async function checkTravel({ iphone, computer, step, noSidewaysScroll }) 
   await done(iphone)
   await tab(iphone, 'Places')
   await iphone.getByRole('listitem').filter({ hasText: 'Hill Cafe' }).getByRole('button', { name: 'Add to day' }).click()
-  await sheet(iphone).getByRole('button', { name: 'Another time' }).click()
-  await sheet(iphone).getByRole('group', { name: 'Day' }).getByRole('button', { name: 'Sat, Mar 30' }).click()
-  await sheet(iphone).getByLabel('Exact time').fill('11:10')
-  await sheet(iphone).getByRole('button', { name: 'Add to Sat, Mar 30, 11:10 AM' }).click()
+  await carry(iphone, 'Hill Cafe', '[data-slots="2030-03-30"]')
+  await carrying(iphone, 'Hill Cafe').getByRole('button', { name: 'Done' }).click()
+  await onDay(iphone, DAY, 'Hill Cafe').first().click()
+  await sheet(iphone).getByLabel('Start time').fill('11:10')
+  await done(iphone)
   for (const page of [iphone, computer]) {
     await onDay(page, DAY, '~25 min drive · 8.7 mi').waitFor()
     await onDay(page, DAY, 'Tight').waitFor()
@@ -46,6 +47,36 @@ export async function checkTravel({ iphone, computer, step, noSidewaysScroll }) 
 }
 
 export async function checkAdding({ iphone, computer, step, noSidewaysScroll }) {
+  // A day before the trip: a place someone has been to goes on the day they went, and the trip's dates stay.
+  await tab(iphone, 'Places')
+  const cove = iphone.getByRole('listitem').filter({ hasText: 'Quiet cove' })
+  await cove.getByRole('button', { name: 'Add to day' }).click()
+  const bar = carrying(iphone, 'Quiet cove')
+  await iphone.getByRole('button', { name: 'Earlier days' }).click()
+  const size = iphone.viewportSize()
+  for (const [width, height] of [[382, 580], [594, 368], [669, 867], [951, 585], [385, 571], [size.width, size.height]]) {
+    await iphone.setViewportSize({ width, height })
+    await bar.getByRole('button', { name: /^Drag / }).waitFor()
+    await noSidewaysScroll(iphone)
+  }
+  await iphone.locator('[data-slots="2030-03-28"]').waitFor()
+  await carry(iphone, 'Quiet cove', '[data-slots="2030-03-28"]')
+  const said = bar.getByText(/^Thu, Mar 28, .* to /)
+  const before = await said.innerText()
+  // The new plan's edge is pulled to make it longer.
+  const pull = await iphone.locator('.plan', { hasText: 'Quiet cove' }).locator('.pull').boundingBox()
+  await iphone.mouse.move(pull.x + 20, pull.y + 10)
+  await iphone.mouse.down()
+  await iphone.mouse.move(pull.x + 20, pull.y + 60, { steps: 5 })
+  await iphone.mouse.up()
+  for (const end = Date.now() + 10_000; (await said.innerText()) === before; await iphone.waitForTimeout(50)) assert.ok(Date.now() < end, 'the plan never grew')
+  await bar.getByRole('button', { name: 'Done' }).click()
+  await computer.locator('[data-day="2030-03-28"]').getByText('Quiet cove').first().waitFor()
+  await iphone.locator('.plan', { hasText: 'Quiet cove' }).getByRole('button').first().click()
+  await sheet(iphone).getByRole('button', { name: 'Remove', exact: true }).click()
+  await computer.locator('.plan', { hasText: 'Quiet cove' }).waitFor({ state: 'detached', timeout: 20_000 })
+  step('a place is dragged onto a day before the trip, pulled longer, and shows on both devices')
+
   await tab(computer, 'Plan')
   const chip = computer.getByRole('group', { name: 'Places to add' }).getByRole('button', { name: 'Quiet cove' })
   await chip.scrollIntoViewIfNeeded()

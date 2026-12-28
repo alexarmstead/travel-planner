@@ -44,7 +44,7 @@ export function TripPage({ email, onlyTrip, onDelete, ...options }: Props) {
   const finder = usePlaceFinder(plan, () => center.current?.() ?? plan.near)
 
   const assistant = useAssistant(plan)
-  const shared = useShared(plan, onlyTrip, !plan.sheet && !finder.text)
+  const shared = useShared(plan, onlyTrip, !plan.sheet && !plan.carry && !finder.text)
 
   const step = (by: number) => {
     const at = plan.day ? plan.days.indexOf(plan.day) + by : by > 0 ? 0 : plan.days.length - 1
@@ -54,9 +54,10 @@ export function TripPage({ email, onlyTrip, onDelete, ...options }: Props) {
     '/': () => searchInput.current?.focus(),
     n: () => plan.offline || plan.openAdd({ date: plan.day || undefined }),
     t: () => plan.pickDay(plan.days.includes(plan.today) ? plan.today : plan.trip.startDate),
-    ArrowLeft: () => step(-1),
-    ArrowRight: () => step(1),
+    ArrowLeft: () => (plan.carry ? plan.pageCarry(-1) : step(-1)),
+    ArrowRight: () => (plan.carry ? plan.pageCarry(1) : step(1)),
     Escape: () => {
+      plan.endCarry()
       plan.setPlacing(undefined)
       plan.setSelection(undefined)
     },

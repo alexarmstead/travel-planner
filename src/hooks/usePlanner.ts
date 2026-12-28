@@ -14,7 +14,7 @@ import { zoneOnDay, retyped } from '../lib/items'
 import { hasTwoPlaces, itemDays, itemsOnDay, itemTitle, matchesStatus, moveItem, planDays, reorder } from '../lib/items'
 import { centerOf } from '../lib/near'
 import { findSaved } from '../lib/photon'
-import { clockNow, type SlotContext } from '../lib/slots'
+import { carryDays } from '../lib/carry'
 import { formatTime } from '../lib/times'
 import { numberedPins } from '../lib/pins'
 import { pairKey, type Leg, HOME_ID, homePlace } from '../lib/travel'
@@ -39,12 +39,25 @@ export type OpenSheet =
   | { kind: 'travel'; itemId: string; fromId: string; toId: string }
   /** One box for a link, a confirmation or a few words. */
   | { kind: 'add'; date?: string; time?: string; text?: string; onAdd?: () => void }
-  /** Picks a day and time for a place, from suggestions. An empty id means it is not saved yet. */
-  | { kind: 'schedule'; place: Place; date?: string; time?: string; onAdd?: () => void }
   | { kind: 'newItem'; draft: ItemFields; onAdd?: () => void }
   | { kind: 'newPlace'; draft: PlaceFields }
 
 export type Tab = 'plan' | 'places' | 'costs' | 'overview' | 'assistant'
+
+/** A place on its way onto the calendar, which then fills the screen. Without an id it is not saved until it lands. */
+export interface Carry {
+  place: Place
+  /** The first day shown, and how many. */
+  from: string
+  count: number
+  nights?: number
+  more?: Partial<ItemFields>
+  /** The plan it became, once it has landed. */
+  itemId?: string
+  /** Where to return when nothing was added. */
+  backTo: Tab
+  onAdd?: () => void
+}
 
 /** What is highlighted. `from` says where it was picked, so the other side can move to it. */
 export interface Selection {
@@ -89,6 +102,7 @@ export function usePlanner({ trip, offline: disconnected, viewer = false, hidden
   const [tab, setTab] = useState<Tab>(viewer ? 'overview' : 'plan')
   const [selection, setSelection] = useState<Selection>()
   const [sheet, setSheet] = useState<OpenSheet>()
+  const [carry, setCarry] = useState<Carry>()
   const [placing, setPlacing] = useState<string>()
   const [dragging, setDragging] = useState(false)
 
@@ -133,6 +147,7 @@ export function usePlanner({ trip, offline: disconnected, viewer = false, hidden
   const selectItem = (item: Item) => setSelection({ itemId: item.id, placeIds: itemPlaces(item), from: 'list' })
 
   const selectPlace = (id: string, from: Selection['from']) => {
+    endCarry()
     const inOrder = (day ? [day] : days).flatMap((d) => itemsOnDay(items, d))
     const item = from === 'map' ? inOrder.find((i) => itemPlaces(i).includes(id)) : undefined
     setSelection({ itemId: item?.id, placeIds: [id], from })
@@ -205,26 +220,62 @@ export function usePlanner({ trip, offline: disconnected, viewer = false, hidden
   }
   /** Gives a place an id, saving it if it has none. */
   const withId = (place: Place): Place => (place.id ? place : { ...place, id: savePlace(withoutId(place)) })
-  /** Puts a place on the calendar at once, saving it first if needed, and offers Undo. */
-  const schedulePlace = (place: Place, date: string, time = '', more: Partial<ItemFields> = {}) => {
+  /** The plan a place makes on a day, saving the place first if needed, and how to take that saving back. */
+  const planFor = (place: Place, date: string, time: string, more: Partial<ItemFields>) => {
     // A place saved by this very tap goes again with Undo, unless another plan has come to use it meanwhile.
     const fresh = !place.id && !findSaved(everyPlace, withoutId(place))
     const saved = withId(place)
     const unsave = (ids: string[]) => {
       if (!live.current.items.some((i) => !ids.includes(i.id) && (i.placeId === saved.id || i.toPlaceId === saved.id))) placeStore.remove(trip.id, saved.id).catch(onError)
     }
-    return addPlans([{ name: saved.name, fields: { ...blankItem({ date, time, place: saved }, records.items), ...more } }], fresh ? unsave : undefined)[0]
+    return { name: saved.name, fields: { ...blankItem({ date, time, place: saved }, records.items), ...more }, unsave: fresh ? unsave : undefined }
   }
-  /** Books nights at a hotel, from a check-in day on. */
-  const scheduleStay = (place: Place, date: string, nights: number, more: Partial<ItemFields> = {}, time = '') =>
-    schedulePlace(place, date, time, { ...more, end: { date: addDays(date, nights), time: '', tz: zoneAt(place) } })
-  /** What there is to know when looking for a good time. */
-  const slotContext: SlotContext = { items: records.items, days, placeMap, today, now: clockNow(new Date()), busyOn }
+  /** Puts a place on the calendar at once, and offers Undo. */
+  const schedulePlace = (place: Place, date: string, time = '', more: Partial<ItemFields> = {}) => {
+    const { unsave, ...made } = planFor(place, date, time, more)
+    return addPlans([made], unsave)[0]
+  }
+
+  /** The plan the carried place has become. Gone again when it is taken back, here or on another device. */
+  const carried = carry?.itemId ? records.itemMap.get(carry.itemId) : undefined
+  const unsaveCarried = useRef<(ids: string[]) => void>(undefined)
+  /** Lets the carried place land. A hotel is there for its nights, so the hour it is dropped on says nothing. */
+  const dropCarried = (date: string, time: string) => {
+    if (!carry || carried || offline) return
+    const { place, nights = 1, more } = carry
+    const stay = place.category === 'stay'
+    const { fields, unsave } = planFor(place, date, stay ? '' : time, { ...more, ...(stay && { end: { date: addDays(date, nights), time: '', tz: zoneAt(place) } }) })
+    unsaveCarried.current = unsave
+    setCarry({ ...carry, itemId: addItem(fields) })
+  }
+  /** Takes the place off the calendar again, back into the hand. */
+  const liftCarried = () => {
+    if (!carry?.itemId) return
+    takeBack([carry.itemId])
+    unsaveCarried.current?.([carry.itemId])
+    setSelection(undefined)
+    setCarry({ ...carry, itemId: undefined })
+  }
+  /** Closes the calendar: done when the place has landed, given up when it has not. */
+  function endCarry() {
+    if (!carry) return
+    setCarry(undefined)
+    if (carried) carry.onAdd?.()
+    else setTab(carry.backTo)
+  }
 
   return {
     ...records, travel, pricing, google, busyOn, trip, offline, viewer, days, day, focusDay, today, items, allItems: records.items, pins, area, near,
-    status, setStatus, tab, setTab, selection, setSelection, sheet, setSheet, placing, setPlacing, dragging, setDragging,
+    status, setStatus, tab, selection, setSelection, sheet, setSheet, placing, setPlacing, dragging, setDragging,
     view: chosenView ?? (sideBySide ? '7day' : 'agenda'), setView, pickDay, selectItem, selectPlace, savePlace, addShared, updateItem,
+    /** Opens a tab. A place still being carried is let go. */
+    setTab: (next: Tab) => {
+      endCarry()
+      setTab(next)
+    },
+    carry, carried, dropCarried, liftCarried, endCarry,
+    /** Shows earlier or later days while a place is carried, also outside the trip. */
+    pageCarry: (by: 1 | -1) => setCarry((c) => c && { ...c, from: addDays(c.from, by * c.count) }),
     titleOf: (item: ItemFields) => itemTitle(item, placeMap),
 
     /**
@@ -260,7 +311,6 @@ export function usePlanner({ trip, offline: disconnected, viewer = false, hidden
     /** Puts a place on a day at once, as dropping it there does. */
     dropPlace: (place: Place, date: string, time = '') => schedulePlace(place, date, time),
     schedulePlace,
-    scheduleStay,
     addPlans,
     takeBack,
     moveBack,
@@ -270,10 +320,18 @@ export function usePlanner({ trip, offline: disconnected, viewer = false, hidden
       for (const id of ids) if (!live.current.items.some((i) => i.placeId === id || i.toPlaceId === id)) placeStore.remove(trip.id, id).catch(onError)
     },
     withId,
-    slotContext,
-    /** Asks when to go, with suggested times. A saved airport or station goes straight to the form, which has both ends. */
-    schedule: (place: Place, at: { date?: string; time?: string; onAdd?: () => void } = {}) =>
-      place.id && place.category === 'transport' ? newItem({ place, ...at }) : setSheet({ kind: 'schedule', place, ...at }),
+    /** Opens the calendar to carry a place onto it. An airport or station goes to the form, which has both ends. */
+    schedule: (place: Place, { date, time, endDate, more, onAdd }: { date?: string; time?: string; endDate?: string; more?: Partial<ItemFields>; onAdd?: () => void } = {}) => {
+      if (place.category === 'transport') return newItem({ place: withId(place), date, time, onAdd })
+      setSheet(undefined)
+      setSelection(undefined)
+      // A plan just added is tentative, and must not land out of sight.
+      setStatus('all')
+      const focus = date || day || (days.includes(today) ? today : days[0])
+      const nights = date && endDate && endDate > date ? daysBetween(date, endDate) : undefined
+      setCarry({ place, ...carryDays(days, focus, sideBySide), nights, more, onAdd, backTo: carry?.backTo ?? tab })
+      setTab('plan')
+    },
     /** Opens the box that takes a link, a confirmation or a few words. */
     openAdd: (at: { date?: string; time?: string; text?: string; onAdd?: () => void } = {}) => setSheet({ kind: 'add', ...at }),
     /** What the header's "new" button makes: a cost beside the costs, otherwise a plan. */

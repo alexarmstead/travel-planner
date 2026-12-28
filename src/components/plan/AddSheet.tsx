@@ -21,7 +21,7 @@ import { DayChips } from './DayChips'
 import { FoundPlans } from './FoundPlans'
 import { ListAdd } from './ListAdd'
 import { PlaceLine } from './PlaceLine'
-import { SlotPicker, whenText } from './SlotPicker'
+import { AddPlace, dayText as whenText } from './AddPlace'
 
 interface Props {
   plan: Planner
@@ -41,7 +41,6 @@ const needsMore = ({ category }: Place) => category === 'stay' || category === '
 /** One box for a link, a confirmation or a few words. */
 export function AddSheet({ plan, date: startDate = '', time: startTime = '', text: startText = '', onAdd, onClose }: Props) {
   const [text, setText] = useState(startText)
-  const [chosen, setChosen] = useState<Place>()
   /** A link names one place; its other matches show only when asked for. */
   const [browsing, setBrowsing] = useState(false)
   const [noWhen, setNoWhen] = useState(false)
@@ -71,7 +70,7 @@ export function AddSheet({ plan, date: startDate = '', time: startTime = '', tex
     category: quick.kind && (place.category === 'other' || quick.kind === 'stay') ? itemCategory(quick.kind) : place.category,
   }
   const top = results[0] && placeOf(results[0])
-  const place = chosen ?? (link && !browsing ? top : undefined)
+  const place = link && !browsing ? top : undefined
   const name = link ? (pinName ?? '') : quick.query
 
   const more = (type: ItemType): Partial<ItemFields> => {
@@ -91,6 +90,8 @@ export function AddSheet({ plan, date: startDate = '', time: startTime = '', tex
     plan.schedulePlace(to, date, time, { ...more(fields.type), end: endOf(fields) })
     done()
   }
+  /** What goes along when the place is carried onto the calendar instead. */
+  const carryWith = (to: Place) => ({ date: date || undefined, time: time || undefined, endDate: quick.endDate, more: more(typeForCategory(to.category)), onAdd })
   const addBare = (day: string) => {
     const fields = blankItem({ date: day, time, type: quick.kind }, plan.allItems)
     const notes = [partyNote(quick), link].filter(Boolean).join('\n')
@@ -100,12 +101,11 @@ export function AddSheet({ plan, date: startDate = '', time: startTime = '', tex
   const choose = (to: Place) => {
     finishTyping()
     if (date && time && !needsMore(to)) addPlace(to)
-    else setChosen(to)
+    else plan.schedule(to, carryWith(to))
   }
 
   const change = (next: string) => {
     setText(next)
-    setChosen(undefined)
     setBrowsing(false)
     setBare(false)
     setEntered(false)
@@ -196,24 +196,11 @@ export function AddSheet({ plan, date: startDate = '', time: startTime = '', tex
           ) : place ? (
             <>
               <div className="mb-3 flex items-center gap-3"><PlaceLine place={place} /></div>
-              <SlotPicker
-                key={`${place.id} ${place.name} ${date} ${time}`}
-                plan={plan}
-                place={place}
-                date={date || undefined}
-                time={time || undefined}
-                endTime={quick.endTime}
-                endDate={quick.endDate}
-                more={more(typeForCategory(place.category))}
-                onDone={done}
-              />
+              <AddPlace plan={plan} place={place} {...carryWith(place)} onAdd={() => addPlace(place)} onDone={done} />
               {results.length > 1 && (
                 <button
                   className="btn btn-quiet mt-1 w-full"
-                  onClick={() => {
-                    setChosen(undefined)
-                    setBrowsing(true)
-                  }}
+                  onClick={() => setBrowsing(true)}
                 >
                   Other matches
                 </button>

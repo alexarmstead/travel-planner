@@ -7,7 +7,6 @@ import { EditCost, NewCost } from './CostSheets'
 import { HomeField } from './HomeField'
 import { EditItem, NewItem } from './ItemSheets'
 import { EditPlace, NewPlace } from './PlaceSheets'
-import { ScheduleSheet } from './ScheduleSheet'
 import { TableSheet } from './TableSheet'
 import { ToBookSheet } from './ToBookSheet'
 import { ShowChoice } from './Toolbar'
@@ -34,8 +33,6 @@ export function Sheets({ plan, email, onDelete, onError }: Props) {
       return <ArrangeSheet plan={plan} onClose={onClose} />
     case 'add':
       return <AddSheet plan={plan} date={sheet.date} time={sheet.time} text={sheet.text} onAdd={sheet.onAdd} onClose={onClose} />
-    case 'schedule':
-      return <ScheduleSheet plan={plan} place={sheet.place} date={sheet.date} time={sheet.time} onAdd={sheet.onAdd} onClose={onClose} />
     case 'newItem':
       return <NewItem plan={plan} start={sheet.draft} onAdd={sheet.onAdd} onClose={onClose} />
     case 'newPlace':

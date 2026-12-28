@@ -7,7 +7,7 @@ import { TextField } from '../Fields'
 import { Icon } from '../Icons'
 import { PlaceForm } from '../plan/PlaceForm'
 import { PlaceHours } from '../plan/PlaceHours'
-import { SlotPicker } from '../plan/SlotPicker'
+import { AddPlace } from '../plan/AddPlace'
 import { Sheet } from '../Sheet'
 import { Expect } from './Expect'
 import { Fold } from './Fold'
@@ -54,10 +54,7 @@ export function PlacePage({ plan, place, onClose }: { plan: Planner; place: Plac
             <button className="btn btn-quiet -ml-4" disabled={plan.offline} onClick={() => plan.schedule(place)}>Add another time</button>
           </div>
         ) : !plan.offline && (
-          <section aria-label="Add to the plan" className="space-y-3 border-t border-line pt-5">
-            <h3 className="font-serif text-xl">Add to the plan</h3>
-            <SlotPicker plan={plan} place={place} hours={info.hours} onDone={onClose} />
-          </section>
+          <AddPlace plan={plan} place={place} onDone={() => undefined} />
         )}
         <TextField label="Notes" multiline rows={2} value={place.notes} disabled={plan.offline} onSave={(notes) => save({ notes })} />
         <Expect info={info} />

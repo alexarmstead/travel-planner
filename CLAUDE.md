@@ -47,8 +47,8 @@ Phase 4 is built, changed from the spec at the owner's word (the Dec 23 notes fu
   session, with an id that sorts by when it began. A line may hold its proposal in words (`plan`), never opening
   hours, because Google does not allow keeping them. All per trip, shared by everyone on it.
 - One box adds anything (`AddSheet`): a Google Maps link, any web page, a pasted booking or a few words
-  ("dinner at Long Table Friday 7", read by `src/lib/quickText.ts`). `suggestSlots` in `src/lib/slots.ts` offers the
-  best times, one tap each (`SlotPicker`), and every quick add can be undone. A place just shared shows as `ArrivalCard`
+  ("dinner at Long Table Friday 7", read by `src/lib/quickText.ts`). With no
+  time in it, the place is carried onto the calendar (below). Every quick add can be undone. A place just shared shows as `ArrivalCard`
   at the top of the Plan tab. `guessKind` picks its kind from its name.
 - Opening a place or a plan shows what to expect there (`src/components/place`, `useAbout`): Google Maps through the
   Worker's `/place` and `/photos`, and Wikipedia straight from the phone. One lookup per place per session, one photo
@@ -124,6 +124,12 @@ The Dec 23, 2026 redesign, on top of all that:
   that record there is no link. `JoinTrip` writes `joins/<email>` with the code and adds the person to `memberEmails`
   and `viewerEmails` in one batch, which `joinsByLink` in the rules checks. Google sign-in is required, at the owner's
   word. Replacing or ending the link stops new people only; whoever joined stays until removed.
+- Adding a place to the calendar is dragging it there, at the owner's word in place of suggested times and day and time
+  pickers; do not bring those back. `plan.schedule` starts it (`Carry` in `usePlanner`): the calendar takes the screen
+  (`CarryDays` over `TimeGrid`), and `CarryBar` holds the place, on the open Duo's right half. A drop or a tap on the
+  clock adds the plan at once; it can then be moved, pulled longer by `.pull`, or lifted again with Undo. A hotel has its
+  nights beside it. `carryDays` runs on without gaps and pages past both ends of the trip, because the owner logs places
+  they have been to after the fact: never rule out a day for being over or outside the trip. The trip's dates stay.
 - A new trip asks where, then when (`NewTrip`); an empty trip shows `StartCard`.
 - A bare hour is read as people mean it ("Spa Friday 7" is the evening, "Saturday night 12" the first minute of Sunday).
 

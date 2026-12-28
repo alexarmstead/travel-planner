@@ -1,9 +1,10 @@
 import type { Planner } from '../../hooks/usePlanner'
+import { defaultMinutes, typeForCategory } from '../../lib/items'
 import { candidates } from '../../lib/suggest'
 import { KindIcon } from '../Icons'
 import { useTrayDrag } from './useTrayDrag'
 
-/** Saved places that have no day yet. Drag one onto a day, or tap it for suggested times. */
+/** Saved places that have no day yet. Drag one onto a day, or tap it to have the calendar to itself. */
 export function PlaceTray({ plan }: { plan: Planner }) {
   const { box, start, ignoreClick } = useTrayDrag(plan)
   const places = candidates(plan.places, plan.allItems)
@@ -19,7 +20,7 @@ export function PlaceTray({ plan }: { plan: Planner }) {
           className="chip"
           data-cat={place.category}
           disabled={plan.offline}
-          onPointerDown={(e) => start(e, place.name, (day, time) => plan.dropPlace(place, day, time))}
+          onPointerDown={(e) => start(e, place.name, (day, time) => plan.dropPlace(place, day, time), { minutes: defaultMinutes(typeForCategory(place.category)) })}
           onContextMenu={(e) => e.preventDefault()}
           onClick={() => ignoreClick() || plan.schedule(place)}
         >

@@ -1,6 +1,7 @@
 import { useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { countdown } from '../../lib/next'
 import { Icon } from '../Icons'
+import { CarryBar, CarryDays } from './CarryBar'
 import { DayStrip } from './DayStrip'
 import type { LayoutProps } from './layout'
 import { NextUp } from './NextUp'
@@ -59,7 +60,12 @@ export function WideLayout({ plan, map, finder, shared, assistant, searchInput }
             <button className="btn btn-quiet w-11 px-0" aria-label="Details" onClick={() => plan.setSheet({ kind: 'trip' })}><Icon name="more" /></button>
             {!plan.viewer && <button className="btn btn-primary w-11 rounded-full px-0" aria-label={plan.addNew.label} disabled={plan.offline} onClick={plan.addNew.open}><Icon name="plus" /></button>}
           </div>
-          {finder.active ? (
+          {plan.carry ? (
+            <>
+              <CarryDays plan={plan} />
+              <PlanPane plan={plan} finder={finder} shared={shared} assistant={assistant} />
+            </>
+          ) : finder.active ? (
             <SearchResults plan={plan} finder={finder} />
           ) : (
             <>
@@ -100,6 +106,8 @@ export function WideLayout({ plan, map, finder, shared, assistant, searchInput }
               </div>
             )}
           </div>
+          {/* The place to carry waits on this side of the fold, across from the calendar. */}
+          <CarryBar plan={plan} className="z-10 pb-[max(0.5rem,env(safe-area-inset-bottom))]" />
         </section>
         {/* The tabs of the closed phone, down the far edge where the right thumb rests. */}
         <Tabs plan={plan} icons onPick={finder.close} className="tabs rail z-10 flex shrink-0 flex-col justify-end border-l border-line bg-surface" />

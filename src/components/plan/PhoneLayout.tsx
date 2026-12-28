@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { countdown } from '../../lib/next'
 import { Icon } from '../Icons'
+import { CarryBar, CarryDays } from './CarryBar'
 import { DayStrip } from './DayStrip'
 import type { LayoutProps } from './layout'
 import { NextUp } from './NextUp'
@@ -21,7 +22,10 @@ export function PhoneLayout({ plan, map, finder, shared, assistant, searchInput 
   const area = useRef<HTMLDivElement>(null)
   const top = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ area: 600, top: 60, right: 0 })
-  const [mapOpen, setMapOpen] = useState(false)
+  const [mapWanted, setMapOpen] = useState(false)
+  // A place being carried has the calendar to itself.
+  const { carry, carried } = plan
+  const mapOpen = mapWanted && !carry
   const [snap, setSnap] = useState<Snap>(0)
 
   useLayoutEffect(() => {
@@ -57,6 +61,11 @@ export function PhoneLayout({ plan, map, finder, shared, assistant, searchInput 
     setSnap(0)
   }, [plan.placing])
 
+  // Once a place has landed, the plan is what comes next.
+  useEffect(() => {
+    if (carried) setMapOpen(false)
+  }, [carried?.id])
+
   const openMap = () => {
     plan.setSelection(undefined)
     setSnap(0)
@@ -85,7 +94,7 @@ export function PhoneLayout({ plan, map, finder, shared, assistant, searchInput 
           snap={mapOpen ? snap : 2}
           onSnap={setSnap}
           full={!mapOpen}
-          header={!mapOpen && (
+          header={carry ? <CarryDays plan={plan} /> : !mapOpen && (
             <div className="flex items-center gap-1 pr-3 pb-1.5 pl-1.5">
               <a href="#/trips" aria-label="All trips" className="grid h-11 w-9 shrink-0 place-items-center text-muted"><Icon name="back" /></a>
               <div className="min-w-0 flex-1">
@@ -102,14 +111,15 @@ export function PhoneLayout({ plan, map, finder, shared, assistant, searchInput 
             <SearchResults plan={plan} finder={finder} />
           ) : (
             <>
-              {(days || mapOpen) && (
+              {!carry && (days || mapOpen) && (
                 <div className="flex shrink-0 items-center">
                   <div className="min-w-0 flex-1"><DayStrip plan={plan} /></div>
                   {plan.tab === 'plan' && !mapOpen && <span className="pr-1.5"><ViewChoice plan={plan} /></span>}
                 </div>
               )}
-              {plan.tab === 'plan' && !mapOpen && <NextUp plan={plan} />}
+              {!carry && plan.tab === 'plan' && !mapOpen && <NextUp plan={plan} />}
               {(!mapOpen || more) && <PlanPane plan={plan} finder={finder} shared={shared} assistant={assistant} />}
+              <CarryBar plan={plan} className="pb-[max(0.5rem,env(safe-area-inset-bottom))]" />
             </>
           )}
         </PhoneSheet>
@@ -118,7 +128,7 @@ export function PhoneLayout({ plan, map, finder, shared, assistant, searchInput 
         plan={plan}
         icons
         onPick={closeMap}
-        className={`tabs z-10 shrink-0 border-t border-line bg-surface pb-[max(0px,calc(env(safe-area-inset-bottom)-0.5rem))] ${mapOpen ? 'hidden' : 'flex'}`}
+        className={`tabs z-10 shrink-0 border-t border-line bg-surface pb-[max(0px,calc(env(safe-area-inset-bottom)-0.5rem))] ${mapOpen || carry ? 'hidden' : 'flex'}`}
       />
     </div>
   )

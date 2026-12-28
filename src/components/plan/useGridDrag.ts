@@ -71,10 +71,13 @@ export function useGridDrag(plan: Planner, days: string[], scroller: RefObject<H
       setPreview({ id: item.id, change })
     }
     const scrollAtEdges = () => {
-      const { top, bottom } = grid.getBoundingClientRect()
+      // Nothing scrolls until the finger has gone somewhere: a plan may already lie at the edge.
+      if (Math.hypot(at.x - from.x, at.y - from.y) < 8) return
+      const { top, bottom, height } = grid.getBoundingClientRect()
+      const edge = Math.min(EDGE_PX, height / 6)
       const before = grid.scrollTop
-      if (at.y < top + EDGE_PX) grid.scrollTop -= 8
-      else if (at.y > bottom - EDGE_PX) grid.scrollTop += 8
+      if (at.y < top + edge) grid.scrollTop -= 8
+      else if (at.y > bottom - edge) grid.scrollTop += 8
       if (grid.scrollTop !== before) apply()
     }
     const lift = () => {
@@ -85,7 +88,9 @@ export function useGridDrag(plan: Planner, days: string[], scroller: RefObject<H
       setLifted(item.id)
       edges = window.setInterval(scrollAtEdges, 16)
     }
-    const timer = touch ? window.setTimeout(lift, HOLD_MS) : 0
+    // The edge of a plan just added has a handle of its own, so a finger there means to pull it.
+    if (touch && mode === 'end') lift()
+    const timer = touch && !active ? window.setTimeout(lift, HOLD_MS) : 0
 
     const onMove = (m: PointerEvent) => {
       at = { x: m.clientX, y: m.clientY }

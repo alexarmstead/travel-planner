@@ -14,6 +14,7 @@ import { TripGrid } from './TripGrid'
 
 /** The calendar, the places or the costs, whichever tab is open. */
 export function PlanPane({ plan, finder, shared, assistant }: { plan: Planner; finder: PlaceFinder; shared: Shared; assistant: Assistant }) {
+  if (plan.carry) return <TimeGrid plan={plan} />
   if (plan.tab === 'places') return <PlacesList plan={plan} finder={finder} shared={shared} />
   if (plan.tab === 'costs') return <CostsPane plan={plan} />
   if (plan.tab === 'assistant') return <AssistantPane plan={plan} assistant={assistant} />
